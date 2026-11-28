@@ -811,9 +811,10 @@ struct ChatBookCard: View {
                                 Text("On your Want to read")
                             }
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(theme.palette.aiInk)
+                            // Figma › Chat book card · State=On Want to read: shelf colours (soft2 + accentInk).
+                            .foregroundStyle(theme.palette.accentInk)
                             .padding(.horizontal, Space.s8).padding(.vertical, Space.s2)
-                            .background(theme.palette.aiSoft, in: Capsule())
+                            .background(theme.palette.soft2, in: Capsule())
                         }
                         if !pick.reason.isEmpty {
                             Text(pick.reason).font(.footnote).foregroundStyle(theme.palette.ink).multilineTextAlignment(.leading)

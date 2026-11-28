@@ -127,3 +127,5 @@ The new components are:
 - **Editions and translations (28 Nov):** every book gets its Open Library work key (by ISBN, else title + author; `WorkIndex`). Astrid's candidates are checked by work key too, so another edition or most translations of a read book are excluded. Open Library sometimes keeps a translation as a separate work; then the title + author rule is the fallback.
 - **Series (28 Nov):** Wikidata "part of the series" + number, looked up by Open Library ID (free, no key; cached 30 days). Book details shows "Book 2 of The Murderbot Diaries" and "Next in the series" (Add to Want to read). Astrid never suggests a later volume while an earlier one is unread, and offers the next unread book (up to two series) when the reader asks about a series, a sequel or what's next.
 - **Later with the backend:** Hardcover work IDs and series data to fill gaps in Wikidata (newer and less known series).
+
+- **Figma (28 Nov):** Chat book card (🧱 Components, `230:1551`) has a third state, **On Want to read** (`282:1383`): badge in soft2 + accentInk, "Open book" + "Not for me". Default now says "Add to Want to read", Added says "In Want to read".
