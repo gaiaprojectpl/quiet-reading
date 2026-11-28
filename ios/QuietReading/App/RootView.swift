@@ -64,7 +64,11 @@ struct RootView: View {
         .modifier(QsNotificationHost())
         // Covers and details fill in by themselves: on launch and whenever the phone comes back online.
         .task(id: connectivity.isOnline) {
-            if connectivity.isOnline { await CoverBackfill.run(context: context) }
+            if connectivity.isOnline {
+                await CoverBackfill.run(context: context)
+                // Editions, translations and series (Open Library + Wikidata).
+                await WorkBackfill.run(context: context)
+            }
         }
         .onChange(of: importSession.phase) { _, phase in
             if phase == .finished, importSession.total > 0 {
@@ -79,6 +83,10 @@ struct RootView: View {
             ReminderScheduler.refresh(book: reading.first)
         }
         // Widgets: keep them in step with the books, goal and theme; follow widget taps.
+        // A newly added or imported book gets its work and series looked up.
+        .task(id: allBooks.count) {
+            if connectivity.isOnline { await WorkBackfill.run(context: context) }
+        }
         .task(id: widgetSignature) {
             RecapScheduler.update(books: allBooks)
             WidgetSync.update(books: allBooks, goal: goal, theme: chosenTheme.requiresPlus && !plus.isUnlocked ? .peachSage : chosenTheme,

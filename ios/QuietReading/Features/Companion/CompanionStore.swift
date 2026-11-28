@@ -281,6 +281,13 @@ nonisolated struct CompanionContext: Sendable {
     let wantToReadKeys: Set<String>
     /// "on page 120 of 340" for the book being read now (spoiler line).
     let currentPageLine: String?
+    /// Same rule as `excludedKeys`, by Open Library work (catches other editions and translations).
+    let excludedWorkKeys: Set<String>
+    /// The next unread book in series the reader is reading or finished (from the series cache).
+    struct NextInSeries: Sendable, Equatable { let title: String; let author: String; let seriesName: String; let number: Double; let onShelf: Bool }
+    let seriesNext: [NextInSeries]
+    /// Series id → book numbers the reader read, is reading or put down (to keep series order).
+    let readInSeries: [String: Set<Double>]
     let liked: [String]
     /// First name, only with "Include my profile" on.
     let firstName: String?
@@ -315,6 +322,19 @@ nonisolated struct CompanionContext: Sendable {
         excludedKeys = Set(books.filter { $0.status != .toRead }.map { CompanionContext.key($0.title) })
             .union(notForMe.map { CompanionContext.key($0) })
         wantToReadKeys = Set(books.filter { $0.status == .toRead }.map { CompanionContext.key($0.title) })
+        excludedWorkKeys = Set(books.filter { $0.status != .toRead }.compactMap(\.workKey))
+        var read: [String: Set<Double>] = [:]
+        for b in books where b.status != .toRead { if let id = b.seriesID, let n = b.seriesNumber { read[id, default: []].insert(n) } }
+        readInSeries = read
+        var nexts: [NextInSeries] = []
+        for b in books.filter({ $0.seriesID != nil && ($0.status == .read || $0.status == .reading) })
+            .sorted(by: { $0.lastUpdated > $1.lastUpdated }) where nexts.count < 2 {
+            if let n = SeriesGuide.next(after: b, in: books) {
+                let line = NextInSeries(title: n.title, author: n.author, seriesName: n.seriesName, number: n.number, onShelf: n.onShelf != nil)
+                if !nexts.contains(line) { nexts.append(line) }
+            }
+        }
+        seriesNext = nexts
         currentPageLine = readingBooks.first.map { b in
             b.currentPage > 0 ? "on page \(b.currentPage)" + (b.pageCount.map { " of \($0)" } ?? "") : "just starting"
         }

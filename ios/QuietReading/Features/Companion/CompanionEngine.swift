@@ -126,6 +126,9 @@ final class OnDeviceCompanion: CompanionAnswering {
         }
         let exclude = rereads ? Set(context.notForMe.map(CompanionContext.key)) : context.excludedKeys
         let wantToRead = context.wantToReadKeys
+        let excludedWorks = context.excludedWorkKeys
+        let readInSeries = context.readInSeries
+        let seriesNext = context.seriesNext
         let wantToReadLines = context.wantToRead
         let profile = Self.profileLine(context) + (context.wantToRead.isEmpty ? "" : ". Want to read list: " + context.wantToRead.prefix(10).map { "\($0.title) by \($0.author)" }.joined(separator: "; "))
         return AsyncThrowingStream { continuation in
@@ -181,6 +184,38 @@ final class OnDeviceCompanion: CompanionAnswering {
                                 }
                             }
                         }
+                        // Editions, translations and series order: drop a book whose work the reader already read,
+                        // and never volume 3 before volume 2 (Open Library work + Wikidata series).
+                        var keyed: [(BookCandidate, String?)] = []
+                        for c in found {
+                            let work = c.id.hasPrefix("wtr:") ? nil : await WorkIndex.workKey(isbn: c.isbn, title: c.title, author: c.author)
+                            keyed.append((c, work))
+                        }
+                        let seriesOf = await WorkIndex.series(for: keyed.compactMap(\.1))
+                        await SeriesCache.ensure(Set(seriesOf.values.map(\.id)))
+                        found = keyed.filter { c, work in
+                            guard let work else { return true }
+                            if !rereads && excludedWorks.contains(work) { return false }
+                            if let s = seriesOf[work], SeriesGuide.skipsAhead(series: s, read: readInSeries[s.id] ?? []) { return false }
+                            return true
+                        }.map(\.0)
+                        // The next book in series they're reading or finished, when they ask about a series or what's next
+                        // (up to two series, never for "short" unless it is short).
+                        let lowerQ = question.lowercased()
+                        if ["series", "sequel", "next", "what now", "continue"].contains(where: { lowerQ.contains($0) }) {
+                            var inserted = 0
+                            for next in seriesNext where !next.onShelf && inserted < 2 {
+                                guard !found.contains(where: { CompanionContext.key($0.title) == CompanionContext.key(next.title) }) else { continue }
+                                let hit = await BookSearch.search("\(next.title) \(next.author)").first { CompanionContext.key($0.title).hasPrefix(CompanionContext.key(next.title).prefix(10)) }
+                                if wantsShort, (hit?.pageCount ?? 0) > 320 { continue }
+                                let c = BookCandidate(id: "series:\(CompanionContext.key(next.title))", title: next.title, author: next.author,
+                                                      pageCount: hit?.pageCount, isbn: hit?.isbn, coverURL: hit?.coverURL,
+                                                      detail: "Book \(next.number.formatted()) of \(next.seriesName)")
+                                found.insert(c, at: min(inserted + (found.first?.id.hasPrefix("wtr:") == true ? 1 : 0), found.count))
+                                inserted += 1
+                            }
+                            if found.count > 3 { found = Array(found.prefix(3)) }
+                        }
                         // Any catalogue pick that is on Want to read goes first too.
                         found.sort { wantToRead.contains(CompanionContext.key($0.title)) && !wantToRead.contains(CompanionContext.key($1.title)) }
                         if found.isEmpty && !question.isEmpty {
@@ -199,6 +234,7 @@ final class OnDeviceCompanion: CompanionAnswering {
                             catalogue = "\n\nReal books you may suggest. There \(stored.count == 1 ? "is 1 book" : "are \(stored.count) books"): put all their ids in picks and say \(stored.count == 1 ? "one book" : "\(stored.count) books"), never a different number, never other books. Connect each to a book they read before and the shared feeling. If one is on their Want to read list, say so. End with one follow-up question about their past reading."
                                 + (rereads ? " These may be rereads: say clearly that a book is a reread." : "") + "\n"
                                 + stored.map { id, c in "\(id): \(c.title) by \(c.author)" + (c.pageCount.map { ", \($0) pages" } ?? "")
+                                    + (c.id.hasPrefix("series:") ? " (the next book in a series they read: \(c.detail ?? ""); say so)" : "")
                                     + (wantToRead.contains(CompanionContext.key(c.title)) ? " (already on their Want to read list)" : "") }.joined(separator: "\n")
                         }
                     }
@@ -245,9 +281,11 @@ final class OnDeviceCompanion: CompanionAnswering {
                         }
                         // Last check before showing a card (validation after the answer): never a read book.
                         guard !exclude.contains(CompanionContext.key(cand.title)) else { return nil }
+                        // Next in a series: the card says so plainly, whatever the model wrote.
+                        let seriesReason = cand.id.hasPrefix("series:") ? "Next in your series: \(cand.detail ?? "")." : nil
                         return CompanionPick(id: cand.id, title: cand.title, author: names.joined(separator: ", "), pageCount: cand.pageCount,
                                              isbn: cand.isbn, coverURL: cand.coverURL,
-                                             reason: Self.cleanReason(p.reason ?? ""),
+                                             reason: seriesReason ?? Self.cleanReason(p.reason ?? ""),
                                              onWantToRead: wantToRead.contains(CompanionContext.key(cand.title)) ? true : nil)
                     }
                     let cleanFollow = follow.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.count <= 32 }.prefix(3)

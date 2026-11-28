@@ -21,9 +21,11 @@ enum AstridEval {
         Taste(name: "Magical", books: [("The Night Circus", "Erin Morgenstern", 5, ["Cozy"]), ("Piranesi", "Susanna Clarke", 4.5, ["Slow"]), ("Circe", "Madeline Miller", 5, ["Hopeful"]), ("The Midnight Library", "Matt Haig", 4, ["Hopeful"])]),
         Taste(name: "Non-fiction", books: [("Braiding Sweetgrass", "Robin Wall Kimmerer", 5, ["Hopeful"]), ("Educated", "Tara Westover", 4.5, ["Dark"]), ("Quiet", "Susan Cain", 4, ["Slow"]), ("H is for Hawk", "Helen Macdonald", 4, ["Sad"])]),
         Taste(name: "New reader", books: [("The Little Prince", "Antoine de Saint-Exupéry", 5, ["Hopeful"])]),
+        Taste(name: "Series reader", books: [("All Systems Red", "Martha Wells", 5, ["Funny"]), ("Leviathan Wakes", "James S. A. Corey", 4.5, ["Tense"])]),
     ]
 
     /// Persona v0.3: conversation questions (no cards, no stats) + book requests + a goal question.
+    static let seriesQuestion = "What should I read next in a series I've started?"
     static let questions = ["Who are you?", "Hi", "Recommend me something", "Something short and cosy. I’m tired this week.",
                             "How is my reading year going?", "Should I read more?", "I just finished The Night Circus."]
     static let noCards: Set<String> = ["Who are you?", "Hi", "Recommend me something", "How is my reading year going?",
@@ -37,7 +39,9 @@ enum AstridEval {
                                             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         var results: [Result] = []
         var n = 0
-        outer: for taste in tastes {
+        // `-qsAstridEvalTaste "Series reader"` runs one profile only.
+        let only = UserDefaults.standard.string(forKey: "qsAstridEvalTaste")
+        outer: for taste in tastes where only == nil || taste.name == only {
             let ctx = ModelContext(container)
             let books = taste.books.map { t, a, stars, moods -> Book in
                 let b = Book(title: t, author: a, isbn: nil, pageCount: 300, status: .read, source: .manual)
@@ -45,7 +49,11 @@ enum AstridEval {
                 ctx.insert(b)
                 return b
             }
-            for q in questions {
+            // Work keys + series (Open Library + Wikidata), like the app does in the background.
+            try? ctx.save()
+            await WorkBackfill.run(context: ctx)
+            for b in books { print("Astrid eval · \(b.title): work=\(b.workKey ?? "-") series=\(b.seriesName ?? "-") #\(b.seriesNumber.map { "\($0)" } ?? "-")") }
+            for q in questions + (taste.name == "Series reader" ? [seriesQuestion] : []) {
                 if n >= limit { break outer }
                 n += 1
                 let start = Date.now

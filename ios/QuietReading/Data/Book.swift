@@ -61,6 +61,14 @@ final class Book {
     var moods: [String] = []
     /// Language of this edition, e.g. "English" (set when adding by hand or editing details).
     var language: String?
+    /// Open Library work key ("OL66554W"): the same for every edition and translation (WorkIndex).
+    var workKey: String?
+    /// Series from Wikidata: id ("Q…"), name and this book's number in it.
+    var seriesID: String?
+    var seriesName: String?
+    var seriesNumber: Double?
+    /// When the work and series were last looked up (nil = not yet).
+    var identityChecked: Date?
     @Relationship(deleteRule: .cascade, inverse: \ReadingSession.book)
     var sessions: [ReadingSession] = []
     @Relationship(deleteRule: .cascade, inverse: \Quote.book)

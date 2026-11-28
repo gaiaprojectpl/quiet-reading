@@ -21,6 +21,10 @@ struct BookDetailView: View {
     @State private var showMove = false
     @State private var finishAfterMove = false
     @State private var editing = false
+    /// Series (Wikidata): the next unread book, once the series is loaded.
+    @Query private var library: [Book]
+    @State private var seriesNext: SeriesGuide.Next?
+    @State private var openNext: Book?
     @State private var removeAfterSheet = false
     @State private var confirmRemove = false
     @State private var editingMoods = false
@@ -113,6 +117,7 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $editingMoods) { MoodsSheet(book: book) }
         .sheet(isPresented: $editing) { EditBookView(book: book).modifier(QsNotificationHost()) }
+        .navigationDestination(item: $openNext) { BookDetailView(book: $0) }
         .sheet(isPresented: $addingQuote, onDismiss: {
             if let s = pendingQuoteSource { pendingQuoteSource = nil; quoteSource = s }
         }) {
@@ -449,7 +454,31 @@ struct BookDetailView: View {
                       subtitle: LocalizedStringKey(book.moods.isEmpty ? String(localized: "Add how it felt") : book.moods.joined(separator: " · "))) {
                 editingMoods = true
             }
+            if let series = SeriesGuide.label(book) {
+                QsListRow(icon: "qs.library", title: "Series", subtitle: LocalizedStringKey(series))
+            }
+            if let next = seriesNext, book.status != .toRead {
+                QsListRow(icon: "qs.bookmark", title: "Next in the series",
+                          subtitle: LocalizedStringKey("\(next.title) · " + String(localized: "Book \(next.number.formatted())")),
+                          value: next.onShelf != nil ? String(localized: "On Want to read") : String(localized: "Add")) {
+                    if let mine = next.onShelf { openNext = mine } else { addNext(next) }
+                }
+            }
             QsListRow(icon: "qs.link", title: "Source", subtitle: LocalizedStringKey(book.sourceLabel))
+        }
+        .task(id: "\(book.seriesID ?? "")-\(library.count)") {
+            guard let id = book.seriesID else { return }
+            await SeriesCache.ensure([id])
+            seriesNext = SeriesGuide.next(after: book, in: library)
+        }
+    }
+
+    /// "Next in the series" → Want to read (never started for the reader), with its cover and details.
+    private func addNext(_ next: SeriesGuide.Next) {
+        Task {
+            let match = await BookSearch.search("\(next.title) \(next.author)").first { WorkIndex.key($0.title).hasPrefix(WorkIndex.key(next.title).prefix(10)) }
+            BookAdder.add(title: next.title, author: next.author, isbn: match?.isbn, pageCount: match?.pageCount, status: .toRead,
+                          photo: nil, coverURL: match?.coverURL, context: context, notifications: notifications)
         }
     }
 
