@@ -59,6 +59,8 @@ class CompanionStore private constructor(context: Context) {
     var loaded by mutableStateOf(false)
         private set
     private var notForMe: List<String> = emptyList()
+    /** The last suggestion request, for "More like these" / "Something shorter". */
+    private var lastRequest: AstridPicker.Request? = null
 
     init {
         scope.launch {
@@ -145,13 +147,27 @@ class CompanionStore private constructor(context: Context) {
         val disliked = messages.filter { it.feedback == -1 }.flatMap { m -> m.picks.map { it.title } }
         val context = CompanionContext(books, goal, includeNotes, notForMe + disliked, liked)
         val history = messages.dropLast(1).takeLast(6).toList()
+        val lastAstrid = messages.dropLast(1).lastOrNull { it.role == CompanionMessage.Role.Companion }
         task = scope.launch {
             try {
-                // Numbers about the goal and the year always come from the app, never the model. Works without AI too.
-                CompanionFallback.answer(question, context)?.let {
-                    delay(600)
+                // Persona v0.3: greetings, thanks, goal… get short, natural answers (no model, no cards).
+                val intent = CompanionConversation.classify(question)
+                CompanionConversation.reply(intent, context, includeNotes)?.let {
+                    delay(500)
                     messages += it
                     return@launch
+                }
+                // Book suggestions from Astrid's own shelf: when asked, or "yes" to an offer, or an answer to "cosy or adventure?".
+                val saidYes = intent == CompanionConversation.Intent.Yes && lastAstrid?.offersBooks == true
+                val answeredPreference = lastAstrid?.askedPreference == true
+                if (AstridPicker.asksForBooks(question) || saidYes || answeredPreference) {
+                    val req = AstridPicker.request(if (saidYes) "something short" else question, lastRequest)
+                    val rereads = CompanionConversation.asksReread(question)
+                    AstridPicker.suggest(question, context, req, rereads)?.let { (message, next) ->
+                        lastRequest = next
+                        messages += message
+                        return@launch
+                    }
                 }
                 if (availability != Availability.Available) {
                     availability = engine.availability()

@@ -206,7 +206,7 @@ private fun CompanionChat(nav: AppNav, store: CompanionStore) {
         ask(f)
     }
 
-    /** "Add to Up next": saved to Want to read, with a message and Undo. */
+    /** "Add to Want to read": saved to Want to read, with a message and Undo. */
     fun undo(pick: CompanionPick, m: CompanionMessage) {
         scope.launch {
             val key = Book.matchKey(pick.title, pick.author, null)
@@ -225,7 +225,7 @@ private fun CompanionChat(nav: AppNav, store: CompanionStore) {
             val id = app.library.add(BookEntity(title = pick.title, author = pick.author, isbn = pick.isbn, pageCount = pick.pageCount,
                 status = ReadingStatus.ToRead.raw, source = BookSource.Manual.raw))
             store.setPick(pick, m, CompanionPick.State.Added)
-            notifier.show("Added to Up next", "Lovely choice. It’s waiting in Up next whenever you’re ready.", actionTitle = "Undo") { undo(pick, m) }
+            notifier.show("Added to Want to read", "Lovely choice. It’s waiting whenever you’re ready.", actionTitle = "Undo") { undo(pick, m) }
             BookSearch.coverBytes(pick.isbn, pick.coverUrl)?.let { bytes ->
                 val name = app.covers.save(bytes) ?: return@let
                 app.library.dao.book(id)?.let { app.library.dao.update(it.copy(coverFile = name)) }
@@ -409,6 +409,7 @@ private fun Answer(
                 }
                 m.picks.filter { it.state != CompanionPick.State.NotForMe }.forEach { pick ->
                     ChatBookCard(pick, onOpen = { onOpen(pick) }, onAdd = { onAdd(pick) }, onUndo = { onUndo(pick) },
+                        onOpenBook = { onTitle(pick.title) },
                         onNotForMe = { store.setPick(pick, m, CompanionPick.State.NotForMe) })
                 }
                 if (isLatest && store.phase == CompanionStore.Phase.Idle) {
@@ -442,7 +443,7 @@ private fun ActionIcon(icon: Int, label: String, active: Boolean, onClick: () ->
 
 /** 🧱 Components › Chat book card: a real book inside an answer (max 3). Tap = why this pick. */
 @Composable
-private fun ChatBookCard(pick: CompanionPick, onOpen: () -> Unit, onAdd: () -> Unit, onUndo: () -> Unit, onNotForMe: () -> Unit) {
+private fun ChatBookCard(pick: CompanionPick, onOpen: () -> Unit, onAdd: () -> Unit, onUndo: () -> Unit, onOpenBook: () -> Unit, onNotForMe: () -> Unit) {
     val c = QsTheme.colors
     val shape = RoundedCornerShape(QsTheme.shapes.card)
     val meta = listOfNotNull(pick.author.takeIf { it.isNotEmpty() }, pick.pageCount?.let { "$it pages" }).joinToString(" · ")
@@ -460,13 +461,24 @@ private fun ChatBookCard(pick: CompanionPick, onOpen: () -> Unit, onAdd: () -> U
                 Text(pick.title, style = QsTheme.headline(17), color = c.ink)
                 if (meta.isNotEmpty()) Text(meta, style = QsType.footnote, color = c.ink2)
                 if (pick.reason.isNotEmpty()) Text(pick.reason, style = QsType.footnote, color = c.ink)
+                // Figma › Chat book card · State=On Want to read: soft2 badge with accentInk text.
+                if (pick.onWantToRead && pick.state == CompanionPick.State.Open) Row(
+                    Modifier.background(c.soft2, CircleShape).padding(horizontal = QsSpace.s8, vertical = QsSpace.s4),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4),
+                ) {
+                    QsIcon(R.drawable.ic_qs_heart, tint = c.accentInk, size = QsSize.iconS)
+                    Text("On your Want to read", style = QsType.caption.medium(), color = c.accentInk)
+                }
             }
             Row(Modifier.padding(top = QsSpace.s4), horizontalArrangement = Arrangement.spacedBy(QsSpace.s8), verticalAlignment = Alignment.CenterVertically) {
-                if (pick.state == CompanionPick.State.Added) {
-                    Box(Modifier.weight(1f)) { QsButton("In Up next", {}, kind = QsButtonKind.Secondary, size = QsButtonSize.Small, enabled = false) }
+                if (pick.onWantToRead && pick.state == CompanionPick.State.Open) {
+                    Box(Modifier.weight(1.3f)) { QsButton("Open book", onOpenBook, kind = QsButtonKind.Secondary, size = QsButtonSize.Small) }
+                    Box(Modifier.weight(1f)) { QsButton("Not for me", onNotForMe, kind = QsButtonKind.Text, size = QsButtonSize.Small) }
+                } else if (pick.state == CompanionPick.State.Added) {
+                    Box(Modifier.weight(1f)) { QsButton("In Want to read", {}, kind = QsButtonKind.Secondary, size = QsButtonSize.Small, enabled = false) }
                     Box(Modifier.weight(1f)) { QsButton("Undo", onUndo, kind = QsButtonKind.Text, size = QsButtonSize.Small) }
                 } else {
-                    Box(Modifier.weight(1.3f)) { QsButton("Add to Up next", onAdd, kind = QsButtonKind.Secondary, size = QsButtonSize.Small) }
+                    Box(Modifier.weight(1.3f)) { QsButton("Add to Want to read", onAdd, kind = QsButtonKind.Secondary, size = QsButtonSize.Small) }
                     Box(Modifier.weight(1f)) { QsButton("Not for me", onNotForMe, kind = QsButtonKind.Text, size = QsButtonSize.Small) }
                 }
             }
@@ -500,8 +512,8 @@ private fun PickDetailSheet(pick: CompanionPick, onDismiss: () -> Unit, onAdd: (
             }
         }
         Box(Modifier.padding(top = QsSpace.s8)) {
-            if (pick.state == CompanionPick.State.Added) QsButton("In Up next", {}, kind = QsButtonKind.Secondary, enabled = false)
-            else QsButton("Add to Up next", onAdd)
+            if (pick.state == CompanionPick.State.Added) QsButton("In Want to read", {}, kind = QsButtonKind.Secondary, enabled = false)
+            else QsButton("Add to Want to read", onAdd)
         }
     }
 }

@@ -32,12 +32,14 @@ data class CompanionPick(
     val coverUrl: String? = null,
     val reason: String = "",
     val state: State = State.Open,
+    /** Already on the reader's Want to read (card shows "On your Want to read"). */
+    val onWantToRead: Boolean = false,
 ) {
     enum class State { Open, Added, NotForMe }
 
     fun json(): JSONObject = JSONObject().put("id", id).put("title", title).put("author", author)
         .put("pageCount", pageCount ?: JSONObject.NULL).put("isbn", isbn ?: JSONObject.NULL)
-        .put("coverUrl", coverUrl ?: JSONObject.NULL).put("reason", reason).put("state", state.name)
+        .put("coverUrl", coverUrl ?: JSONObject.NULL).put("reason", reason).put("state", state.name).put("onWantToRead", onWantToRead)
 
     companion object {
         fun from(o: JSONObject) = CompanionPick(
@@ -45,6 +47,7 @@ data class CompanionPick(
             o.optInt("pageCount", 0).takeIf { it > 0 }, o.optString("isbn").takeIf { it.isNotEmpty() && it != "null" },
             o.optString("coverUrl").takeIf { it.isNotEmpty() && it != "null" }, o.optString("reason"),
             runCatching { State.valueOf(o.optString("state")) }.getOrDefault(State.Open),
+            o.optBoolean("onWantToRead"),
         )
     }
 }
@@ -61,6 +64,10 @@ data class CompanionMessage(
     /** 1 helpful, -1 not helpful. */
     val feedback: Int = 0,
     val id: String = UUID.randomUUID().toString(),
+    /** Astrid offered books ("Would you like a short book?"): a "yes" next means suggest. */
+    val offersBooks: Boolean = false,
+    /** Astrid asked cosy or adventure: the answer is a book request. */
+    val askedPreference: Boolean = false,
 ) {
     enum class Role { Me, Companion }
     enum class Status { Done, Streaming, Failed }
@@ -68,6 +75,7 @@ data class CompanionMessage(
     fun json(): JSONObject = JSONObject().put("id", id).put("role", role.name).put("text", text)
         .put("picks", JSONArray(picks.map { it.json() })).put("followUps", JSONArray(followUps))
         .put("showGoal", showGoal).put("status", status.name).put("date", date).put("feedback", feedback)
+        .put("offersBooks", offersBooks).put("askedPreference", askedPreference)
 
     companion object {
         fun from(o: JSONObject): CompanionMessage? = runCatching {
@@ -79,6 +87,7 @@ data class CompanionMessage(
                 followUps = follow?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
                 showGoal = o.optBoolean("showGoal"), status = Status.valueOf(o.optString("status", "Done")),
                 date = o.optLong("date"), feedback = o.optInt("feedback"), id = o.optString("id"),
+                offersBooks = o.optBoolean("offersBooks"), askedPreference = o.optBoolean("askedPreference"),
             )
         }.getOrNull()
     }
@@ -104,6 +113,9 @@ class CompanionContext(books: List<Book>, val goal: Int, includeNotes: Boolean, 
     val currentTitle: String?
     val pagesLeftInCurrent: Int?
     val libraryKeys: Set<String>
+    /** Never suggested: read, reading, put down, or "Not for me". */
+    val excludedKeys: Set<String>
+    val wantToReadKeys: Set<String>
 
     init {
         val stats = ReadingStats(books)
@@ -120,6 +132,8 @@ class CompanionContext(books: List<Book>, val goal: Int, includeNotes: Boolean, 
         currentTitle = readingBooks.firstOrNull()?.title
         pagesLeftInCurrent = readingBooks.firstOrNull()?.let { b -> b.pageCount?.let { maxOf(0, it - b.currentPage) } }
         libraryKeys = books.map { key(it.title) }.toSet()
+        excludedKeys = books.filter { it.status != ReadingStatus.ToRead }.map { key(it.title) }.toSet() + notForMe.map(::key)
+        wantToReadKeys = books.filter { it.status == ReadingStatus.ToRead }.map { key(it.title) }.toSet()
     }
 
     companion object {
