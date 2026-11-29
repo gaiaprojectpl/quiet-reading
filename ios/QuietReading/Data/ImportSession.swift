@@ -42,6 +42,13 @@ final class ImportSession {
             phase = .failed
             return
         }
+        start(imported: imported, context: context)
+    }
+
+    /// Saves imported books (file or Goodreads profile link), then looks up covers.
+    func start(imported: [ImportedBook], context: ModelContext) {
+        task?.cancel()
+        total = 0; done = 0; missingCovers = 0; recentCovers = []
 
         let existing = (try? context.fetch(FetchDescriptor<Book>())) ?? []
         var known = Set(existing.map(\.matchKey))
@@ -52,14 +59,27 @@ final class ImportSession {
                 currentPage: item.status == .read ? (item.pageCount ?? 0) : 0,
                 status: item.status, source: item.source, rating: item.rating, dateFinished: item.dateFinished
             )
-            guard known.insert(book.matchKey).inserted else { continue }
-            context.insert(book)
-            added.append(book)
+            book.format = item.format
+            if item.format == .audio { book.pageCount = nil; book.currentPage = 0 }   // page counts don't fit audiobooks
+            // Kindle highlights become quotes (also for books already on the shelf).
+            let target: Book
+            if known.insert(book.matchKey).inserted {
+                context.insert(book)
+                added.append(book)
+                target = book
+            } else if let mine = existing.first(where: { $0.matchKey == book.matchKey }) {
+                target = mine
+            } else { continue }
+            for h in item.highlights where !target.quotes.contains(where: { $0.text == h.text }) {
+                let q = Quote(text: h.text, page: h.page, mood: nil, showOnWidget: false, fromPhoto: false)
+                q.book = target
+                context.insert(q)
+            }
         }
         try? context.save()
 
         total = added.count
-        sourceName = imported.first.map { $0.source == .storyGraph ? "StoryGraph" : "Goodreads" } ?? ""
+        sourceName = imported.first.map { $0.source == .storyGraph ? "StoryGraph" : $0.source == .kindle ? "Kindle" : "Goodreads" } ?? ""
         startedMatching = .now
         phase = added.isEmpty ? .finished : .matching
         guard !added.isEmpty else { return }

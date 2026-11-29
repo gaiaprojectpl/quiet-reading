@@ -13,6 +13,7 @@ struct ImportLibraryView: View {
     @State private var showPicker = true
     @State private var started = false
     @State private var showError = false
+    @State private var showLink = false
 
     private var fraction: Double { session.total == 0 ? 0 : Double(session.done) / Double(session.total) }
 
@@ -38,7 +39,7 @@ struct ImportLibraryView: View {
                     .font(.subheadline)
                     .foregroundStyle(theme.palette.ink2)
             } else {
-                Text("Choose the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account).")
+                Text("Choose the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or My Clippings.txt from your Kindle. Or use your Goodreads profile link.")
                     .font(.subheadline)
                     .foregroundStyle(theme.palette.ink2)
             }
@@ -47,13 +48,15 @@ struct ImportLibraryView: View {
         .padding(.horizontal, Space.s20)
         .padding(.top, Space.s8)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Group {
+            VStack(spacing: Space.s12) {
                 if started, session.phase != .failed {
                     Button("Keep using the app") { dismiss() }
                         .buttonStyle(QsButtonStyle(priority: .secondary))
                 } else {
                     Button("Choose a file") { showPicker = true }
                         .buttonStyle(QsButtonStyle(priority: .primary))
+                    Button("Use my Goodreads profile link") { showLink = true }
+                        .buttonStyle(QsButtonStyle(priority: .text))
                 }
             }
             .padding(.horizontal, Space.s20)
@@ -61,6 +64,7 @@ struct ImportLibraryView: View {
             .background(theme.palette.bg)
         }
         .background(theme.palette.bg.ignoresSafeArea())
+        .sheet(isPresented: $showLink) { GoodreadsLinkSheet(onStarted: { started = true }) }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             guard case .success(let url) = result else { return }
             session.start(fileURL: url, context: context)

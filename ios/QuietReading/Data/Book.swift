@@ -34,9 +34,21 @@ nonisolated extension ReadingStatus {
     }
 }
 
+/// How the reader reads it. Audiobooks keep length and progress in minutes (`pageCount` / `currentPage`).
+nonisolated enum BookFormat: String, CaseIterable, Codable, Sendable {
+    case paper, ebook, audio
+    var name: String {
+        switch self {
+        case .paper: String(localized: "Paper")
+        case .ebook: String(localized: "E-book")
+        case .audio: String(localized: "Audiobook")
+        }
+    }
+}
+
 /// Where a book came from. Kept so a later re-import can skip duplicates.
 nonisolated enum BookSource: String, Codable, Sendable {
-    case goodreads, storyGraph, manual
+    case goodreads, storyGraph, kindle, manual
 }
 
 /// One book on the reader's shelf. Stored on this phone with SwiftData.
@@ -61,6 +73,8 @@ final class Book {
     var moods: [String] = []
     /// Language of this edition, e.g. "English" (set when adding by hand or editing details).
     var language: String?
+    /// Paper (nil), e-book or audiobook. Audiobooks: `pageCount` = total minutes, `currentPage` = minutes listened.
+    var formatRaw: String?
     /// Open Library work key ("OL66554W"): the same for every edition and translation (WorkIndex).
     var workKey: String?
     /// Series from Wikidata: id ("Q…"), name and this book's number in it.
@@ -98,6 +112,24 @@ final class Book {
         set { statusRaw = newValue.rawValue }
     }
 
+    var format: BookFormat {
+        get { formatRaw.flatMap(BookFormat.init(rawValue:)) ?? .paper }
+        set { formatRaw = newValue == .paper ? nil : newValue.rawValue }
+    }
+    var isAudio: Bool { format == .audio }
+
+    /// "p. 120 of 340" or, for audiobooks, "2 h 10 min of 10 h 30 min".
+    func position(_ value: Int? = nil, withTotal: Bool = true) -> String {
+        let v = value ?? currentPage
+        if isAudio {
+            let now = ReadingTime.duration(v)
+            guard withTotal, let total = pageCount else { return now }
+            return String(localized: "\(now) of \(ReadingTime.duration(total))")
+        }
+        guard withTotal, let total = pageCount else { return String(localized: "p. \(v)") }
+        return String(localized: "p. \(v) of \(total)")
+    }
+
     /// 0…1, or nil when the page count is unknown.
     var progress: Double? {
         guard let pageCount, pageCount > 0 else { return nil }
@@ -115,6 +147,7 @@ final class Book {
     /// Estimated minutes left, nil when the page count is unknown.
     func minutesLeft(fromPage page: Int? = nil) -> Int? {
         guard let pageCount else { return nil }
+        if isAudio { return max(0, pageCount - (page ?? currentPage)) }   // what's left of the recording
         let left = max(0, pageCount - (page ?? currentPage))
         return Int((Double(left) * minutesPerPage).rounded())
     }
@@ -128,6 +161,7 @@ final class Book {
         switch BookSource(rawValue: sourceRaw) ?? .manual {
         case .goodreads: String(localized: "Goodreads")
         case .storyGraph: String(localized: "StoryGraph")
+        case .kindle: String(localized: "Kindle")
         case .manual: String(localized: "Added on this phone")
         }
     }
@@ -162,6 +196,13 @@ final class ReadingSession {
 
 /// "About 3 h 20 min left"
 nonisolated enum ReadingTime {
+    /// "2 h 10 min", "45 min", "3 h".
+    static func duration(_ minutes: Int) -> String {
+        let h = minutes / 60, m = minutes % 60
+        if h == 0 { return "\(m) min" }
+        return m == 0 ? "\(h) h" : "\(h) h \(m) min"
+    }
+
     static func left(_ minutes: Int) -> String {
         let h = minutes / 60, m = minutes % 60
         let text = h > 0 ? (m > 0 ? "\(h) h \(m) min" : "\(h) h") : "\(max(m, 1)) min"

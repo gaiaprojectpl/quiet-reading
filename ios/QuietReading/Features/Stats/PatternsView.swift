@@ -19,6 +19,7 @@ struct PatternsView: View {
                 ZStack(alignment: .top) {
                     VStack(spacing: Space.s16) {
                         moods
+                        formats
                         pace
                         timeOfDay
                         ratings
@@ -66,6 +67,35 @@ struct PatternsView: View {
     // MARK: Moods (donut)
 
     private var moodColors: [Color] { [theme.palette.accent, theme.palette.chart2, theme.palette.chart3, theme.palette.chart4, theme.palette.tintStrong] }
+
+    /// Formats: paper, e-book, audiobook, as bars with values (never colour alone).
+    private var formats: some View {
+        let data = stats.formats(in: range)
+        let total = max(1, data.map(\.value).reduce(0, +))
+        let pct = { (v: Int) in Int((Double(v) / Double(total) * 100).rounded()) }
+        let top = data.max { $0.value < $1.value }
+        let summary = top.map { data.count == 1 ? String(localized: "All \($0.name.lowercased()) \(rangeName).") : String(localized: "Mostly \($0.name.lowercased()) (\(pct($0.value))%) \(rangeName).") }
+            ?? String(localized: "Set a book's format in its details (paper, e-book or audiobook).")
+        return StatsCard(title: "Formats", summary: summary) { PlusPill() } content: {
+            VStack(spacing: Space.s8) {
+                ForEach(data) { f in
+                    HStack(spacing: Space.s8) {
+                        Text(f.name).font(.caption).foregroundStyle(theme.palette.ink).frame(width: Space.s80, alignment: .leading)
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(theme.palette.chartTrack)
+                                Capsule().fill(theme.palette.accent).frame(width: max(Space.s8, geo.size.width * Double(f.value) / Double(total)))
+                            }
+                        }
+                        .frame(height: Space.s12)
+                        Text("\(f.value) · \(pct(f.value))%").font(.caption).foregroundStyle(theme.palette.ink2).frame(width: Space.s64, alignment: .trailing)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(f.name): \(f.value) books, \(pct(f.value)) percent"))
+                }
+            }
+        }
+    }
 
     private var moods: some View {
         let data = Array(stats.moods(in: range).prefix(5))

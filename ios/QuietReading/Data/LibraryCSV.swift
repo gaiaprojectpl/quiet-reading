@@ -10,6 +10,11 @@ nonisolated struct ImportedBook: Sendable, Equatable {
     var dateFinished: Date?
     var rating: Int?
     var source: BookSource
+    var format: BookFormat = .paper
+    /// Kindle highlights, saved as quotes.
+    var highlights: [Highlight] = []
+
+    struct Highlight: Sendable, Equatable { let text: String; let page: Int? }
 }
 
 nonisolated enum LibraryCSVError: Error, Equatable {
@@ -24,6 +29,8 @@ nonisolated enum LibraryCSV {
             throw LibraryCSVError.unreadable
         }
         if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        // Kindle "My Clippings.txt": entries separated by "==========".
+        if text.contains("==========") { return try KindleClippings.parse(text) }
         let rows = CSV.rows(text)
         guard let header = rows.first else { throw LibraryCSVError.empty }
         let columns = Dictionary(header.enumerated().map { ($1.trimmingCharacters(in: .whitespaces), $0) },
@@ -56,7 +63,8 @@ nonisolated enum LibraryCSV {
             status: status(v("Exclusive Shelf")),
             dateFinished: date(v("Date Read")),
             rating: Int(v("My Rating")).flatMap { $0 > 0 ? $0 : nil },
-            source: .goodreads
+            source: .goodreads,
+            format: format(v("Binding"))
         )
     }
 
@@ -72,11 +80,20 @@ nonisolated enum LibraryCSV {
             status: status(v("Read Status")),
             dateFinished: date(v("Last Date Read")),
             rating: Double(v("Star Rating")).map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil },
-            source: .storyGraph
+            source: .storyGraph,
+            format: format(v("Format"))
         )
     }
 
     // MARK: Helpers
+
+    /// Goodreads "Binding" / StoryGraph "Format" → paper, e-book or audiobook.
+    static func format(_ raw: String) -> BookFormat {
+        let l = raw.lowercased()
+        if l.contains("audio") || l.contains("audible") { return .audio }
+        if l.contains("kindle") || l.contains("ebook") || l.contains("e-book") || l.contains("digital") || l.contains("nook") { return .ebook }
+        return .paper
+    }
 
     private static func value(_ row: [String], _ index: Int?) -> String {
         guard let index, index < row.count else { return "" }
@@ -144,5 +161,48 @@ nonisolated enum CSV {
         }
         if !field.isEmpty || !row.isEmpty { row.append(field); rows.append(row) }
         return rows
+    }
+}
+
+/// Kindle "My Clippings.txt" (on the Kindle over USB, documents folder): books + highlights.
+/// Entry: "Title (Author)\n- Your Highlight on page 12 | Location 180-182 | Added on …\n\nText\n==========".
+nonisolated enum KindleClippings {
+    static func parse(_ text: String) throws -> [ImportedBook] {
+        var books: [String: ImportedBook] = [:]
+        var order: [String] = []
+        for entry in text.components(separatedBy: "==========") {
+            let lines = entry.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            guard lines.count >= 2 else { continue }
+            var head = lines[0].replacingOccurrences(of: "\u{FEFF}", with: "")
+            var author = ""
+            if head.hasSuffix(")"), let open = head.range(of: " (", options: .backwards) {
+                author = String(head[open.upperBound..<head.index(before: head.endIndex)])
+                head = String(head[..<open.lowerBound])
+            }
+            // "Lastname, Firstname" → "Firstname Lastname"
+            let parts = author.components(separatedBy: ", ")
+            if parts.count == 2, !parts[1].contains(" ") || parts[1].count < 20 { author = parts[1] + " " + parts[0] }
+            let meta = lines[1].lowercased()
+            let isHighlight = meta.contains("highlight") || meta.contains("zakreślenie") || meta.contains("markierung")
+            var page: Int?
+            if let r = meta.range(of: #"page (\d+)"#, options: .regularExpression) {
+                page = Int(meta[r].filter(\.isNumber))
+            }
+            let key = head.lowercased()
+            if books[key] == nil {
+                books[key] = ImportedBook(title: head, author: author, isbn: nil, pageCount: nil, status: .reading,
+                                          dateFinished: nil, rating: nil, source: .kindle, format: .ebook)
+                order.append(key)
+            }
+            if isHighlight, lines.count >= 3 {
+                let body = lines.dropFirst(2).joined(separator: " ")
+                if !body.isEmpty, !(books[key]!.highlights.contains { $0.text == body }) {
+                    books[key]!.highlights.append(.init(text: body, page: page))
+                }
+            }
+        }
+        let out = order.compactMap { books[$0] }.filter { !$0.title.isEmpty }
+        guard !out.isEmpty else { throw LibraryCSVError.empty }
+        return out
     }
 }

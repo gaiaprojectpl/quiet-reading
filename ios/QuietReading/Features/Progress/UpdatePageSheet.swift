@@ -13,10 +13,13 @@ struct UpdatePageSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
 
-    private enum Mode: Hashable { case page, percent }
+    private enum Mode: Hashable { case page, percent, time }
     private enum Field: Hashable { case value, note }
     @State private var mode: Mode = .page
     @State private var value: Int?
+    /// Audiobooks: listened time as hours + minutes.
+    @State private var hours: Int?
+    @State private var minutes: Int?
     @State private var note = ""
     @State private var noteInk: Data?
     @State private var writing = false
@@ -27,14 +30,20 @@ struct UpdatePageSheet: View {
 
     /// The page this update would move to.
     private var newPage: Int? {
+        if mode == .time {
+            guard hours != nil || minutes != nil else { return nil }
+            return (hours ?? 0) * 60 + (minutes ?? 0)
+        }
         guard let value else { return nil }
         switch mode {
+        case .time: return nil
         case .page: return value
         case .percent: return pages.map { Int((Double($0) * Double(min(value, 100)) / 100).rounded()) }
         }
     }
 
     private var tooHigh: Bool {
+        if mode == .time, let pages, let n = newPage { return n > pages }
         guard let pages, let value else { return false }
         return mode == .page ? value > pages : value > 100
     }
@@ -64,7 +73,12 @@ struct UpdatePageSheet: View {
             HandwritingSheet { text, ink in note = text; noteInk = ink }
         }
         .onAppear {
-            value = book.currentPage > 0 ? book.currentPage : nil
+            if book.isAudio {
+                mode = .time
+                if book.currentPage > 0 { hours = book.currentPage / 60; minutes = book.currentPage % 60 }
+            } else {
+                value = book.currentPage > 0 ? book.currentPage : nil
+            }
             focus = .value
         }
     }
@@ -74,7 +88,7 @@ struct UpdatePageSheet: View {
     /// Page / Percent. (Time comes with the reading timer in the widgets phase.)
     private var modePicker: some View {
         HStack(spacing: Space.s4) {
-            segment("Page", .page)
+            segment(book.isAudio ? "Time" : "Page", book.isAudio ? .time : .page)
             segment("Percent", .percent)
         }
         .padding(Space.s4)
@@ -86,7 +100,8 @@ struct UpdatePageSheet: View {
             guard mode != m else { return }
             // Keep the same position when switching.
             if let pages, let current = newPage {
-                value = m == .percent ? Int((Double(current) / Double(pages) * 100).rounded()) : current
+                if m == .time { hours = current / 60; minutes = current % 60 }
+                else { value = m == .percent ? Int((Double(current) / Double(pages) * 100).rounded()) : current }
             }
             mode = m
         } label: {
@@ -102,7 +117,37 @@ struct UpdatePageSheet: View {
         .accessibilityAddTraits(mode == m ? [.isSelected] : [])
     }
 
-    private var numberField: some View {
+    @ViewBuilder private var numberField: some View {
+        if mode == .time { timeField } else { pageField }
+    }
+
+    /// Audiobooks: "Listened so far" as hours and minutes (number keyboard).
+    private var timeField: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Text("Listened so far").font(.footnote.weight(.medium)).foregroundStyle(theme.palette.ink2)
+            HStack(spacing: Space.s8) {
+                TextField("0", value: $hours, format: .number).keyboardType(.numberPad).focused($focus, equals: .value)
+                    .font(theme.headline(20, relativeTo: .title3)).frame(width: Space.s48).accessibilityLabel("Hours")
+                Text("h").foregroundStyle(theme.palette.ink2)
+                TextField("0", value: $minutes, format: .number).keyboardType(.numberPad)
+                    .font(theme.headline(20, relativeTo: .title3)).frame(width: Space.s48).accessibilityLabel("Minutes")
+                Text("min").foregroundStyle(theme.palette.ink2)
+                Spacer()
+                if let pages { Text("of \(ReadingTime.duration(pages))").foregroundStyle(theme.palette.ink2) }
+            }
+            .foregroundStyle(tooHigh ? theme.palette.error : theme.palette.ink)
+            .padding(.horizontal, Space.s16)
+            .frame(minHeight: Size.field)
+            .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous)
+                .strokeBorder(tooHigh ? theme.palette.error : theme.palette.lineStrong, lineWidth: Size.stroke))
+            if let helper {
+                Text(helper).font(.footnote).foregroundStyle(tooHigh ? theme.palette.error : theme.palette.ink2)
+            }
+        }
+    }
+
+    private var pageField: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             Text(mode == .page ? "Page" : "Percent")
                 .font(.footnote.weight(.medium))
@@ -142,11 +187,17 @@ struct UpdatePageSheet: View {
 
     /// "26 pages since last time · about 2 h 50 min left" – or the error.
     private var helper: String? {
-        if tooHigh, let pages { return mode == .page ? String(localized: "This book has \(pages) pages.") : String(localized: "Up to 100%.") }
+        if tooHigh, let pages {
+            if mode == .time { return String(localized: "This audiobook is \(ReadingTime.duration(pages)) long.") }
+            return mode == .page ? String(localized: "This book has \(pages) pages.") : String(localized: "Up to 100%.")
+        }
         guard let page = newPage else { return nil }
         var parts: [String] = []
         let since = page - book.currentPage
-        if since > 0 { parts.append(since == 1 ? String(localized: "1 page since last time") : String(localized: "\(since) pages since last time")) }
+        if since > 0 {
+            if book.isAudio { parts.append(String(localized: "\(ReadingTime.duration(since)) since last time")) }
+            else { parts.append(since == 1 ? String(localized: "1 page since last time") : String(localized: "\(since) pages since last time")) }
+        }
         if let left = book.minutesLeft(fromPage: page) {
             parts.append(ReadingTime.left(left).lowercased())
         }
@@ -230,7 +281,7 @@ struct UpdatePageSheet: View {
         let message = book.minutesLeft().map { ReadingTime.left($0) + ". " + String(localized: "Lovely.") } ?? String(localized: "Lovely.")
         let book = book
         let context = context
-        notifications.show(String(localized: "Page \(target) saved"), message: message, actionTitle: String(localized: "Undo")) {
+        notifications.show(book.isAudio ? String(localized: "\(ReadingTime.duration(target)) saved") : String(localized: "Page \(target) saved"), message: message, actionTitle: String(localized: "Undo")) {
             book.currentPage = previous
             context.delete(session)
             try? context.save()

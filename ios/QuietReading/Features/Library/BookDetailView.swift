@@ -279,7 +279,7 @@ struct BookDetailView: View {
                     Text(book.author).font(.subheadline).foregroundStyle(theme.palette.ink2)
                 }
                 if let pages = book.pageCount {
-                    Text("\(pages) pages").font(.footnote).foregroundStyle(theme.palette.ink2)
+                    Text(book.isAudio ? ReadingTime.duration(pages) : String(localized: "\(pages) pages")).font(.footnote).foregroundStyle(theme.palette.ink2)
                 }
                 QsChip(title: book.status.bookLabel, isSelected: true, icon: book.status.icon) { showMove = true }
                     .accessibilityHint("Move to another shelf")
@@ -308,7 +308,7 @@ struct BookDetailView: View {
     private func progressLine(pages: Int, progress: Double) -> String {
         var line = book.currentPage == 0
             ? String(localized: "Not started")
-            : String(localized: "p. \(book.currentPage) of \(pages) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
+            : "\(book.position(withTotal: pages > 0)) · \(progress.formatted(.percent.precision(.fractionLength(0))))"
         if let left = book.minutesLeft(), left > 0 { line += " · " + ReadingTime.left(left).lowercased() }
         return line
     }

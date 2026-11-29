@@ -68,7 +68,7 @@ private struct SmallReading: View {
 
     private var pageLine: String {
         guard book.currentPage > 0 else { return book.pageCount.map { String(localized: "\($0) pages") } ?? String(localized: "Not started") }
-        return [String(localized: "p. \(book.currentPage)"), WidgetText.percent(book.progress)].compactMap { $0 }.joined(separator: " · ")
+        return [book.position(withTotal: false), WidgetText.percent(book.progress)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -112,7 +112,7 @@ private struct MediumReading: View {
     private var detailLine: String {
         var parts: [String] = []
         if book.currentPage > 0 {
-            parts.append(book.pageCount.map { String(localized: "p. \(book.currentPage) of \($0)") } ?? String(localized: "p. \(book.currentPage)"))
+            parts.append(book.position(withTotal: true))
         } else if let pages = book.pageCount {
             parts.append(String(localized: "\(pages) pages"))
         }
@@ -193,7 +193,7 @@ private struct LockRectangular: View {
                 if let progress = book.progress {
                     ProgressView(value: progress).tint(.primary)
                 }
-                Text([book.currentPage > 0 ? String(localized: "p. \(book.currentPage)") : nil,
+                Text([book.currentPage > 0 ? book.position(withTotal: false) : nil,
                       WidgetText.timeLeft(book.minutesLeft)].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).lineLimit(1)
             }

@@ -13,6 +13,7 @@ struct EditBookView: View {
     @State private var author = ""
     @State private var pages = ""
     @State private var language = "English"
+    @State private var format: BookFormat = .paper
     @State private var newCover: Data?
     @State private var covers: [BookCandidate] = []
     @State private var loadingCovers = true
@@ -20,7 +21,7 @@ struct EditBookView: View {
 
     private var hasChanges: Bool {
         title != book.title || author != book.author || pages != (book.pageCount.map(String.init) ?? "")
-            || language != (book.language ?? "English") || newCover != nil
+            || language != (book.language ?? "English") || newCover != nil || format != book.format
     }
     private var canSave: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -45,7 +46,9 @@ struct EditBookView: View {
                     QsTextField(label: "Title", text: $title)
                     QsTextField(label: "Author", text: $author, capitalization: .words)
                     QsMenuField(label: "Language", options: BookLanguage.options(), selection: $language)
-                    QsTextField(label: "Pages", text: $pages, prompt: "For example 320", keyboard: .numberPad)
+                    QsMenuField(label: "Format", options: BookFormat.allCases.map { ($0, $0.name) }, selection: $format)
+                    QsTextField(label: format == .audio ? "Length in minutes" : "Pages", text: $pages,
+                                prompt: format == .audio ? "For example 630 (10 h 30 min)" : "For example 320", keyboard: .numberPad)
                 }
                 .padding(.horizontal, Space.s20)
                 .padding(.vertical, Space.s16)
@@ -62,6 +65,7 @@ struct EditBookView: View {
             title = book.title; author = book.author
             pages = book.pageCount.map(String.init) ?? ""
             language = book.language ?? "English"
+            format = book.format
         }
         .task { await loadCovers() }
     }
@@ -122,6 +126,7 @@ struct EditBookView: View {
         book.pageCount = n > 0 ? n : nil
         if let p = book.pageCount, book.currentPage > p { book.currentPage = p }
         book.language = language
+        book.format = format
         if let newCover { book.coverData = newCover }
         book.lastUpdated = .now
         try? context.save()

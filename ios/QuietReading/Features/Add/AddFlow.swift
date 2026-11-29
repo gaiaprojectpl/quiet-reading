@@ -538,6 +538,7 @@ struct NoMatchView: View {
     @State private var language = "English"
     @State private var shelf: ReadingStatus = .toRead
     @State private var pages = ""
+    @State private var format: BookFormat = .paper
 
     var body: some View {
         ScrollView {
@@ -562,7 +563,9 @@ struct NoMatchView: View {
                 QsTextField(label: "Author", text: $author, capitalization: .words)
                 QsMenuField(label: "Language", options: BookLanguage.options(), selection: $language)
                 QsMenuField(label: "Shelf", options: ReadingStatus.shelves.map { ($0, $0.shelfName) }, selection: $shelf)
-                QsTextField(label: "Pages (optional)", text: $pages, prompt: "For example 320", keyboard: .numberPad)
+                QsMenuField(label: "Format", options: BookFormat.allCases.map { ($0, $0.name) }, selection: $format)
+                QsTextField(label: format == .audio ? "Length in minutes (optional)" : "Pages (optional)", text: $pages,
+                            prompt: format == .audio ? "For example 630" : "For example 320", keyboard: .numberPad)
             }
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s24)
@@ -610,7 +613,7 @@ struct NoMatchView: View {
     private func addAsIs() {
         BookAdder.add(title: title.trimmingCharacters(in: .whitespaces), author: author.trimmingCharacters(in: .whitespaces),
                       isbn: nil, pageCount: Int(pages.filter(\.isNumber)).flatMap { $0 > 0 ? $0 : nil }, status: shelf,
-                      photo: photo, coverURL: nil, language: language,
+                      photo: photo, coverURL: nil, language: language, format: format,
                       context: context, notifications: notifications, isOnline: connectivity.isOnline)
         onDone()
     }
@@ -621,10 +624,11 @@ struct NoMatchView: View {
 enum BookAdder {
     /// Saves the book straight away (works offline); the cover fills in later when it's online.
     static func add(title: String, author: String, isbn: String?, pageCount: Int?, status: ReadingStatus,
-                    photo: UIImage?, coverURL: URL?, language: String? = nil, context: ModelContext, notifications: NotificationCenterModel,
+                    photo: UIImage?, coverURL: URL?, language: String? = nil, format: BookFormat = .paper, context: ModelContext, notifications: NotificationCenterModel,
                     isOnline: Bool = true) {
         let book = Book(title: title, author: author, isbn: isbn, pageCount: pageCount, status: status, source: .manual)
         book.language = language
+        book.format = format
         if status == .read { book.dateFinished = .now; book.currentPage = pageCount ?? 0 }
         let existing = (try? context.fetch(FetchDescriptor<Book>())) ?? []
         if existing.contains(where: { $0.matchKey == book.matchKey }) {

@@ -175,6 +175,13 @@ struct ReadingStats {
         return counts.map { Share(name: $0.key, value: $0.value) }.sorted { $0.value > $1.value }
     }
 
+    /// Books by format (paper, e-book, audiobook): finished in the range, plus the ones being read now.
+    func formats(in range: Range) -> [Share] {
+        let books = finished(in: range) + self.books.filter { $0.status == .reading }
+        let counts = Dictionary(books.map { ($0.format, 1) }, uniquingKeysWith: +)
+        return BookFormat.allCases.compactMap { f in counts[f].map { Share(name: f.name, value: $0) } }
+    }
+
     /// Pages read by time of day.
     func timeOfDay(in range: Range) -> [Share] {
         var buckets = [0, 0, 0, 0]

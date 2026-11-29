@@ -312,10 +312,7 @@ private struct AlsoReadingRow: View {
     @Environment(\.theme) private var theme
 
     private var progressLine: String {
-        if let pages = book.pageCount, book.currentPage > 0 {
-            return String(localized: "p. \(book.currentPage) of \(pages)")
-        }
-        return book.currentPage > 0 ? String(localized: "p. \(book.currentPage)") : String(localized: "Not started")
+        return book.currentPage > 0 ? book.position() : String(localized: "Not started")
     }
 
     var body: some View {
@@ -392,20 +389,20 @@ private struct CurrentBookCard: View {
                             .foregroundStyle(theme.palette.ink2)
                     }
                     if book.currentPage == 0, let pages = book.pageCount {
-                        Text("\(pages) pages")
+                        Text(book.isAudio ? ReadingTime.duration(pages) : String(localized: "\(pages) pages"))
                             .font(.footnote)
                             .foregroundStyle(theme.palette.ink2)
                         timeLeft
-                    } else if let progress = book.progress, let pages = book.pageCount {
+                    } else if let progress = book.progress {
                         QsProgressBar(value: progress)
-                        Text("p. \(book.currentPage) of \(pages) · \(progress, format: .percent.precision(.fractionLength(0)))")
+                        Text("\(book.position()) · \(progress, format: .percent.precision(.fractionLength(0)))")
                             .font(.footnote)
                             .foregroundStyle(theme.palette.ink2)
                             .contentTransition(.numericText())
                             .gentleAnimation(book.currentPage)
                         timeLeft
                     } else if book.currentPage > 0 {
-                        Text("p. \(book.currentPage)")
+                        Text(book.position(withTotal: false))
                             .font(.footnote)
                             .foregroundStyle(theme.palette.ink2)
                     }

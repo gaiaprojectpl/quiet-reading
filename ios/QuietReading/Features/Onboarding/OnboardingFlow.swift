@@ -272,6 +272,7 @@ struct ChooseSourceView: View {
     @Environment(\.modelContext) private var context
     @Environment(ImportSession.self) private var session
     @State private var showImporter = false
+    @State private var showLink = false
 
     var body: some View {
         OnboardingPage {
@@ -282,11 +283,13 @@ struct ChooseSourceView: View {
 
             QsListCard {
                 QsListRow(icon: "qs.link", title: "Goodreads profile link",
-                          subtitle: "Reads your shelves · public profiles", action: onNotReady)
+                          subtitle: "Reads your shelves · public profiles") { showLink = true }
                 QsListRow(icon: "qs.file", title: "Goodreads CSV file",
                           subtitle: "Full history from a Goodreads export") { showImporter = true }
                 QsListRow(icon: "qs.file", title: "StoryGraph CSV file",
                           subtitle: "From StoryGraph › Manage account") { showImporter = true }
+                QsListRow(icon: "qs.quote", title: "Kindle highlights",
+                          subtitle: "My Clippings.txt from your Kindle") { showImporter = true }
                 QsListRow(icon: "qs.library", title: "Hardcover account",
                           subtitle: "Live sync with your API token", action: onNotReady)
                 QsListRow(icon: "qs.plus", title: "Start fresh",
@@ -295,6 +298,7 @@ struct ChooseSourceView: View {
 
             InfoBanner(message: "We never ask for your Goodreads password.")
         }
+        .sheet(isPresented: $showLink) { GoodreadsLinkSheet(onStarted: onImportStarted) }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             guard case .success(let url) = result else { return }
             session.start(fileURL: url, context: context)

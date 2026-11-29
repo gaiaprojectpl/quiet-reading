@@ -16,6 +16,19 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
         let coverFile: String?
         /// "Cover tone" colour (RRGGBB): the cover's own colour, deepened until white text reads at 4.5:1 or more.
         var coverTone: String? = nil
+        /// Audiobook: `currentPage` / `pageCount` are minutes.
+        var audio: Bool? = nil
+
+        /// "p. 142" / "p. 142 of 310", or "2 h 10 min" / "2 h 10 min of 10 h" for audiobooks.
+        func position(withTotal: Bool) -> String {
+            func time(_ m: Int) -> String { let h = m / 60, r = m % 60; return h == 0 ? "\(r) min" : (r == 0 ? "\(h) h" : "\(h) h \(r) min") }
+            if audio == true {
+                guard withTotal, let pageCount else { return time(currentPage) }
+                return String(localized: "\(time(currentPage)) of \(time(pageCount))")
+            }
+            guard withTotal, let pageCount else { return String(localized: "p. \(currentPage)") }
+            return String(localized: "p. \(currentPage) of \(pageCount)")
+        }
 
         var progress: Double? {
             guard let pageCount, pageCount > 0 else { return nil }

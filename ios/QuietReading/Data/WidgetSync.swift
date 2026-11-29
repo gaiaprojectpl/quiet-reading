@@ -19,7 +19,7 @@ enum WidgetSync {
             if let file { keep.insert(file) }
             return .init(id: id, title: b.title, author: b.author, currentPage: b.currentPage,
                          pageCount: b.pageCount, minutesLeft: b.minutesLeft(), coverFile: file,
-                         coverTone: CoverTone.hex(b.coverData))
+                         coverTone: CoverTone.hex(b.coverData), audio: b.isAudio ? true : nil)
         }
 
         let snapshot = WidgetSnapshot(

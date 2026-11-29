@@ -183,7 +183,7 @@ private struct PlusLockedContent: View {
 
 private func detail(_ b: WidgetSnapshot.BookItem, pageFirst: Bool) -> String {
     let pct = WidgetText.percent(b.progress)
-    let page = b.currentPage > 0 ? String(localized: "p. \(b.currentPage)") : nil
+    let page = b.currentPage > 0 ? b.position(withTotal: false) : nil
     let left = WidgetText.timeLeft(b.minutesLeft)
     return (pageFirst ? [page, left] : [pct, left ?? page]).compactMap { $0 }.joined(separator: " · ")
 }
@@ -299,7 +299,7 @@ private struct MediumStyled: View {
                 Spacer(minLength: 4)
                 if let v = book.progress { StyledProgress(value: v, palette: palette).padding(.bottom, 8) }
                 HStack(spacing: 8) {
-                    Text(tone ? [WidgetText.percent(book.progress), book.pageCount.map { String(localized: "p. \(book.currentPage) of \($0)") }].compactMap { $0 }.joined(separator: " · ")
+                    Text(tone ? [WidgetText.percent(book.progress), book.pageCount.map { _ in book.position(withTotal: true) }].compactMap { $0 }.joined(separator: " · ")
                               : detail(book, pageFirst: false))
                         .font(palette.family == "soft" ? .custom("Newsreader", size: 13, relativeTo: .caption).italic() : .caption)
                         .foregroundStyle(palette.ink2).lineLimit(1)
