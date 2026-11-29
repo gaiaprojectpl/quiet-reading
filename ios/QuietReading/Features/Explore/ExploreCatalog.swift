@@ -17,6 +17,14 @@ nonisolated struct ExploreBook: Identifiable, Hashable, Sendable {
     let rating: Double?
     let ratingsCount: Int?
     let subjects: [String]
+    /// Open Library author keys ("OL23919A"), same order as the names.
+    var authorKeys: [String] = []
+
+    /// The first author, as a page to open.
+    var firstAuthor: ExploreAuthor? {
+        guard let key = authorKeys.first, !author.isEmpty else { return nil }
+        return ExploreAuthor(key: key, name: author.components(separatedBy: ", ").first ?? author)
+    }
 
     var coverURL: URL? { coverID.flatMap { URL(string: "https://covers.openlibrary.org/b/id/\($0)-M.jpg") } }
     var largeCoverURL: URL? { coverID.flatMap { URL(string: "https://covers.openlibrary.org/b/id/\($0)-L.jpg") } }
@@ -31,6 +39,30 @@ nonisolated struct ExploreBook: Identifiable, Hashable, Sendable {
     var genres: [ExploreGenre] {
         let lower = subjects.map { $0.lowercased() }
         return ExploreGenre.allCases.filter { g in lower.contains { s in g.matchWords.contains { s.contains($0) } } }.prefix(2).map { $0 }
+    }
+}
+
+/// An author to open from Explore (Open Library author key + name).
+nonisolated struct ExploreAuthor: Hashable, Sendable {
+    let key: String
+    let name: String
+}
+
+/// What Open Library knows about an author: years, a short bio and a photo.
+nonisolated struct ExploreAuthorInfo: Sendable {
+    let bio: String?
+    let born: String?
+    let died: String?
+    let photoID: Int?
+    var photoURL: URL? { photoID.flatMap { URL(string: "https://covers.openlibrary.org/a/id/\($0)-M.jpg") } }
+    /// "1775–1817", "Born 1948"
+    var years: String? {
+        func year(_ s: String?) -> String? { s?.split(separator: " ").last.map(String.init) }
+        switch (year(born), year(died)) {
+        case let (b?, d?): return "\(b)–\(d)"
+        case let (b?, nil): return String(localized: "Born \(b)")
+        default: return nil
+        }
     }
 }
 
@@ -142,7 +174,7 @@ nonisolated enum ExploreError: Error, Sendable { case offline, failed }
 nonisolated enum ExploreCatalog {
     struct Page: Sendable { let books: [ExploreBook]; let total: Int }
 
-    private static let fields = "key,title,author_name,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject"
+    private static let fields = "key,title,author_name,author_key,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject"
 
     /// One page of results (20). `text` can be a title, author or ISBN.
     static func search(text: String, filters: ExploreFilters, sort: ExploreSort, page: Int = 1, limit: Int = 20) async throws -> Page {
@@ -169,6 +201,45 @@ nonisolated enum ExploreCatalog {
               let docs = json["docs"] as? [[String: Any]] else { throw ExploreError.failed }
         let books = docs.compactMap(book)
         return Page(books: books, total: (json["numFound"] as? Int) ?? books.count)
+    }
+
+    /// An author's books, most read first (their own works, in English editions when there are any).
+    static func books(by author: ExploreAuthor, page: Int = 1) async throws -> Page {
+        var c = URLComponents(string: "https://openlibrary.org/search.json")!
+        c.queryItems = [
+            .init(name: "q", value: "author_key:\(author.key)"),
+            .init(name: "sort", value: "readinglog"),
+            .init(name: "fields", value: fields),
+            .init(name: "limit", value: "40"),
+            .init(name: "page", value: String(page)),
+            .init(name: "lang", value: "en"),
+        ]
+        let data = try await get(c.url!)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let docs = json["docs"] as? [[String: Any]] else { throw ExploreError.failed }
+        // Skip collections and study guides that only list the author second.
+        let books = docs.compactMap(book).filter { $0.authorKeys.first == author.key }
+        return Page(books: books, total: (json["numFound"] as? Int) ?? books.count)
+    }
+
+    /// Years, bio and photo from the author's Open Library page.
+    static func authorInfo(_ author: ExploreAuthor) async -> ExploreAuthorInfo? {
+        guard let url = URL(string: "https://openlibrary.org/authors/\(author.key).json"),
+              let data = try? await get(url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let raw = (json["bio"] as? String) ?? ((json["bio"] as? [String: Any])?["value"] as? String)
+        return ExploreAuthorInfo(
+            bio: raw.map(clean).flatMap { $0.isEmpty ? nil : $0 },
+            born: json["birth_date"] as? String, died: json["death_date"] as? String,
+            photoID: (json["photos"] as? [Int])?.first { $0 > 0 })
+    }
+
+    /// "Book 2 of The Expanse": the series from Wikidata (by the Open Library work), nil when it isn't in one.
+    static func seriesLine(for book: ExploreBook) async -> String? {
+        let olid = book.id.components(separatedBy: "/").last ?? book.id
+        guard let s = await WorkIndex.series(for: [olid])[olid] else { return nil }
+        guard let n = s.number else { return String(localized: "Part of \(s.name)") }
+        return String(localized: "Book \(n.formatted(.number.precision(.fractionLength(0...1)))) of \(s.name)")
     }
 
     /// Just the number of matches (the filter sheet's "Show 24 books").
@@ -209,7 +280,8 @@ nonisolated enum ExploreCatalog {
             isbn: isbns.first { $0.hasPrefix("978") } ?? isbns.first,
             rating: doc["ratings_average"] as? Double,
             ratingsCount: doc["ratings_count"] as? Int,
-            subjects: Array(((doc["subject"] as? [String]) ?? []).prefix(40)))
+            subjects: Array(((doc["subject"] as? [String]) ?? []).prefix(40)),
+            authorKeys: Array(((doc["author_key"] as? [String]) ?? []).prefix(2)))
     }
 
     /// "孙武 (Sun Tzu)" → "Sun Tzu": the app is English, so prefer the Latin form when there is one.
@@ -232,17 +304,35 @@ nonisolated enum ExploreCatalog {
     }
 
     nonisolated(unsafe) private static let cache = NSCache<NSURL, NSData>()   // NSCache is thread-safe
+    /// The last good answers stay on disk, so Explore still shows books when Open Library is slow (it can take 30 s).
+    private static let disk = URLCache(memoryCapacity: 0, diskCapacity: 30 * 1024 * 1024, directory: URL.cachesDirectory.appending(path: "explore"))
 
+    /// Open Library can be very slow when busy: wait up to 30 s, try once more, then fall back to the last good answer.
     private static func get(_ url: URL) async throws -> Data {
         if let hit = cache.object(forKey: url as NSURL) { return hit as Data }
-        var request = URLRequest(url: url, timeoutInterval: 15)
+        do {
+            return try await fetch(url)
+        } catch ExploreError.failed {
+            do { return try await fetch(url) } catch {
+                if let saved = disk.cachedResponse(for: URLRequest(url: url))?.data { return saved }
+                throw error
+            }
+        } catch ExploreError.offline {
+            if let saved = disk.cachedResponse(for: URLRequest(url: url))?.data { return saved }
+            throw ExploreError.offline
+        }
+    }
+
+    private static func fetch(_ url: URL) async throws -> Data {
+        var request = URLRequest(url: url, timeoutInterval: 30)
         request.setValue("QuietReading/0.1 (iOS)", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ExploreError.failed }
             cache.setObject(data as NSData, forKey: url as NSURL)
+            disk.storeCachedResponse(CachedURLResponse(response: response, data: data), for: URLRequest(url: url))
             return data
-        } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains(error.code) {
+        } catch let error as URLError where [.notConnectedToInternet, .dataNotAllowed].contains(error.code) {
             throw ExploreError.offline
         } catch is CancellationError {
             throw CancellationError()

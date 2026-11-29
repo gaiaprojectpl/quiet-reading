@@ -5,6 +5,8 @@ import SwiftData
 /// Adding never starts a book: it goes to Want to read unless the reader says they're reading it.
 struct ExploreBookView: View {
     let book: ExploreBook
+    /// Where back goes: "Explore", or the author's name when opened from their page.
+    var backTitle: String = String(localized: "Explore")
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
@@ -15,6 +17,8 @@ struct ExploreBookView: View {
     @State private var aboutLoaded = false
     @State private var expanded = false
     @State private var openShelfBook: Book?
+    @State private var openAuthor: ExploreAuthor?
+    @State private var seriesLine: String?
 
     /// The same book already on the reader's shelf (title + author, or ISBN).
     private var onShelf: Book? {
@@ -32,7 +36,26 @@ struct ExploreBookView: View {
                     .foregroundStyle(theme.palette.ink)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                if !book.author.isEmpty {
+                // Series, quietly under the title: "Book 2 of The Expanse".
+                if let seriesLine {
+                    Text(seriesLine).font(.subheadline).foregroundStyle(theme.palette.ink2)
+                        .multilineTextAlignment(.center)
+                        .transition(.opacity)
+                }
+                if let author = book.firstAuthor {
+                    // Tap the author to see their other books.
+                    Button { openAuthor = author } label: {
+                        HStack(spacing: Space.s4) {
+                            Text(book.author).font(.body.weight(.medium)).foregroundStyle(theme.palette.accentInk)
+                                .multilineTextAlignment(.center)
+                            Image("qs.chevron").resizable().frame(width: Size.iconS, height: Size.iconS)
+                                .foregroundStyle(theme.palette.accentInk).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: Size.touchIos)
+                    }
+                    .buttonStyle(QsPressStyle())
+                    .accessibilityHint("Shows their other books")
+                } else if !book.author.isEmpty {
                     Text(book.author).font(.body).foregroundStyle(theme.palette.ink2)
                 }
                 if let rating = book.rating, let n = book.ratingsCount, n > 0 { ratingRow(rating, n) }
@@ -46,7 +69,7 @@ struct ExploreBookView: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack { QsBackButton(title: "Explore"); Spacer() }
+            HStack { QsBackButton(title: LocalizedStringKey(backTitle)); Spacer() }
                 .padding(.horizontal, Space.s12)
                 .background(theme.palette.bg)
         }
@@ -58,7 +81,12 @@ struct ExploreBookView: View {
             about = await ExploreCatalog.description(for: book)
             aboutLoaded = true
         }
+        .task {
+            let line = await ExploreCatalog.seriesLine(for: book)
+            withAnimation(.easeOut(duration: Motion.base)) { seriesLine = line }
+        }
         .navigationDestination(item: $openShelfBook) { BookDetailView(book: $0) }
+        .navigationDestination(item: $openAuthor) { ExploreAuthorView(author: $0) }
     }
 
     private func ratingRow(_ rating: Double, _ count: Int) -> some View {

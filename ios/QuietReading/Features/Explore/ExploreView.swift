@@ -16,7 +16,7 @@ struct ExploreView: View {
     /// "See all" on a browse shelf shows results without typing.
     @State private var showAll = false
     @State private var showFilters = false
-    @State private var path: [ExploreBook] = []
+    @State private var path = NavigationPath()
     @FocusState private var searchFocused: Bool
 
     // Browse
@@ -57,6 +57,7 @@ struct ExploreView: View {
             .background(theme.palette.bg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ExploreBook.self) { ExploreBookView(book: $0) }
+            .navigationDestination(for: ExploreAuthor.self) { ExploreAuthorView(author: $0) }
             .sheet(isPresented: $showFilters) {
                 ExploreFiltersSheet(filters: $filters, text: text)
                     .presentationDetents([.large])
@@ -79,7 +80,11 @@ struct ExploreView: View {
                 if d.bool(forKey: "qsExploreFiltersSheet") { showFilters = true }
                 if d.bool(forKey: "qsExploreOpenFirst") {
                     for _ in 0..<40 where results.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
-                    if let first = results.first ?? featured.first { path = [first] }
+                    if let first = results.first ?? featured.first { path.append(first) }
+                }
+                if d.bool(forKey: "qsExploreOpenAuthor") {
+                    for _ in 0..<60 where featured.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+                    if let a = authors.first { path.append(a) }
                 }
             }
             #endif
@@ -126,7 +131,7 @@ struct ExploreView: View {
         }
         .contentMargins(.horizontal, Space.s20, for: .scrollContent)
         .padding(.horizontal, -Space.s20)
-        .clipped()
+        .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
     }
 
     private var activeFilterChips: [(title: String, remove: () -> Void)] {
@@ -155,12 +160,19 @@ struct ExploreView: View {
         }
         switch browseState {
         case .loading, .idle, .slow:
+            if browseState == .slow {
+                InfoBanner(message: "This is taking longer than usual. Open Library can be slow at busy times.")
+            }
             HStack(spacing: Space.s16) { ForEach(0..<4, id: \.self) { _ in CoverSkeleton(width: Self.tile) } }
                 .frame(maxWidth: .infinity, alignment: .leading).clipped()
                 .accessibilityLabel("Loading books")
         case .offline:
-            InfoBanner(message: "Explore needs a connection. Your own books are all here.")
+            EmptyStateView(icon: "qs.cloudoff", title: "Explore needs a connection",
+                           message: "Your own books are all here. Try again when you’re back online.")
+            retry { Task { await loadBrowse() } }
         case .failed:
+            EmptyStateView(icon: "qs.alert", title: "The catalogue isn’t answering",
+                           message: "Open Library is busy right now. Nothing is lost. Try again in a moment.")
             retry { Task { await loadBrowse() } }
         case .loaded:
             ScrollView(.horizontal, showsIndicators: false) {
@@ -173,6 +185,7 @@ struct ExploreView: View {
             }
             .contentMargins(.horizontal, Space.s20, for: .scrollContent)
             .padding(.horizontal, -Space.s20)
+            .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
 
             if !authors.isEmpty {
                 sectionHeader(String(localized: "Authors to discover")) {
@@ -180,8 +193,8 @@ struct ExploreView: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: Space.s12) {
-                        ForEach(Array(authors.enumerated()), id: \.element) { i, name in
-                            Button { filters.author = name } label: { AuthorBubble(name: name, index: i) }
+                        ForEach(Array(authors.enumerated()), id: \.element) { i, author in
+                            NavigationLink(value: author) { AuthorBubble(name: author.name, index: i) }
                                 .buttonStyle(QsPressStyle())
                                 .accessibilityHint("Shows their books")
                         }
@@ -189,17 +202,20 @@ struct ExploreView: View {
                 }
                 .contentMargins(.horizontal, Space.s20, for: .scrollContent)
                 .padding(.horizontal, -Space.s20)
+                .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
             }
         }
     }
 
     /// Authors of the featured books, first ones not already on the reader's shelf.
-    private var authors: [String] {
+    private var authors: [ExploreAuthor] {
         let mine = Set(shelf.map { $0.author.lowercased() })
-        var seen: [String] = []
+        var seen: [ExploreAuthor] = []
         for b in featured {
-            let a = b.author.components(separatedBy: ", ").first ?? b.author
-            if !a.isEmpty, !seen.contains(a), !mine.contains(a.lowercased()) { seen.append(a) }
+            guard let a = b.firstAuthor else { continue }
+            // Open Library sometimes has two records for one person: one bubble per name.
+            if !seen.contains(where: { $0.key == a.key || $0.name.lowercased() == a.name.lowercased() }),
+               !mine.contains(a.name.lowercased()) { seen.append(a) }
         }
         return Array(seen.prefix(8))
     }
@@ -220,6 +236,8 @@ struct ExploreView: View {
     private func loadBrowse() async {
         guard featured.isEmpty else { return }
         browseState = .loading
+        let slow = Task { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled, browseState == .loading { browseState = .slow } }
+        defer { slow.cancel() }
         do {
             let page = try await ExploreCatalog.search(text: "", filters: ExploreFilters(genres: [browseGenre]), sort: .mostRead, limit: 24)
             let keys = shelfKeys
@@ -392,7 +410,7 @@ struct GeneratedCover: View {
     }
 }
 
-private struct CoverTile: View {
+struct CoverTile: View {
     let book: ExploreBook
     let width: CGFloat
     @Environment(\.theme) private var theme
@@ -410,7 +428,7 @@ private struct CoverTile: View {
     }
 }
 
-private struct ResultRow: View {
+struct ResultRow: View {
     let book: ExploreBook
     let shelfLabel: String?
     @Environment(\.theme) private var theme
@@ -436,7 +454,7 @@ private struct ResultRow: View {
     }
 }
 
-private struct AuthorBubble: View {
+struct AuthorBubble: View {
     let name: String
     let index: Int
     @Environment(\.theme) private var theme
@@ -493,7 +511,7 @@ private struct RemovableChip: View {
     }
 }
 
-private struct CoverSkeleton: View {
+struct CoverSkeleton: View {
     let width: CGFloat
     @Environment(\.theme) private var theme
     var body: some View {
@@ -505,7 +523,7 @@ private struct CoverSkeleton: View {
     }
 }
 
-private struct RowSkeleton: View {
+struct RowSkeleton: View {
     @Environment(\.theme) private var theme
     var body: some View {
         HStack(spacing: Space.s16) {
