@@ -43,6 +43,8 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
     val notifier = LocalNotifier.current
     var started by rememberSaveable { mutableStateOf(false) }
     var askedOnce by rememberSaveable { mutableStateOf(false) }
+    var showLink by rememberSaveable { mutableStateOf(false) }
+    if (showLink) GoodreadsLinkSheet(onStarted = { started = true }, onDismiss = { showLink = false })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) { ImportSession.start(context, uri, env, notifier); started = true }
     }
@@ -54,7 +56,10 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
         "Importing your library", onBack = onClose, backLabel = "Cancel", closeInstead = true,
         actions = {
             if (running) QsButton("Keep using the app", onClose, kind = QsButtonKind.Secondary)
-            else QsButton("Choose a file", { picker.launch(CsvTypes) })
+            else {
+                QsButton("Choose a file", { picker.launch(CsvTypes) })
+                QsButton("Use my Goodreads profile link", { showLink = true }, kind = QsButtonKind.Secondary)
+            }
         },
     ) {
         if (running) {
@@ -63,7 +68,7 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
             Text(listOfNotNull("${s.done} of ${s.total}", s.timeLeftText).joinToString(" · "), style = QsType.subheadline.semibold(), color = c.ink)
             Text("You can leave this screen. We’ll let you know when your library is ready, and books appear as they arrive.", style = QsType.subheadline, color = c.ink2)
         } else {
-            Text("Choose the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account).", style = QsType.subheadline, color = c.ink2)
+            Text("Choose the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or My Clippings.txt from your Kindle. Or use your Goodreads profile link.", style = QsType.subheadline, color = c.ink2)
         }
     }
     if (started && s.phase == ImportSession.Phase.Failed) {

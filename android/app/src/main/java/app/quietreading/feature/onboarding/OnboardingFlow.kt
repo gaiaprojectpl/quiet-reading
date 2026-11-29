@@ -141,13 +141,16 @@ private fun SourcesStep(onBack: () -> Unit, onImportStarted: () -> Unit, onStart
             onImportStarted()
         }
     }
+    var showLink by remember { mutableStateOf(false) }
+    if (showLink) GoodreadsLinkSheet(onStarted = onImportStarted, onDismiss = { showLink = false })
     FlowScreen(null, onBack = onBack) {
         OnboardingTitle("Bring your books")
         Text("Choose where your reading lives today. You can add more later.", style = QsType.subheadline, color = QsTheme.colors.ink2)
         QsListCard(rows = listOf(
-            { QsListRow(R.drawable.ic_qs_link, "Goodreads profile link", "Reads your shelves · public profiles", onClick = onNotReady) },
+            { QsListRow(R.drawable.ic_qs_link, "Goodreads profile link", "Reads your shelves · public profiles") { showLink = true } },
             { QsListRow(R.drawable.ic_qs_file, "Goodreads CSV file", "Full history from a Goodreads export") { picker.launch(CsvTypes) } },
             { QsListRow(R.drawable.ic_qs_file, "StoryGraph CSV file", "From StoryGraph › Manage account") { picker.launch(CsvTypes) } },
+            { QsListRow(R.drawable.ic_qs_quote, "Kindle highlights", "My Clippings.txt from your Kindle") { picker.launch(CsvTypes) } },
             { QsListRow(R.drawable.ic_qs_library, "Hardcover account", "Live sync with your API token", onClick = onNotReady) },
             { QsListRow(R.drawable.ic_qs_plus, "Start fresh", "Add books by photo or search", onClick = onStartFresh) },
         ))

@@ -62,30 +62,45 @@ object ImportSession {
         }
 
     fun start(context: Context, uri: Uri, env: AppEnvironment, notifier: Notifier) {
-        job?.cancel()
-        total = 0; done = 0; missingCovers = 0; recentCovers = emptyList()
-        phase = Phase.Matching
-        job = scope.launch {
-            val imported = withContext(Dispatchers.IO) {
+        startWith(env, notifier) {
+            withContext(Dispatchers.IO) {
                 runCatching {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
                     LibraryCsv.parse(bytes)
                 }.getOrNull()
             }
-            if (imported == null) { phase = Phase.Failed; return@launch }
+        }
+    }
+
+    /** Books already read elsewhere (Goodreads profile link). */
+    fun start(imported: List<ImportedBook>, env: AppEnvironment, notifier: Notifier) = startWith(env, notifier) { imported }
+
+    private fun startWith(env: AppEnvironment, notifier: Notifier, read: suspend () -> List<ImportedBook>?) {
+        job?.cancel()
+        total = 0; done = 0; missingCovers = 0; recentCovers = emptyList()
+        phase = Phase.Matching
+        job = scope.launch {
+            val imported = read()
+            if (imported.isNullOrEmpty()) { phase = Phase.Failed; return@launch }
 
             val dao = env.library.dao
             val known = dao.allBooks().map { Book.matchKey(it.title, it.author, it.isbn) }.toMutableSet()
-            val fresh = imported.filter { known.add(Book.matchKey(it.title, it.author, it.isbn)) }.map {
+            val freshImported = imported.filter { known.add(Book.matchKey(it.title, it.author, it.isbn)) }
+            val fresh = freshImported.map {
                 BookEntity(
                     title = it.title, author = it.author, isbn = it.isbn, pageCount = it.pageCount,
                     currentPage = if (it.status == ReadingStatus.Read) (it.pageCount ?: 0) else 0,
                     status = it.status.raw, source = it.source.raw, rating = it.rating, dateFinished = it.dateFinished,
+                    format = if (it.format == app.quietreading.data.BookFormat.Paper) null else it.format.raw,
                 )
             }
             val ids = dao.insertAll(fresh)
+            // Kindle highlights → quotes (typed, not from a photo).
+            freshImported.zip(ids).forEach { (b, id) ->
+                b.highlights.forEach { (text, page) -> dao.insert(app.quietreading.data.QuoteEntity(bookId = id, text = text, page = page)) }
+            }
             total = fresh.size
-            sourceName = if (imported.first().source == BookSource.StoryGraph) "StoryGraph" else "Goodreads"
+            sourceName = when (imported.first().source) { BookSource.StoryGraph -> "StoryGraph"; BookSource.Kindle -> "Kindle"; else -> "Goodreads" }
             startedMatching = System.currentTimeMillis()
             if (fresh.isNotEmpty()) matchCovers(env, fresh.zip(ids).map { (b, id) -> b.copy(id = id) })
             env.prefs.set(Keys.lastImport, System.currentTimeMillis())

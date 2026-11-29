@@ -1,5 +1,6 @@
 package app.quietreading.feature.onboarding
 
+import app.quietreading.data.BookFormat
 import app.quietreading.data.BookSource
 import app.quietreading.data.ReadingStatus
 import java.text.SimpleDateFormat
@@ -16,6 +17,9 @@ data class ImportedBook(
     val dateFinished: Long?,
     val rating: Int?,
     val source: BookSource,
+    val format: BookFormat = BookFormat.Paper,
+    /** Kindle highlights: they become quotes (text + page when Kindle knows it). */
+    val highlights: List<Pair<String, Int?>> = emptyList(),
 )
 
 class LibraryCsvException(val reason: Reason) : Exception(reason.name) {
@@ -30,7 +34,9 @@ object LibraryCsv {
     fun parse(bytes: ByteArray): List<ImportedBook> {
         var text = runCatching { bytes.toString(Charsets.UTF_8) }.getOrNull()
             ?: throw LibraryCsvException(LibraryCsvException.Reason.Unreadable)
-        if (text.startsWith("﻿")) text = text.substring(1)
+        if (text.startsWith("\uFEFF")) text = text.substring(1)
+        // Kindle "My Clippings.txt": entries separated by "==========".
+        if ("==========" in text) return KindleClippings.parse(text)
         val rows = Csv.rows(text)
         val header = rows.firstOrNull() ?: throw LibraryCsvException(LibraryCsvException.Reason.Empty)
         val columns = mutableMapOf<String, Int>()
@@ -129,5 +135,37 @@ object Csv {
         }
         if (field.isNotEmpty() || row.isNotEmpty()) { row.add(field.toString()); rows.add(row) }
         return rows
+    }
+}
+
+/** Kindle "My Clippings.txt" → one book per title (e-book, Reading), highlights become quotes. Same as iOS. */
+object KindleClippings {
+    fun parse(text: String): List<ImportedBook> {
+        val books = linkedMapOf<String, ImportedBook>()
+        for (entry in text.split("==========")) {
+            val lines = entry.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            if (lines.size < 2) continue
+            var head = lines[0].replace("\uFEFF", "")
+            var author = ""
+            val open = head.lastIndexOf(" (")
+            if (head.endsWith(")") && open > 0) { author = head.substring(open + 2, head.length - 1); head = head.substring(0, open) }
+            // "Lastname, Firstname" → "Firstname Lastname"
+            val parts = author.split(", ")
+            if (parts.size == 2 && (!parts[1].contains(" ") || parts[1].length < 20)) author = parts[1] + " " + parts[0]
+            val meta = lines[1].lowercase()
+            val isHighlight = "highlight" in meta || "zakreślenie" in meta || "markierung" in meta
+            val page = Regex("""page (\d+)""").find(meta)?.groupValues?.get(1)?.toIntOrNull()
+            val key = head.lowercase()
+            val book = books.getOrPut(key) {
+                ImportedBook(head, author, null, null, ReadingStatus.Reading, null, null, BookSource.Kindle, BookFormat.Ebook)
+            }
+            if (isHighlight && lines.size >= 3) {
+                val body = lines.drop(2).joinToString(" ")
+                if (body.isNotEmpty() && book.highlights.none { it.first == body }) books[key] = book.copy(highlights = book.highlights + (body to page))
+            }
+        }
+        val out = books.values.filter { it.title.isNotEmpty() }
+        if (out.isEmpty()) throw LibraryCsvException(LibraryCsvException.Reason.Empty)
+        return out
     }
 }
