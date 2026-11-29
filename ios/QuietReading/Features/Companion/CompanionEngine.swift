@@ -142,6 +142,7 @@ final class OnDeviceCompanion: CompanionAnswering {
                     do { Logger(subsystem: "app.quietreading", category: "companion").notice("pcc=\(Self.usesPrivateCloud) plan wants=\(plan.wantsBooks) q=\(plan.query, privacy: .public) alt=\(plan.alternative, privacy: .public) titles=\(plan.titles.joined(separator: " | "), privacy: .public)") }
                     // Step 2 · retrieve real books from the catalogue (no invented books).
                     var catalogue = ""
+                    var storedThisTurn: [(String, BookCandidate)] = []
                     if suggestingNow {
                         var found: [BookCandidate] = []
                         func isNew(_ c: BookCandidate) -> Bool {
@@ -160,6 +161,15 @@ final class OnDeviceCompanion: CompanionAnswering {
                         let wantsShort = ["short", "quick", "novella", "under 300", "under 250", "under 200"].contains { question.lowercased().contains($0) }
                         for t in plan.titles.prefix(5) {
                             if let hit = await Self.verify(t), isNew(hit), !(wantsShort && (hit.pageCount ?? 0) > 320) { found.append(hit) }
+                        }
+                        // Too few real books from the model (small models invent titles): hand-picked, well-loved
+                        // books for the mood or genre asked for, each checked in the catalogue like any other.
+                        if found.filter({ !$0.id.hasPrefix("wtr:") }).count < 2 {
+                            for p in CuratedShelves.picks(for: question + " " + plan.query, short: wantsShort) where found.count < 3 {
+                                guard !exclude.contains(CompanionContext.key(p.title)) else { continue }
+                                if let hit = await Self.verify("\(p.title) by \(p.author)"), isNew(hit),
+                                   !(wantsShort && (hit.pageCount ?? 0) > 320) { found.append(hit) }
+                            }
                         }
                         // Too few real books from the model (small models invent titles): fill in from the catalogue,
                         // but only by genre (never loose mood words), with the real length filter, well-rated,
@@ -192,6 +202,7 @@ final class OnDeviceCompanion: CompanionAnswering {
                             keyed.append((c, work))
                         }
                         let seriesOf = await WorkIndex.series(for: keyed.compactMap(\.1))
+                        Logger(subsystem: "app.quietreading", category: "companion").notice("works: \(keyed.map { "\($0.0.title)=\($0.1 ?? "-")" }.joined(separator: " | "), privacy: .public) excluded=\(excludedWorks.sorted().joined(separator: ","), privacy: .public) series=\(seriesOf.map { "\($0.key):\($0.value.name)#\($0.value.number ?? 0)" }.joined(separator: ","), privacy: .public)")
                         await SeriesCache.ensure(Set(seriesOf.values.map(\.id)))
                         found = keyed.filter { c, work in
                             guard let work else { return true }
@@ -231,6 +242,7 @@ final class OnDeviceCompanion: CompanionAnswering {
                             catalogue = "\n\nNo suggestions could be checked in the catalogue just now (the phone may be offline). Say gently that you couldn't find a good match in the library just now. Then, if they have books on Up next, suggest one of those by title. No picks."
                         } else {
                             let stored = registry.store(Array(found.prefix(3)))   // at most 3 cards per answer
+                            storedThisTurn = stored
                             catalogue = "\n\nReal books you may suggest. There \(stored.count == 1 ? "is 1 book" : "are \(stored.count) books"): put all their ids in picks and say \(stored.count == 1 ? "one book" : "\(stored.count) books"), never a different number, never other books. Connect each to a book they read before and the shared feeling. If one is on their Want to read list, say so. End with one follow-up question about their past reading."
                                 + (rereads ? " These may be rereads: say clearly that a book is a reread." : "") + "\n"
                                 + stored.map { id, c in "\(id): \(c.title) by \(c.author)" + (c.pageCount.map { ", \($0) pages" } ?? "")
@@ -269,7 +281,12 @@ final class OnDeviceCompanion: CompanionAnswering {
                     }
                     // Validate: every pick must map to a real catalogue result. Drop the rest.
                     var seen = Set<String>()
-                    let picks: [CompanionPick] = (lastPicks ?? []).compactMap { p in
+                    // The model said "here are three…" but returned no ids: show the books it was given.
+                    var chosen: [(id: String?, reason: String?)] = (lastPicks ?? []).map { ($0.id, $0.reason) }
+                    if suggestingNow, chosen.compactMap(\.id).filter({ registry.get($0) != nil }).isEmpty, !storedThisTurn.isEmpty {
+                        chosen = storedThisTurn.map { ($0.0, nil) }
+                    }
+                    let picks: [CompanionPick] = chosen.compactMap { p in
                         guard let id = p.id, !seen.contains(id), let cand = registry.get(id) else { return nil }
                         seen.insert(id)
                         // Catalogues sometimes repeat the author ("Richard Powers, Richard Powers").
@@ -340,13 +357,21 @@ final class OnDeviceCompanion: CompanionAnswering {
         guard title.count >= 3 else { return nil }
         let notBooks = ["guide", "summary", "study", "notes", "workbook", "analysis", "sparknotes", "teacher", "companion to", "collection set"]
         // Search "Title Author" (not "Title by Author": catalogues then return study guides first).
-        return await BookSearch.search(parts.joined(separator: " ")).first { c in
+        let results = await BookSearch.search(parts.joined(separator: " ")).map { c -> BookCandidate in
+            // Catalogue titles sometimes carry extras: "The Language of Flowers [Paperback] …", "(Helen and Kurt Wolff Books)".
+            var c = c
+            c.title = c.title.replacingOccurrences(of: #"\s*[\[(][^\])]*[\])]"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+            return c
+        }
+        func fits(_ c: BookCandidate, exact: Bool) -> Bool {
             let k = CompanionContext.key(c.title)
             let lower = c.title.lowercased()
             guard !notBooks.contains(where: { lower.contains($0) }), !c.author.isEmpty else { return false }
-            guard k == title || (k.hasPrefix(title) && k.count - title.count <= 40) else { return false }
+            guard exact ? k == title : (k.hasPrefix(title) && k.count - title.count <= 25) else { return false }
             return author.isEmpty || CompanionContext.key(c.author).contains(author) || author.contains(CompanionContext.key(c.author.components(separatedBy: ",").first ?? ""))
         }
+        return results.first { fits($0, exact: true) } ?? results.first { fits($0, exact: false) }
     }
 
     /// Favourite finished books, for the search planner.

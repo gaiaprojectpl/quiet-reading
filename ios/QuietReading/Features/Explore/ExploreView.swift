@@ -360,12 +360,8 @@ struct ExploreCover: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        AsyncImage(url: large ? book.largeCoverURL : book.coverURL, transaction: Transaction(animation: .easeOut(duration: Motion.base))) { phase in
-            if let image = phase.image {
-                image.resizable().aspectRatio(contentMode: .fill)
-            } else {
-                GeneratedCover(title: book.title, author: book.author, width: width)
-            }
+        RemoteImage(url: large ? book.largeCoverURL : book.coverURL) {
+            GeneratedCover(title: book.title, author: book.author, width: width)
         }
         .frame(width: width, height: width * 1.5)
         .clipShape(RoundedRectangle(cornerRadius: theme.radii.cover, style: .continuous))

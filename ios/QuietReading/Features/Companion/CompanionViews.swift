@@ -859,14 +859,10 @@ struct RemoteCover: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        AsyncImage(url: url) { phase in
-            if let image = phase.image {
-                image.resizable().aspectRatio(contentMode: .fill)
-            } else {
-                ZStack {
-                    theme.palette.disabledBg
-                    Text(title.prefix(1)).font(theme.headline(width / 2.5, relativeTo: .caption)).foregroundStyle(theme.palette.ink2)
-                }
+        RemoteImage(url: url) {
+            ZStack {
+                theme.palette.disabledBg
+                Text(title.prefix(1)).font(theme.headline(width / 2.5, relativeTo: .caption)).foregroundStyle(theme.palette.ink2)
             }
         }
         .frame(width: width, height: width * 1.5)

@@ -9,6 +9,9 @@ import Vision
 /// into text, so the note stays searchable, readable by VoiceOver and visible to Astrid (if notes are on).
 struct NoteComposer: View {
     let book: Book
+    /// Set when editing a saved note: Save updates it, Delete removes it (after asking).
+    var editing: ReadingSession? = nil
+    @State private var confirmDelete = false
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.duoLayout) private var duo
@@ -31,7 +34,7 @@ struct NoteComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s16) {
             HStack {
-                Text("New note").font(theme.headline(22, relativeTo: .title2)).foregroundStyle(theme.palette.ink)
+                Text(editing == nil ? "New note" : "Edit note").font(theme.headline(22, relativeTo: .title2)).foregroundStyle(theme.palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 pageField
@@ -61,11 +64,23 @@ struct NoteComposer: View {
         .padding(.horizontal, Space.s20)
         .padding(.top, Space.s24)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(action: save) {
-                if saving { ProgressView().tint(theme.palette.onAccent) } else { Text("Save note") }
+            VStack(spacing: Space.s12) {
+                Button(action: save) {
+                    if saving { ProgressView().tint(theme.palette.onAccent) } else { Text("Save note") }
+                }
+                .buttonStyle(QsButtonStyle(priority: .primary))
+                .disabled(!canSave || saving)
+                if editing != nil {
+                    HStack(spacing: Space.s12) {
+                        Button("Cancel") { dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                        Text("Delete note").font(.body.weight(.semibold)).foregroundStyle(theme.palette.error)
+                            .frame(maxWidth: .infinity, minHeight: Size.touchIos).contentShape(Rectangle())
+                    }
+                    .buttonStyle(QsPressStyle())
+                    }
+                }
             }
-            .buttonStyle(QsButtonStyle(priority: .primary))
-            .disabled(!canSave || saving)
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s12)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
@@ -75,9 +90,31 @@ struct NoteComposer: View {
         .presentationDetents([.large])
         .presentationCornerRadius(theme.radii.sheet)
         .onAppear {
+            if let n = editing {
+                page = String(n.toPage)
+                if let ink = n.noteDrawing, let d = try? PKDrawing(data: ink) {
+                    canvas.drawing = d; hasInk = true; mode = .write
+                } else {
+                    text = n.note ?? ""; mode = .type; focus = .text
+                }
+                return
+            }
             page = book.currentPage > 0 ? String(book.currentPage) : ""
             mode = canWrite ? (Mode(rawValue: savedMode) ?? .write) : .type
             if mode == .type { focus = .text }
+        }
+        .confirmationDialog("Delete this note?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let n = editing {
+                    // A note saved with a page update keeps the update; only the note goes.
+                    if n.fromPage == n.toPage { context.delete(n) } else { n.note = nil; n.noteDrawing = nil }
+                    try? context.save()
+                }
+                dismiss()
+            }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("This can’t be undone.")
         }
         .onChange(of: mode) { _, m in
             savedMode = m.rawValue
@@ -118,6 +155,15 @@ struct NoteComposer: View {
     }
 
     private func store(text: String, drawing: Data?, page: Int) {
+        if let n = editing {
+            n.note = text
+            n.noteDrawing = drawing
+            if n.fromPage == n.toPage { n.fromPage = page; n.toPage = page }
+            try? context.save()
+            saving = false
+            dismiss()
+            return
+        }
         let session = ReadingSession(fromPage: page, toPage: page, note: text)
         session.noteDrawing = drawing
         session.book = book

@@ -303,7 +303,10 @@ nonisolated enum PageReader {
 struct QuoteEditor: View {
     let book: Book
     let draft: QuoteFlow.QuoteDraft
+    /// Set when editing a saved quote: Save updates it, Delete removes it (after asking).
+    var editing: Quote? = nil
     let onDone: () -> Void
+    @State private var confirmDelete = false
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
@@ -331,7 +334,7 @@ struct QuoteEditor: View {
             HStack {
                 QsBackButton(title: "Cancel", action: onDone)
                 Spacer()
-                Text("New quote").font(.body.weight(.semibold)).foregroundStyle(theme.palette.ink)
+                Text(editing == nil ? "New quote" : "Edit quote").font(.body.weight(.semibold)).foregroundStyle(theme.palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Color.clear.frame(width: 80, height: 1)
@@ -406,11 +409,20 @@ struct QuoteEditor: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(action: save) {
-                if saving { ProgressView().tint(theme.palette.onAccent) } else { Text("Save") }
-            }
+            VStack(spacing: Space.s12) {
+                Button(action: save) {
+                    if saving { ProgressView().tint(theme.palette.onAccent) } else { Text("Save") }
+                }
                 .buttonStyle(QsButtonStyle(priority: .primary))
                 .disabled((writing ? !hasInk : text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || saving)
+                if editing != nil {
+                    Button(role: .destructive) { confirmDelete = true } label: {
+                        Text("Delete quote").font(.body.weight(.semibold)).foregroundStyle(theme.palette.error)
+                            .frame(maxWidth: .infinity, minHeight: Size.touchIos).contentShape(Rectangle())
+                    }
+                    .buttonStyle(QsPressStyle())
+                }
+            }
                 .padding(.horizontal, Space.s20)
                 .padding(.top, Space.s12)
                 .padding(.bottom, QsLayout.actionsAboveBottomLine)
@@ -421,8 +433,25 @@ struct QuoteEditor: View {
         .onAppear {
             text = draft.text
             page = draft.page
+            if let q = editing {
+                mood = q.mood
+                showOnWidget = q.showOnWidget
+                if let ink = q.drawing, let d = try? PKDrawing(data: ink) { canvas.drawing = d; hasInk = true; writing = true; return }
+                writing = false
+                return
+            }
             writing = canWrite && savedMode == "write"
             if draft.text.isEmpty && !writing { focus = true }
+        }
+        .confirmationDialog("Delete this quote?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let q = editing { context.delete(q); try? context.save() }
+                notifications.show(String(localized: "Quote deleted"), message: String(localized: "It’s gone from this book."), kind: .info)
+                onDone()
+            }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("This can’t be undone.")
         }
         .onChange(of: writing) { _, w in
             savedMode = w ? "write" : "type"
@@ -452,6 +481,15 @@ struct QuoteEditor: View {
     }
 
     private func store(_ quoteText: String, drawing: Data?) {
+        if let q = editing {
+            q.text = quoteText; q.page = page; q.mood = mood; q.showOnWidget = showOnWidget
+            q.drawing = drawing
+            try? context.save()
+            saving = false
+            notifications.show(String(localized: "Quote saved"), message: String(localized: "Your changes are kept."))
+            onDone()
+            return
+        }
         let quote = Quote(text: quoteText, page: page, mood: mood,
                           showOnWidget: showOnWidget, fromPhoto: draft.fromPhoto)
         quote.drawing = drawing

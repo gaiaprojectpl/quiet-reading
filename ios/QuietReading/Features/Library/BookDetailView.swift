@@ -21,6 +21,10 @@ struct BookDetailView: View {
     @State private var showMove = false
     @State private var finishAfterMove = false
     @State private var editing = false
+    @State private var editingNote: ReadingSession?
+    @State private var editingQuote: Quote?
+    @State private var deletingNote: ReadingSession?
+    @State private var deletingQuote: Quote?
     /// Series (Wikidata): the next unread book, once the series is loaded.
     @Query private var library: [Book]
     @State private var seriesNext: SeriesGuide.Next?
@@ -117,6 +121,32 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $editingMoods) { MoodsSheet(book: book) }
         .sheet(isPresented: $editing) { EditBookView(book: book).modifier(QsNotificationHost()) }
+        .sheet(item: $editingNote) { NoteComposer(book: book, editing: $0) }
+        .sheet(item: $editingQuote) { q in
+            QuoteEditor(book: book, draft: QuoteFlow.QuoteDraft(text: q.text, page: q.page, fromPhoto: q.fromPhoto), editing: q,
+                        onDone: { editingQuote = nil })
+                .modifier(QsNotificationHost())
+                .presentationDetents([.large])
+        }
+        .confirmationDialog("Delete this note?", isPresented: Binding(get: { deletingNote != nil }, set: { if !$0 { deletingNote = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let n = deletingNote {
+                    if n.fromPage == n.toPage { context.delete(n) } else { n.note = nil; n.noteDrawing = nil }
+                    try? context.save()
+                }
+                deletingNote = nil
+            }
+            Button("Keep it", role: .cancel) { deletingNote = nil }
+        } message: { Text("This can’t be undone.") }
+        .confirmationDialog("Delete this quote?", isPresented: Binding(get: { deletingQuote != nil }, set: { if !$0 { deletingQuote = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let q = deletingQuote { context.delete(q); try? context.save() }
+                deletingQuote = nil
+            }
+            Button("Keep it", role: .cancel) { deletingQuote = nil }
+        } message: { Text("This can’t be undone.") }
         .navigationDestination(item: $openNext) { BookDetailView(book: $0) }
         .sheet(isPresented: $addingQuote, onDismiss: {
             if let s = pendingQuoteSource { pendingQuoteSource = nil; quoteSource = s }
@@ -158,6 +188,15 @@ struct BookDetailView: View {
             switch UserDefaults.standard.string(forKey: "qsLibrary") {
             case "move": showMove = true
             case "edit": editing = true
+            case "editquote", "editnote", "notes":
+                // Test builds: a sample note and quote (marked as test text) so the menus can be checked.
+                if quotes.isEmpty { let q = Quote(text: "Test quote for checking Edit and Delete.", page: 12, mood: "Hopeful", showOnWidget: false, fromPhoto: false); q.book = book; context.insert(q) }
+                if notes.isEmpty { let n = ReadingSession(fromPage: 12, toPage: 12, note: "Test note for checking Edit and Delete."); n.book = book; context.insert(n) }
+                try? context.save()
+                let which = UserDefaults.standard.string(forKey: "qsLibrary")
+                if which == "editquote" { tab = .quotes; editingQuote = quotes.first }
+                if which == "editnote" { tab = .notes; editingNote = notes.first }
+                if which == "notes" { tab = .notes }
             case "moods": editingMoods = true
             case "margin": marginNotes = true
             case "quotes": tab = .quotes
@@ -362,7 +401,9 @@ struct BookDetailView: View {
                             Text("“\(q.text)”")
                                 .font(theme.headline(15, relativeTo: .body))
                                 .foregroundStyle(theme.palette.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        itemMenu(edit: { editingQuote = q }, delete: { deletingQuote = q }, kind: String(localized: "quote"))
                     }
                     Text([quoteMeta(q), isNew ? String(localized: "new") : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(theme.palette.ink2)
@@ -373,14 +414,30 @@ struct BookDetailView: View {
                             in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous)
                     .strokeBorder(theme.palette.line, lineWidth: Size.stroke))
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
                 .contextMenu {
-                    Button("Delete quote", role: .destructive) { context.delete(q); try? context.save() }
+                    Button("Edit quote") { editingQuote = q }
+                    Button("Delete quote", role: .destructive) { deletingQuote = q }
                 }
                 .gentleAppear()
             }
         }
         if !pinActions { addQuoteButton }
+    }
+
+    /// ••• on a note or quote: Edit · Delete (always visible, not only on touch and hold).
+    private func itemMenu(edit: @escaping () -> Void, delete: @escaping () -> Void, kind: String) -> some View {
+        Menu {
+            Button(action: edit) { Label("Edit", image: "qs.pencil") }
+            Button(role: .destructive, action: delete) { Label("Delete", image: "qs.trash") }
+        } label: {
+            Image("qs.more").resizable().frame(width: Size.iconM, height: Size.iconM)
+                .foregroundStyle(theme.palette.ink2)
+                .frame(width: Size.touchIos, height: Size.touchIos)
+                .contentShape(Rectangle())
+        }
+        .padding(.top, -Space.s12).padding(.trailing, -Space.s12)
+        .accessibilityLabel(Text("More for this \(kind)"))
     }
 
     private var addQuoteButton: some View {
@@ -408,10 +465,14 @@ struct BookDetailView: View {
         } else {
             ForEach(notes) { n in
                 VStack(alignment: .leading, spacing: Space.s8) {
-                    if let ink = n.noteDrawing {
-                        HandwrittenNoteView(data: ink)
-                    } else {
-                        Text(n.note ?? "").font(.body).foregroundStyle(theme.palette.ink)
+                    HStack(alignment: .top, spacing: Space.s8) {
+                        if let ink = n.noteDrawing {
+                            HandwrittenNoteView(data: ink)
+                        } else {
+                            Text(n.note ?? "").font(.body).foregroundStyle(theme.palette.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        itemMenu(edit: { editingNote = n }, delete: { deletingNote = n }, kind: String(localized: "note"))
                     }
                     Text("p. \(n.toPage) · \(n.date.formatted(.dateTime.day().month(.wide)))" + (n.noteDrawing != nil ? " · " + String(localized: "handwritten") : ""))
                         .font(.footnote).foregroundStyle(theme.palette.ink2)
@@ -421,14 +482,11 @@ struct BookDetailView: View {
                 .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous)
                     .strokeBorder(theme.palette.line, lineWidth: Size.stroke))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(n.note ?? ""))
+                .accessibilityElement(children: .contain)
                 .accessibilityValue(Text("Page \(n.toPage)"))
                 .contextMenu {
-                    Button("Delete note", role: .destructive) {
-                        if n.fromPage == n.toPage { context.delete(n) } else { n.note = nil; n.noteDrawing = nil }
-                        try? context.save()
-                    }
+                    Button("Edit note") { editingNote = n }
+                    Button("Delete note", role: .destructive) { deletingNote = n }
                 }
                 .gentleAppear()
             }
