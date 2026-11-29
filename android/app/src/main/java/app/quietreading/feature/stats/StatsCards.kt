@@ -1,5 +1,8 @@
 package app.quietreading.feature.stats
 
+import app.quietreading.designsystem.components.QsCard
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -302,6 +305,8 @@ fun PagesWeekCard(week: List<ReadingStats.Day>) {
 @Composable
 fun ReadingDaysCard(stats: ReadingStats, month: YearMonth, onMonth: (YearMonth) -> Unit) {
     val c = QsTheme.colors
+    // Tap a reading day to see which books you read that day.
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val days = stats.days(month)
     val today = LocalDate.now()
     val months = (0L until 12L).map { YearMonth.now().minusMonths(it) }
@@ -329,12 +334,18 @@ fun ReadingDaysCard(stats: ReadingStats, month: YearMonth, onMonth: (YearMonth) 
                         val level = if (day.didRead) ReadingStats.level(day.pages) else ReadingStats.Level.Rest
                         val isToday = day.date == today
                         val shape = RoundedCornerShape(QsTheme.shapes.inner - 2.dp)
+                        val isSelected = selected == day.date.toString()
                         Box(
                             Modifier.weight(1f).heightIn(min = QsSpace.s24 + QsSpace.s4).clip(shape).background(fill(level))
-                                .border(if (isToday) QsSize.focusRing else 0.dp, if (isToday) c.ink else Color.Transparent, shape)
+                                .border(if (isToday || isSelected) QsSize.focusRing else 0.dp,
+                                    if (isSelected) c.focus else if (isToday) c.ink else Color.Transparent, shape)
+                                .then(if (day.didRead) Modifier.pressable(label = "Books read on ${day.date.dayOfMonth}") {
+                                    selected = if (isSelected) null else day.date.toString()
+                                } else Modifier)
                                 .clearAndSetSemantics {
                                     contentDescription = "${day.date.weekdayFull()} ${day.date.dayOfMonth} ${month.monthName()}"
-                                    stateDescription = if (day.didRead) "${day.pages} pages" else "Rest day"
+                                    stateDescription = if (day.didRead) "${day.pages} pages" + (if (isSelected) ", selected" else "") else "Rest day"
+                                    if (day.didRead) onClick("Show the books") { selected = if (isSelected) null else day.date.toString(); true }
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -344,6 +355,7 @@ fun ReadingDaysCard(stats: ReadingStats, month: YearMonth, onMonth: (YearMonth) 
                 }
             }
         }
+        selected?.let { LocalDate.parse(it) }?.let { date -> DayList(stats, date) }
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
             listOf(ReadingStats.Level.Rest to "Rest", ReadingStats.Level.Little to "A little", ReadingStats.Level.More to "More", ReadingStats.Level.Lots to "Lots").forEach { (l, t) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4)) {
@@ -558,3 +570,72 @@ fun percent(part: Int, total: Int): Int = if (total <= 0) 0 else (part.toDouble(
 
 /** Labels like "4½" for half stars. */
 fun starLabel(s: Double): String = if (s % 1.0 == 0.0) "${s.toInt()}" else "${s.toInt()}½"
+
+/** The books read on one day ("Wednesday 12 November · 42 pages"), under the reading days. */
+@Composable
+private fun DayList(stats: ReadingStats, date: LocalDate) {
+    val c = QsTheme.colors
+    val reads = stats.books.mapNotNull { b ->
+        val pages = b.sessions.filter { stats.day(it.date) == date }.sumOf { maxOf(0, it.toPage - it.fromPage) }
+        val any = b.sessions.any { stats.day(it.date) == date }
+        if (any) b to pages else null
+    }
+    Column(
+        Modifier.fillMaxWidth().background(c.soft2, RoundedCornerShape(QsTheme.shapes.inner)).padding(QsSpace.s12)
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(QsSpace.s4),
+    ) {
+        Text("${date.weekdayFull()} ${date.dayOfMonth} ${YearMonth.from(date).monthName()}", style = QsType.footnote.semibold(), color = c.ink)
+        reads.forEach { (b, pages) ->
+            Text(b.title + if (pages > 0) (if (b.isAudio) " · ${app.quietreading.data.ReadingTime.duration(pages)}" else " · $pages pages") else "",
+                style = QsType.footnote, color = c.ink2)
+        }
+    }
+}
+
+/**
+ * Figma › Gamification/Book nook (Plus): a decoration for your book nook widget every 5 books.
+ * Purely cosmetic, nothing to lose. Collected ones are filled; the next ones are dashed outlines.
+ */
+@Composable
+fun BookNookCard(finished: Int) {
+    val c = QsTheme.colors
+    val decorations = listOf(
+        Triple("Candle", R.drawable.ic_qs_flame, 5), Triple("Cat", R.drawable.ic_qs_heart, 10),
+        Triple("Fairy lights", R.drawable.ic_qs_sparkles, 15), Triple("Moon lamp", R.drawable.ic_qs_moon, 20),
+    )
+    QsCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Book nook decorations", style = QsType.subheadline.semibold(), color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
+            Row(
+                Modifier.background(c.soft, RoundedCornerShape(QsSpace.s12)).padding(horizontal = QsSpace.s8, vertical = QsSpace.s4),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4),
+            ) {
+                QsIcon(R.drawable.ic_qs_crown, tint = c.ink, size = QsSpace.s12)
+                Text("Plus", style = QsType.caption2.semibold(), color = c.ink)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+            decorations.forEach { (name, icon, at) ->
+                val has = finished >= at
+                Column(
+                    Modifier.weight(1f).clearAndSetSemantics { contentDescription = name; stateDescription = if (has) "Collected" else "At $at books" },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s8),
+                ) {
+                    val ring = if (has) c.accent else c.line
+                    Box(
+                        Modifier.size(QsSpace.s48 + QsSpace.s12).background(if (has) c.soft else Color.Transparent, CircleShape)
+                            .drawBehind {
+                                val w = 1.5.dp.toPx()
+                                drawCircle(ring, radius = size.minDimension / 2 - w / 2,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { QsIcon(icon, tint = if (has) c.ink else c.ink2, size = QsSize.iconL + QsSpace.s2) }
+                    Text(name, style = QsType.caption2.semibold(), color = if (has) c.ink else c.ink2, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        Text("Unlock a decoration for your book nook widget every 5 books. Purely cosmetic, nothing to lose.", style = QsType.footnote, color = c.ink2)
+    }
+}

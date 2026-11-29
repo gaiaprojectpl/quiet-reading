@@ -209,6 +209,7 @@ fun StatsScreen(nav: AppNav) {
 
         val gamification: @Composable ColumnScope.() -> Unit = {
             StampsCard(stamps) { nav.controller.navigate(StatsRoutes.STAMPS) }
+            BookNookCard(stats.finished.size)
             if (challenge != null) ChallengeCard(challenge, joined) { showJoin = true }
         }
         // Kaja, 27 Nov: collecting is the engaging part, so stamps and the seasonal challenge

@@ -213,6 +213,14 @@ data class Stamp(
             val rated = stats.books.count { it.stars != null || it.entity.rating != null }
             val authors = stats.finished.map { it.author.lowercase() }.toSet().size
             val week = stats.thisWeek
+            val formats = stats.books.filter { it.status == ReadingStatus.Read || it.status == ReadingStatus.Reading }.map { it.format }.toSet().size
+            val quotes = stats.books.sumOf { it.quotes.size }
+            val notes = stats.books.sumOf { b -> b.sessions.count { !it.note.isNullOrEmpty() } }
+            val wishlist = stats.books.count { it.status == ReadingStatus.ToRead }
+            val seriesPairs = stats.finished.mapNotNull { it.entity.seriesId }.groupingBy { it }.eachCount().values.any { it >= 2 }
+            val readDays = stats.pagesByDay.keys
+            val months = readDays.map { it.year * 12 + it.monthValue }.toSet().size
+            val weekend = readDays.any { d -> d.dayOfWeek == java.time.DayOfWeek.SATURDAY && d.plusDays(1) in readDays }
             return listOf(
                 Stamp("first", R.drawable.ic_qs_book, "First book", "Finish your first book.", stats.finished.isNotEmpty()),
                 Stamp("pages1000", R.drawable.ic_qs_file, "1,000 pages", "Read 1,000 pages in all.", pagesRead >= 1000, min(pagesRead, 1000) to 1000),
@@ -226,6 +234,19 @@ data class Stamp(
                 Stamp("ten", R.drawable.ic_qs_library, "Ten books", "Finish 10 books.", stats.finished.size >= 10, min(stats.finished.size, 10) to 10),
                 Stamp("week", R.drawable.ic_qs_check, "Seven days", "Read on every day of one week.", week.all { it.didRead }, week.count { it.didRead } to 7),
                 Stamp("authors", R.drawable.ic_qs_bookmark, "Five authors", "Finish books by 5 different authors.", authors >= 5, min(authors, 5) to 5),
+                // 13–24 (Summary: 24 stamps, kept forever)
+                Stamp("audio", R.drawable.ic_qs_mic, "First listen", "Finish an audiobook.", stats.finished.any { it.isAudio }),
+                Stamp("formats", R.drawable.ic_qs_widgets, "Every way", "Read on paper, as an e-book and as an audiobook.", formats >= 3, min(formats, 3) to 3),
+                Stamp("short", R.drawable.ic_qs_sparkles, "Short and sweet", "Finish a book under 150 pages.", stats.finished.any { !it.isAudio && (it.pageCount ?: 999) < 150 }),
+                Stamp("lettinggo", R.drawable.ic_qs_refresh, "Letting go", "Put a book down. Not every book is for every reader.", stats.books.any { it.status == ReadingStatus.Stopped }),
+                Stamp("quotes10", R.drawable.ic_qs_quote, "Ten lines", "Save 10 quotes.", quotes >= 10, min(quotes, 10) to 10),
+                Stamp("notes5", R.drawable.ic_qs_pencil, "Margin thoughts", "Write 5 notes.", notes >= 5, min(notes, 5) to 5),
+                Stamp("series", R.drawable.ic_qs_link, "Next in line", "Finish two books from the same series.", seriesPairs),
+                Stamp("weekend", R.drawable.ic_qs_calendar, "Weekend reader", "Read on a Saturday and the Sunday after.", weekend),
+                Stamp("wishlist", R.drawable.ic_qs_heart, "Full shelf ahead", "Keep 10 books on Want to read.", wishlist >= 10, min(wishlist, 10) to 10),
+                Stamp("twentyfive", R.drawable.ic_qs_target, "Twenty-five books", "Finish 25 books.", stats.finished.size >= 25, min(stats.finished.size, 25) to 25),
+                Stamp("pages10000", R.drawable.ic_qs_file, "10,000 pages", "Read 10,000 pages in all.", pagesRead >= 10_000, min(pagesRead, 10_000) to 10_000),
+                Stamp("months", R.drawable.ic_qs_stats, "A year of stories", "Read in 12 different months.", months >= 12, min(months, 12) to 12),
             )
         }
     }
