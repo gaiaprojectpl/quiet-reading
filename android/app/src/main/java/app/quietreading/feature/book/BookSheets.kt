@@ -114,17 +114,12 @@ fun MoodsSheet(book: Book, onDismiss: () -> Unit) {
     val c = QsTheme.colors
     val library = LocalApp.current.library
     val scope = rememberCoroutineScope()
-    val base = listOf("Cozy", "Slow", "Hopeful", "Sad", "Re-read", "Dark", "Funny")
-    val options = base + book.moods.filter { it !in base }
     val moods = remember { mutableStateListOf<String>().apply { addAll(book.moods) } }
     QsSheet(onDismiss) {
-        Text("How did it feel?", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
-        ChipFlow {
-            options.forEach { m -> QsChip(m, selected = m in moods) { if (m in moods) moods.remove(m) else moods.add(m) } }
-        }
+        app.quietreading.feature.progress.FeelingsChips(moods, extra = book.moods)
         QsButton("Save", {
             scope.launch {
-                library.save(book.entity.copy(moods = options.filter { it in moods }.joinToString("|")))
+                library.save(book.entity.copy(moods = moods.joinToString("|")))
                 onDismiss()
             }
         }, Modifier.padding(top = QsSpace.s12))

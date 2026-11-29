@@ -43,7 +43,6 @@ import app.quietreading.feature.book.dayMonth
 import app.quietreading.feature.book.starsText
 import kotlinx.coroutines.launch
 
-private val suggestedMoods = listOf("Cozy", "Slow", "Hopeful", "Sad", "Re-read")
 
 /**
  * Flow 3 › Step 4 · Finished moment. [onDone] gets whether something is waiting on Want to read
@@ -56,13 +55,10 @@ fun FinishedScreen(book: Book, wantToRead: List<Book>, onDone: (hasNext: Boolean
     val scope = rememberCoroutineScope()
     var stars by rememberSaveable { mutableStateOf(book.stars) }
     val moods = remember { mutableStateListOf<String>().apply { addAll(book.moods) } }
-    val custom = remember { mutableStateListOf<String>().apply { addAll(book.moods.filter { it !in suggestedMoods }) } }
-    var adding by remember { mutableStateOf(false) }
-    var newMood by remember { mutableStateOf("") }
 
     fun complete(saveFeelings: Boolean) {
         scope.launch {
-            val chosen = (suggestedMoods + custom).filter { it in moods }
+            val chosen = moods.toList()
             if (saveFeelings) library.finish(book, stars, chosen) else library.finish(book, book.stars, book.moods)
             onDone(wantToRead.any { it.id != book.id })
         }
@@ -82,33 +78,9 @@ fun FinishedScreen(book: Book, wantToRead: List<Book>, onDone: (hasNext: Boolean
             QsStarRating(stars) { stars = it }
             Text(stars?.let { "${starsText(it)} · tap a star twice for a half" } ?: "Tap a star twice for a half", style = QsType.footnote, color = c.ink2)
         }
-        Column(Modifier.fillMaxWidth().gentleAppear(delay = 150), verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
-            Text("How did it feel?", style = QsType.subheadline.semibold(), color = c.ink, modifier = Modifier.headingSemantics())
-            ChipFlow {
-                (suggestedMoods + custom).forEach { mood ->
-                    QsChip(mood, selected = mood in moods) { if (mood in moods) moods.remove(mood) else moods.add(mood) }
-                }
-                QsChip("+ Add", modifier = Modifier.semantics { contentDescription = "Add a feeling" }) { adding = true }
-            }
+        Column(Modifier.fillMaxWidth().gentleAppear(delay = 150)) {
+            FeelingsChips(moods, extra = book.moods)
         }
-    }
-
-    if (adding) {
-        AlertDialog(
-            onDismissRequest = { adding = false; newMood = "" },
-            containerColor = c.surface,
-            title = { Text("Add a feeling", style = QsTheme.headline(22), color = c.ink) },
-            text = { QsTextField(newMood, { newMood = it }, placeholder = "Feeling") },
-            confirmButton = {
-                TextButton({
-                    val m = newMood.trim()
-                    if (m.isNotEmpty() && m !in custom && m !in suggestedMoods) custom.add(m)
-                    if (m.isNotEmpty() && m !in moods) moods.add(m)
-                    newMood = ""; adding = false
-                }) { Text("Add", color = c.accentInk, style = QsType.body.semibold()) }
-            },
-            dismissButton = { TextButton({ adding = false; newMood = "" }) { Text("Cancel", color = c.accentInk, style = QsType.body) } },
-        )
     }
 }
 
