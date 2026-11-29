@@ -129,3 +129,10 @@ The new components are:
 - **Later with the backend:** Hardcover work IDs and series data to fill gaps in Wikidata (newer and less known series).
 
 - **Figma (28 Nov):** Chat book card (🧱 Components, `230:1551`) has a third state, **On Want to read** (`282:1383`): badge in soft2 + accentInk, "Open book" + "Not for me". Default now says "Add to Want to read", Added says "In Want to read".
+
+## Astrid 2 (29 Nov 2026)
+- **Astrid's shelf** (`AstridLibrary`): ~95 well-loved real books with mood/genre tags and a one-line hook. Requests ("short and cosy", "something like *The Night Circus* but cosier", "plan reads for my holiday") + the reader's 4–5 star favourites (their finish feelings + shelf tags) pick up to 3 books. Same rules as before: Want to read first, next in series when asked, nothing read / reading / put down / Not for me (title + Open Library work), series order. Each pick is checked in the catalogue (cover, pages, ISBN) in parallel.
+- **Persona wording, every time:** "Here are **two cosy reads** you haven't read yet. The first is already on your Want to read list." Card = hook + connection ("Cosy and hopeful, like *The House in the Cerulean Sea* (you gave it 5 stars)"). One follow-up question tied to a favourite. Chips: More like these · Something shorter · Something different (they build on the last request).
+- **Works without Apple Intelligence** (suggestions, natural answers, goals). The model is used for book talk, planning questions outside the shelf, and "like X" when X isn't on the shelf.
+- **Book talk** gets real facts (catalogue description) and the persona example; never turns into a list unless asked; at most 4 sentences, no "Here are…" lines without cards.
+- **Eval:** 11 tastes × 11 questions incl. multi-turn ("Recommend me something → Something cosy → More like these", "I just finished The Night Circus. → I loved the atmosphere…"). Last run: 122 answers, 1 minor problem (two questions in one reply), 3.5 s average (was 15–25 s for suggestions).

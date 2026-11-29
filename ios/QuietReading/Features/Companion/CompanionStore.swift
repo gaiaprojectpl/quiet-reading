@@ -61,6 +61,8 @@ final class CompanionStore {
     var phase: Phase = .idle
     /// The reader said no to an offer of book ideas: don't offer again in this conversation.
     private var declinedOffer = false
+    /// The last shelf request, so "More like these" / "Something shorter" / "Something different" build on it.
+    private var lastPickerRequest: AstridPicker.Request?
     var isOpen = false
     /// Screens with buttons pinned to the bottom (Explore › book preview) hide the floating button.
     var buttonHidden = false
@@ -139,6 +141,21 @@ final class CompanionStore {
                 let mode: CompanionConversation.Mode = (yesToOffer || answeringHerQuestion || intent == .vagueRequest)
                     ? .suggest(rereads: CompanionConversation.asksReread(question))
                     : .converse(mayOffer: !declinedOffer)
+                // Suggestions from Astrid's shelf first: reliable real books that fit the request and the reader's
+                // favourites, persona wording, fast, and they work without Apple Intelligence.
+                let wantsBooks: Bool = { if case .suggest = mode { return true }; return AstridPicker.asksForBooks(question) }()
+                if wantsBooks || yesToOffer {
+                    let basis = yesToOffer ? question + " " + (lastAstrid?.text ?? "") : (answeringHerQuestion ? question + " " + (lastAstrid?.text ?? "") : question)
+                    let request = AstridPicker.request(from: basis, previous: lastPickerRequest)
+                    if let (message, used) = await AstridPicker.suggest(question, context: context, request: request,
+                                                                        rereads: CompanionConversation.asksReread(question)) {
+                        append(message)
+                        lastPickerRequest = used
+                        phase = .idle
+                        save()
+                        return
+                    }
+                }
                 if availability != .available {
                     append(CompanionFallback.unavailable(availability))
                     phase = .idle
@@ -146,7 +163,12 @@ final class CompanionStore {
                     return
                 }
                 var reply = CompanionMessage(role: .companion, text: "", status: .streaming)
-                let asked = yesToOffer ? String(localized: "Yes, please suggest a few books.") + " (" + (lastAstrid?.text ?? "") + ")" : question
+                var asked = yesToOffer ? String(localized: "Yes, please suggest a few books.") + " (" + (lastAstrid?.text ?? "") + ")" : question
+                // Book talk: real facts about the book being discussed, so her "one small thought" is true.
+                if case .converse = mode, let title = CompanionStore.bookInTalk(question: question, last: lastAstrid?.text, context: context),
+                   let facts = await CompanionStore.facts(about: title) {
+                    asked += "\n\n(Facts about *\(title)* from the catalogue, use at most one small one and never spoil beyond what the reader said: \(facts))"
+                }
                 let stream = try CompanionEngineFactory.engine(&engine).answer(asked, context: context, history: Array(messages.suffix(6)), mode: mode)
                 for try await partial in stream {
                     if Task.isCancelled { break }
@@ -166,6 +188,10 @@ final class CompanionStore {
                         messages[i].showGoal = partial.showGoal
                         messages[i].offersBooks = partial.offersBooks
                         messages[i].status = .done
+                        if messages[i].picks.isEmpty {
+                            // No cards: no "Here are two…" lines, and talk stays short (at most 4 sentences).
+                            messages[i].text = CompanionText.talk(messages[i].text)
+                        }
                         if messages[i].text.isEmpty { messages[i].text = String(localized: "Here’s what I found. I hope you enjoy them.") }
                     }
                 }
@@ -187,6 +213,27 @@ final class CompanionStore {
             phase = .idle
             save()
         }
+    }
+
+    /// The book being talked about: named in the question, or in Astrid's last message ("You finished *X*…").
+    static func bookInTalk(question: String, last: String?, context: CompanionContext) -> String? {
+        let all = context.finished + context.reading + context.wantToRead
+        let q = CompanionContext.key(question)
+        if let named = all.first(where: { q.contains(CompanionContext.key($0.title)) && $0.title.count > 3 }) { return named.title }
+        if let last, let r = last.range(of: #"\*([^*]+)\*"#, options: .regularExpression) {
+            return String(last[r]).replacingOccurrences(of: "*", with: "")
+        }
+        return nil
+    }
+
+    /// First sentences of a book's description (Open Library, Google Books), at most ~280 characters.
+    static func facts(about title: String) async -> String? {
+        guard let book = try? await ExploreCatalog.search(text: title, filters: ExploreFilters(language: .any), sort: .bestMatch, limit: 1).books.first,
+              CompanionContext.key(book.title).hasPrefix(CompanionContext.key(title).prefix(8)),
+              let about = await ExploreCatalog.description(for: book) else { return nil }
+        var out = ""
+        for sentence in about.components(separatedBy: ". ") where out.count + sentence.count < 280 { out += sentence + ". " }
+        return out.isEmpty ? String(about.prefix(280)) : out.trimmingCharacters(in: .whitespaces)
     }
 
     private func append(_ m: CompanionMessage) {
@@ -247,6 +294,7 @@ final class CompanionStore {
         stop()
         messages = []
         declinedOffer = false
+        lastPickerRequest = nil
         engine = nil
         try? FileManager.default.removeItem(at: Self.url)
     }
@@ -385,6 +433,22 @@ enum CompanionText {
             }
         }
         return out
+    }
+
+    /// A reply without book cards: drop sentences that announce books ("Here are **two**…"), keep 4 sentences at most.
+    static func talk(_ text: String) -> String {
+        let regex = try? NSRegularExpression(pattern: #"[^.?]+[.?]+"#)
+        let ns = text as NSString
+        var sentences = (regex?.matches(in: text, range: NSRange(location: 0, length: ns.length)) ?? [])
+            .map { ns.substring(with: $0.range).trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard !sentences.isEmpty else { return text }
+        sentences.removeAll { s in let l = s.lowercased(); return l.hasPrefix("here are") || l.hasPrefix("here is") || l.hasPrefix("here’s") || l.hasPrefix("both ") }
+        if sentences.count > 4 {
+            // Keep the first three and a question if there is one.
+            let question = sentences.dropFirst(3).first { $0.hasSuffix("?") }
+            sentences = Array(sentences.prefix(3)) + (question.map { [$0] } ?? [])
+        }
+        return sentences.joined(separator: " ")
     }
 
     static func unboldLong(_ line: String) -> String {

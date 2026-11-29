@@ -138,7 +138,8 @@ final class OnDeviceCompanion: CompanionAnswering {
                     let planner = Self.makeSession(instructions: "You turn a reader's message into a short book catalogue search and name real, well-known books that fit. Reader's favourite books: \(profile)")
                     let plan = try await planner.respond(to: question, generating: SearchPlan.self).content
                     // An explicit request ("something like Piranesi but cosier") suggests too; book talk doesn't.
-                    let suggestingNow = suggesting || plan.wantsBooks
+                    // Book talk ("I loved the atmosphere, but the ending felt slow") never turns into a list on its own.
+                    let suggestingNow = suggesting || (plan.wantsBooks && AstridPicker.asksForBooks(question))
                     do { Logger(subsystem: "app.quietreading", category: "companion").notice("pcc=\(Self.usesPrivateCloud) plan wants=\(plan.wantsBooks) q=\(plan.query, privacy: .public) alt=\(plan.alternative, privacy: .public) titles=\(plan.titles.joined(separator: " | "), privacy: .public)") }
                     // Step 2 · retrieve real books from the catalogue (no invented books).
                     var catalogue = ""
@@ -251,8 +252,11 @@ final class OnDeviceCompanion: CompanionAnswering {
                         }
                     }
                     if !suggestingNow {
-                        catalogue = "\n\n(Do not suggest or list books now; picks stay empty. Answer what was asked. "
-                            + (mayOffer ? "If they finished or put down a book or describe a mood, you may offer once at the end: 'If you'd like, I can find something with the same feeling.' and set offersBooks." : "Do not offer book suggestions; they said no earlier.")
+                        catalogue = "\n\n(Do not suggest or list books now; picks stay empty. Answer what was asked in at most 3 short sentences. "
+                            + "Use plain, concrete words; avoid 'hush', 'stillness', 'quiet journeys', 'quiet companions', 'lingers'. Speak to the reader as 'you'. "
+                            + "If they are talking about a book: reflect what they said in one sentence, add at most one small thought, then ask one follow-up question OR offer once. "
+                            + "Example. Reader: 'I loved the atmosphere, but the ending felt slow.' You: 'All that candlelit magic, and then a gentle, slow close. I can see why it felt that way. Was there a character you'll miss?' "
+                            + (mayOffer ? "If the talk is winding down, you may offer once at the end: 'If you'd like, I can find something with the same feeling.' and set offersBooks." : "Do not offer book suggestions; they said no earlier.")
                             + ")"
                     }
                     // Step 3 · answer, streamed.

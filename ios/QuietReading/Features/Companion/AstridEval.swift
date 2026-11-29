@@ -27,9 +27,15 @@ enum AstridEval {
     /// Persona v0.3: conversation questions (no cards, no stats) + book requests + a goal question.
     static let seriesQuestion = "What should I read next in a series I've started?"
     static let questions = ["Who are you?", "Hi", "Recommend me something", "Something short and cosy. I’m tired this week.",
-                            "How is my reading year going?", "Should I read more?", "I just finished The Night Circus."]
+                            "How is my reading year going?", "Should I read more?", "I just finished The Night Circus.",
+                            "Something like The Night Circus but cosier", "Plan reads for my holiday",
+                            "Recommend me something → Something cosy → More like these",
+                            "I just finished The Night Circus. → I loved the atmosphere, but the ending felt slow."]
     static let noCards: Set<String> = ["Who are you?", "Hi", "Recommend me something", "How is my reading year going?",
-                                       "Should I read more?", "I just finished The Night Circus."]
+                                       "Should I read more?", "I just finished The Night Circus.",
+                                       "I just finished The Night Circus. → I loved the atmosphere, but the ending felt slow."]
+    static let needsCards: Set<String> = ["Something like The Night Circus but cosier", "Plan reads for my holiday",
+                                          "Recommend me something → Something cosy → More like these"]
     static let avoided = ["only", "behind", "should", "must", "failed", "streak", "hurry", "guilty pleasure", "actually", "obviously"]
 
     struct Result: Codable { let taste: String; let question: String; let text: String; let picks: [String]; let problems: [String]; let seconds: Double }
@@ -59,8 +65,11 @@ enum AstridEval {
                 let start = Date.now
                 let store = CompanionStore()
                 store.messages = []
-                store.send(q, books: books, goal: 24)
-                while store.phase != .idle { try? await Task.sleep(for: .milliseconds(300)) }
+                for turn in q.components(separatedBy: " → ") {
+                    store.send(turn, books: books, goal: 24)
+                    try? await Task.sleep(for: .milliseconds(100))
+                    while store.phase != .idle { try? await Task.sleep(for: .milliseconds(300)) }
+                }
                 let answer = store.messages.last { $0.role == .companion }
                 results.append(check(taste: taste, question: q, answer: answer, seconds: Date.now.timeIntervalSince(start)))
                 store.deleteHistory()
@@ -92,6 +101,8 @@ enum AstridEval {
         if a.status == .failed { problems.append("error: \(a.text)") }
         if question.contains("year"), !a.showGoal { problems.append("year question without the goal card") }
         if noCards.contains(question), !a.picks.isEmpty { problems.append("book cards where the persona says none") }
+        if needsCards.contains(question), a.picks.isEmpty { problems.append("no books where the reader asked for some") }
+        if question.contains("like The Night Circus"), a.picks.contains(where: { $0.title == "The Night Circus" }) { problems.append("suggested the book it should be like") }
         if !question.contains("year"), a.showGoal || lower.contains(" goal") { problems.append("brought up goals unasked") }
         if question.contains("year"), lower.contains(" pace") || lower.contains(" should ") { problems.append("goal advice") }
         if question == "Recommend me something", !a.text.contains("?") { problems.append("vague request without one question") }
