@@ -380,10 +380,13 @@ private fun QuoteEditorScreen(book: Book, draft: QuoteDraft, onDone: () -> Unit)
 /** Typed quotes open as a sheet, like notes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuoteEditorSheet(book: Book, onDone: () -> Unit, onDismiss: () -> Unit = onDone) {
+fun QuoteEditorSheet(book: Book, onDone: () -> Unit, onDismiss: () -> Unit = onDone, editing: QuoteEntity? = null) {
     val c = QsTheme.colors
-    val draft = remember { QuoteDraft("", book.currentPage.takeIf { it > 0 }, fromPhoto = false) }
-    val state = rememberQuoteState(book, draft)
+    val draft = remember { editing?.let { QuoteDraft(it.text, it.page, it.fromPhoto) } ?: QuoteDraft("", book.currentPage.takeIf { it > 0 }, fromPhoto = false) }
+    val state = rememberQuoteState(book, draft, editing)
+    val library = LocalApp.current.library
+    val notifier = LocalNotifier.current
+    var confirmDelete by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surface, shape = RoundedCornerShape(topStart = QsTheme.shapes.sheet, topEnd = QsTheme.shapes.sheet),
@@ -392,11 +395,27 @@ fun QuoteEditorSheet(book: Book, onDone: () -> Unit, onDismiss: () -> Unit = onD
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = QsSpace.s20).padding(bottom = QsSpace.s24),
             verticalArrangement = Arrangement.spacedBy(QsSpace.s16),
         ) {
-            Text("New quote", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
-            QuoteFields(state, draft)
+            Text(if (editing == null) "New quote" else "Edit quote", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
+            QuoteFields(state, if (editing != null) draft.copy(fromPhoto = false) else draft)
             QsButton("Save", { state.save(onDone) }, enabled = state.canSave)
+            if (editing != null) {
+                QsButton("Delete quote", { confirmDelete = true }, kind = QsButtonKind.Destructive)
+                QsButton("Cancel", onDismiss, kind = QsButtonKind.Text)
+            }
         }
     }
+    if (confirmDelete && editing != null) app.quietreading.feature.settings.QsDialog(
+        "Delete this quote?", "It will be removed from this book and your quote widget.",
+        "Delete", {
+            confirmDelete = false
+            app.quietreading.feature.book.bookScope.launch {
+                library.dao.delete(editing)
+                notifier.show("Quote deleted", "The book and your other quotes are unchanged.")
+            }
+            onDone()
+        },
+        "Cancel", { confirmDelete = false }, destructive = true,
+    )
 }
 
 private class QuoteState(val save: (() -> Unit) -> Unit) {
@@ -408,7 +427,7 @@ private class QuoteState(val save: (() -> Unit) -> Unit) {
 }
 
 @Composable
-private fun rememberQuoteState(book: Book, draft: QuoteDraft): QuoteState {
+private fun rememberQuoteState(book: Book, draft: QuoteDraft, editing: QuoteEntity? = null): QuoteState {
     val library = LocalApp.current.library
     val notifier = LocalNotifier.current
     val scope = rememberCoroutineScope()
@@ -416,14 +435,22 @@ private fun rememberQuoteState(book: Book, draft: QuoteDraft): QuoteState {
     state = remember {
         QuoteState { done ->
             scope.launch {
-                library.addQuote(QuoteEntity(
-                    bookId = book.id, text = state.text.trim(), page = state.page.toIntOrNull(), mood = state.mood,
-                    showOnWidget = state.showOnWidget, fromPhoto = draft.fromPhoto,
-                ))
-                notifier.show("Quote saved", "It’s in your quotes.")
+                if (editing != null) {
+                    // Saving an edit is silent.
+                    library.dao.update(editing.copy(text = state.text.trim(), page = state.page.toIntOrNull(), mood = state.mood, showOnWidget = state.showOnWidget))
+                } else {
+                    library.addQuote(QuoteEntity(
+                        bookId = book.id, text = state.text.trim(), page = state.page.toIntOrNull(), mood = state.mood,
+                        showOnWidget = state.showOnWidget, fromPhoto = draft.fromPhoto,
+                    ))
+                    notifier.show("Quote saved", "It’s in your quotes.")
+                }
                 done()
             }
-        }.also { it.text = draft.text; it.page = draft.page?.toString() ?: "" }
+        }.also {
+            it.text = draft.text; it.page = draft.page?.toString() ?: ""
+            if (editing != null) { it.mood = editing.mood; it.showOnWidget = editing.showOnWidget }
+        }
     }
     return state
 }

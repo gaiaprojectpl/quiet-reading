@@ -72,6 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.quietreading.R
+import app.quietreading.data.BookFormat
+import app.quietreading.feature.book.BookLanguage
+import app.quietreading.feature.book.QsMenuField
 import app.quietreading.app.AppNav
 import app.quietreading.data.AppEnvironment
 import app.quietreading.data.Book
@@ -485,6 +488,10 @@ private fun NoMatchScreen(n: NoMatch, onBack: () -> Unit, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var title by rememberSaveable { mutableStateOf(n.title) }
     var author by rememberSaveable { mutableStateOf(n.author) }
+    var language by rememberSaveable { mutableStateOf("English") }
+    var shelf by rememberSaveable { mutableStateOf(ReadingStatus.ToRead) }
+    var format by rememberSaveable { mutableStateOf(BookFormat.Paper) }
+    var pages by rememberSaveable { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<BookCandidate>?>(null) }
     LaunchedEffect(Unit) {
@@ -504,7 +511,8 @@ private fun NoMatchScreen(n: NoMatch, onBack: () -> Unit, onDone: () -> Unit) {
             }, enabled = !searching && title.isNotBlank())
             QsButton(if (n.photo == null) "Add as I typed it" else "Add with my photo", {
                 AppScope.launch {
-                    BookAdder.add(env, notifier, title.trim(), author.trim(), null, null, ReadingStatus.ToRead, n.photo, null, online)
+                    BookAdder.add(env, notifier, title.trim(), author.trim(), null, pages.toIntOrNull()?.takeIf { it > 0 }, shelf, n.photo, null, online,
+                        language = language, format = format)
                 }
                 onDone()
             }, kind = QsButtonKind.Secondary, enabled = title.isNotBlank())
@@ -520,6 +528,12 @@ private fun NoMatchScreen(n: NoMatch, onBack: () -> Unit, onDone: () -> Unit) {
         }
         QsTextField(title, { title = it }, "Title", label = "Title", capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
         QsTextField(author, { author = it }, "Author", label = "Author", capitalization = KeyboardCapitalization.Words)
+        QsMenuField("Language", BookLanguage.all.map { it to it }, language) { language = it }
+        QsMenuField("Shelf", listOf(ReadingStatus.ToRead, ReadingStatus.Reading, ReadingStatus.Read).map { it to it.bookLabel }, shelf) { shelf = it }
+        QsMenuField("Format", BookFormat.entries.map { it to it.label }, format) { format = it }
+        QsTextField(pages, { v -> pages = v.filter { it.isDigit() }.take(5) },
+            if (format == BookFormat.Audio) "For example 630 (10 h 30 min)" else "For example 320",
+            label = if (format == BookFormat.Audio) "Length in minutes (optional)" else "Pages (optional)", imeAction = ImeAction.Done)
     }
     results?.let { r -> ConfirmEditionSheet(r.take(3), n.photo, onDismiss = { results = null }, onAdded = { results = null; onDone() }) }
 }
@@ -531,6 +545,7 @@ object BookAdder {
     suspend fun add(
         env: AppEnvironment, notifier: Notifier, title: String, author: String, isbn: String?, pageCount: Int?,
         status: ReadingStatus, photo: Bitmap?, coverUrl: String?, isOnline: Boolean = true,
+        language: String? = null, format: BookFormat = BookFormat.Paper,
     ): Long? {
         val existing = env.library.books.first()
         if (existing.any { it.matchKey == Book.matchKey(title, author, isbn) }) {
@@ -538,7 +553,11 @@ object BookAdder {
             return null
         }
         val coverFile = photo?.let { env.covers.save(it) }
-        val id = env.library.add(BookEntity(title = title, author = author, isbn = isbn, pageCount = pageCount, status = status.raw, coverFile = coverFile))
+        val now = System.currentTimeMillis()
+        val id = env.library.add(BookEntity(title = title, author = author, isbn = isbn, pageCount = pageCount, status = status.raw, coverFile = coverFile,
+            language = language, format = if (format == BookFormat.Paper) null else format.raw,
+            dateFinished = if (status == ReadingStatus.Read) now else null,
+            currentPage = if (status == ReadingStatus.Read) pageCount ?: 0 else 0))
         val shelf = if (status == ReadingStatus.Reading) "Reading now" else status.shelfName
         // Flow 10 › C2 · Book added offline
         val message = if (isOnline || coverFile != null) "“$title” is on $shelf." else "Its cover and details will fill in when you’re back online."

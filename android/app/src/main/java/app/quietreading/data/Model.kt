@@ -27,10 +27,17 @@ enum class ReadingStatus(val raw: String, val shelfName: String, @param:Drawable
     }
 }
 
+/** How the reader reads it. Audiobooks keep length and progress in minutes (`pageCount` / `currentPage`). */
+enum class BookFormat(val raw: String, val label: String) {
+    Paper("paper", "Paper"), Ebook("ebook", "E-book"), Audio("audio", "Audiobook");
+    companion object { fun of(raw: String?) = entries.firstOrNull { it.raw == raw } ?: Paper }
+}
+
 /** Where a book came from. Kept so a later re-import can skip duplicates. */
 enum class BookSource(val raw: String, val label: String) {
     Goodreads("goodreads", "Goodreads"),
     StoryGraph("storyGraph", "StoryGraph"),
+    Kindle("kindle", "Kindle"),
     Manual("manual", "Added on this phone");
 
     companion object { fun of(raw: String?) = entries.firstOrNull { it.raw == raw } ?: Manual }
@@ -57,6 +64,18 @@ data class BookEntity(
     val stars: Double? = null,
     /** "How did it feel?" chips chosen at the Finished moment, joined with "|". */
     val moods: String = "",
+    /** Language of this edition ("English", "Polish"…), null = not set. */
+    val language: String? = null,
+    /** Paper (null), "ebook" or "audio". */
+    val format: String? = null,
+    /** Open Library work key ("/works/OL…W"): the same book across editions and translations. */
+    val workKey: String? = null,
+    /** Wikidata series ("Q…"), its name and this book's number in it. */
+    val seriesId: String? = null,
+    val seriesName: String? = null,
+    val seriesNumber: Double? = null,
+    /** When the work and series were last looked up (null = not yet). */
+    val identityChecked: Long? = null,
 )
 
 /** One progress update: from page → to page, optionally how long and a note. */
@@ -115,6 +134,23 @@ data class Book(
     val dateAdded get() = entity.dateAdded
     val dateFinished get() = entity.dateFinished
     val coverFile get() = entity.coverFile
+    val language get() = entity.language
+    val format get() = BookFormat.of(entity.format)
+    val isAudio get() = format == BookFormat.Audio
+    val workKey get() = entity.workKey
+    val seriesName get() = entity.seriesName
+    val seriesNumber get() = entity.seriesNumber
+
+    /** "p. 120 of 340" or, for audiobooks, "2 h 10 min of 10 h 30 min". */
+    fun position(value: Int? = null, withTotal: Boolean = true): String {
+        val v = value ?: currentPage
+        val total = pageCount
+        if (isAudio) {
+            val now = ReadingTime.duration(v)
+            return if (withTotal && total != null) "$now of ${ReadingTime.duration(total)}" else now
+        }
+        return if (withTotal && total != null) "p. $v of $total" else "p. $v"
+    }
 
     /** 0…1, or null when the page count is unknown. */
     val progress: Float?
@@ -132,6 +168,7 @@ data class Book(
     /** Estimated minutes left, null when the page count is unknown. */
     fun minutesLeft(fromPage: Int? = null): Int? {
         val total = pageCount ?: return null
+        if (isAudio) return max(0, total - (fromPage ?: currentPage))   // what's left of the recording
         val left = max(0, total - (fromPage ?: currentPage))
         return (left * minutesPerPage).roundToInt()
     }
@@ -150,6 +187,14 @@ data class Book(
 
 /** "About 3 h 20 min left" */
 object ReadingTime {
+    /** "2 h 10 min", "45 min", "3 h". */
+    fun duration(minutes: Int): String {
+        val h = minutes / 60
+        val m = minutes % 60
+        if (h == 0) return "$m min"
+        return if (m == 0) "$h h" else "$h h $m min"
+    }
+
     fun left(minutes: Int): String {
         val h = minutes / 60
         val m = minutes % 60

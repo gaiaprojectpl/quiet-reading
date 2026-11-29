@@ -10,6 +10,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -42,7 +44,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, SessionEntity::class, QuoteEntity::class], version = 1, exportSchema = false)
+@Database(entities = [BookEntity::class, SessionEntity::class, QuoteEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 
@@ -50,8 +52,17 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var instance: AppDatabase? = null
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "quiet-reading.db")
+                .addMigrations(MIGRATION_1_2)
                 .build().also { instance = it }
         }
+    }
+}
+
+/** v2 (29 Nov 2026): format, language, work and series, same as iOS. */
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        listOf("language TEXT", "format TEXT", "workKey TEXT", "seriesId TEXT", "seriesName TEXT", "seriesNumber REAL", "identityChecked INTEGER")
+            .forEach { db.execSQL("ALTER TABLE books ADD COLUMN $it") }
     }
 }
 

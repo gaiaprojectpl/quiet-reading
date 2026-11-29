@@ -18,11 +18,13 @@ import app.quietreading.feature.progress.WhatNextScreen
 object BookRoutes {
     const val UPDATE = "book/{id}/update"
     const val FINISH = "book/{id}/finish"
-    const val NOTE = "book/{id}/note"
+    const val NOTE = "book/{id}/note?edit={edit}"
     const val WHAT_NEXT = "whatnext"
+    const val EDIT = "book/{id}/edit"
+    fun edit(id: Long) = "book/$id/edit"
     fun update(id: Long) = "book/$id/update"
     fun finish(id: Long) = "book/$id/finish"
-    fun note(id: Long) = "book/$id/note"
+    fun note(id: Long, edit: Long? = null) = "book/$id/note" + (edit?.let { "?edit=$it" } ?: "")
 }
 
 private val idArg = listOf(navArgument("id") { type = NavType.LongType })
@@ -47,8 +49,14 @@ fun NavGraphBuilder.bookGraph(nav: AppNav) {
             }
         }
     }
-    composable(BookRoutes.NOTE, arguments = idArg) { e ->
-        WithBook(e.arguments?.getLong("id"), nav) { NoteComposerScreen(it, onClose = nav::back) }
+    composable(BookRoutes.NOTE, arguments = idArg + navArgument("edit") { type = NavType.LongType; defaultValue = -1L }) { e ->
+        val edit = e.arguments?.getLong("edit")?.takeIf { it > 0 }
+        WithBook(e.arguments?.getLong("id"), nav) { book ->
+            NoteComposerScreen(book, onClose = nav::back, editing = edit?.let { id -> book.sessions.firstOrNull { it.id == id } })
+        }
+    }
+    composable(BookRoutes.EDIT, arguments = idArg) { e ->
+        WithBook(e.arguments?.getLong("id"), nav) { EditBookScreen(it, onClose = nav::back) }
     }
     composable(BookRoutes.WHAT_NEXT) {
         val books = rememberAllBooks() ?: return@composable

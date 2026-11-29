@@ -53,8 +53,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.quietreading.R
+import app.quietreading.feature.quotes.QuoteEditorSheet
+import app.quietreading.feature.settings.QsDialog
 import app.quietreading.app.AppNav
 import app.quietreading.data.Book
+import app.quietreading.data.BookFormat
 import app.quietreading.data.LocalApp
 import app.quietreading.data.QuoteEntity
 import app.quietreading.data.ReadingStatus
@@ -105,6 +108,9 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
     var confirmRemove by remember { mutableStateOf(false) }
     var coverMenu by remember { mutableStateOf(false) }
     var savingCover by remember { mutableStateOf(false) }
+    var editingQuote by remember { mutableStateOf<QuoteEntity?>(null) }
+    var deletingQuote by remember { mutableStateOf<QuoteEntity?>(null) }
+    var deletingNote by remember { mutableStateOf<SessionEntity?>(null) }
 
     val notes = book.sessions.filter { !it.note.isNullOrBlank() }.sortedByDescending { it.date }
     val quotes = book.quotes.sortedByDescending { it.date }
@@ -165,6 +171,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
             Box {
                 QsIconButton(R.drawable.ic_qs_more, "More") { showMore = true }
                 DropdownMenu(showMore, { showMore = false }, containerColor = c.surface) {
+                    DropdownMenuItem({ Text("Edit details", color = c.ink) }, { showMore = false; nav.controller.navigate(BookRoutes.edit(book.id)) })
                     DropdownMenuItem({ Text("Move to shelf", color = c.ink) }, { showMore = false; showMove = true })
                     DropdownMenuItem({ Text("Remove from library", color = c.error) }, { showMore = false; confirmRemove = true })
                 }
@@ -187,7 +194,12 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
                 Text(book.title, style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
                 if (book.author.isNotBlank()) Text(book.author, style = QsType.subheadline, color = c.ink2)
-                book.pageCount?.let { Text("$it pages", style = QsType.footnote, color = c.ink2) }
+                val facts = listOfNotNull(
+                    book.pageCount?.let { if (book.isAudio) ReadingTime.duration(it) else "$it pages" },
+                    book.format.takeIf { it != BookFormat.Paper }?.label,
+                    book.language?.takeIf { it != "English" },
+                ).joinToString(" · ")
+                if (facts.isNotEmpty()) Text(facts, style = QsType.footnote, color = c.ink2)
                 QsChip(book.status.bookLabel, selected = true, icon = book.status.icon) { showMove = true }
             }
         }
@@ -222,18 +234,14 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                     DetailTab.Quotes -> {
                         if (quotes.isEmpty()) {
                             EmptyState(R.drawable.ic_qs_quote, "No quotes yet", "When a line stays with you, save it here with a photo of the page.")
-                        } else quotes.forEach { QuoteCard(it) }
+                        } else quotes.forEach { q -> QuoteCard(q, onEdit = { editingQuote = q }, onDelete = { deletingQuote = q }) }
                         QsButton("Add a quote", { nav.controller.navigate("quotes/add/${book.id}") })
                     }
                     DetailTab.Notes -> {
                         if (notes.isEmpty()) {
                             EmptyState(R.drawable.ic_qs_quote, "No notes yet", "Jot down a thought about this book. Notes stay with it.")
                         } else notes.forEach { n ->
-                            NoteCard(n) {
-                                bookScope.launch {
-                                    if (n.fromPage == n.toPage) library.dao.delete(n) else library.dao.update(n.copy(note = null, noteDrawing = null))
-                                }
-                            }
+                            NoteCard(n, onEdit = { nav.controller.navigate(BookRoutes.note(book.id, edit = n.id)) }, onDelete = { deletingNote = n })
                         }
                         QsButton("Add a note", { nav.controller.navigate(BookRoutes.note(book.id)) })
                     }
@@ -242,6 +250,30 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
         }
     }
 
+    editingQuote?.let { q -> QuoteEditorSheet(book, onDone = { editingQuote = null }, editing = q) }
+    deletingQuote?.let { q ->
+        QsDialog(
+            "Delete this quote?", "It will be removed from this book and your quote widget.",
+            "Delete", {
+                deletingQuote = null
+                bookScope.launch { library.dao.delete(q); notifier.show("Quote deleted", "The book and your other quotes are unchanged.") }
+            },
+            "Cancel", { deletingQuote = null }, destructive = true,
+        )
+    }
+    deletingNote?.let { n ->
+        QsDialog(
+            "Delete this note?", "Your progress for this book stays as it is.",
+            "Delete", {
+                deletingNote = null
+                bookScope.launch {
+                    if (n.fromPage == n.toPage) library.dao.delete(n) else library.dao.update(n.copy(note = null, noteDrawing = null))
+                    notifier.show("Note deleted", "Your progress for this book is unchanged.")
+                }
+            },
+            "Cancel", { deletingNote = null }, destructive = true,
+        )
+    }
     if (showMove) MoveToShelfSheet(book, notifier, onDismiss = { showMove = false }, onRemove = { confirmRemove = true })
     if (showMoods) MoodsSheet(book) { showMoods = false }
     if (coverMenu) {
@@ -278,7 +310,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
 
 /** "p. 142 of 310 · 46% · about 3 h 20 min left" */
 private fun progressLine(book: Book, pages: Int, progress: Float): String {
-    var line = if (book.currentPage == 0) "Not started" else "p. ${book.currentPage} of $pages · ${(progress * 100).roundToInt()}%"
+    var line = if (book.currentPage == 0) "Not started" else "${book.position()} · ${(progress * 100).roundToInt()}%"
     book.minutesLeft()?.takeIf { it > 0 }?.let { line += " · " + ReadingTime.left(it).lowercase() }
     return line
 }
@@ -309,44 +341,55 @@ private fun NotesSummary(quotes: List<QuoteEntity>, notes: List<SessionEntity>, 
     }
 }
 
+/** ••• on a quote or note: Edit, Delete (red). */
 @Composable
-private fun QuoteCard(q: QuoteEntity) {
+private fun ItemMenu(what: String, onEdit: () -> Unit, onDelete: () -> Unit) {
     val c = QsTheme.colors
-    val isNew = isRecent(q.date)
-    val shape = RoundedCornerShape(QsTheme.shapes.card)
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(if (isNew) c.soft2 else c.surface).border(QsSize.stroke, c.line, shape)
-            .padding(QsSpace.s16).semantics(mergeDescendants = true) {}.gentleAppear(),
-        verticalArrangement = Arrangement.spacedBy(QsSpace.s8),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
-            QsIcon(R.drawable.ic_qs_quote, tint = c.accentInk, size = QsSize.iconS, modifier = Modifier.padding(top = QsSpace.s2))
-            Text("“${q.text}”", style = QsTheme.headline(15), color = c.ink)
+    var open by remember { mutableStateOf(false) }
+    Box {
+        QsIconButton(R.drawable.ic_qs_more, "More for this $what", tint = c.ink2) { open = true }
+        DropdownMenu(open, { open = false }, containerColor = c.surface) {
+            DropdownMenuItem({ Text("Edit $what", color = c.ink) }, { open = false; onEdit() },
+                leadingIcon = { QsIcon(R.drawable.ic_qs_pencil, tint = c.ink, size = QsSize.iconM) })
+            DropdownMenuItem({ Text("Delete $what", color = c.error) }, { open = false; onDelete() },
+                leadingIcon = { QsIcon(R.drawable.ic_qs_trash, tint = c.error, size = QsSize.iconM) })
         }
-        Text(listOf(quoteMeta(q), if (isNew) "new" else "").filter { it.isNotEmpty() }.joinToString(" · "), style = QsType.footnote, color = c.ink2)
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteCard(n: SessionEntity, onDelete: () -> Unit) {
+private fun QuoteCard(q: QuoteEntity, onEdit: () -> Unit, onDelete: () -> Unit) {
     val c = QsTheme.colors
-    var menu by remember { mutableStateOf(false) }
+    val isNew = isRecent(q.date)
     val shape = RoundedCornerShape(QsTheme.shapes.card)
-    Box {
-        Column(
-            Modifier.fillMaxWidth().clip(shape).background(c.surface).border(QsSize.stroke, c.line, shape)
-                .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = "Delete note")
-                .semantics(mergeDescendants = true) { onClick("Delete note") { menu = true; true } }
-                .padding(QsSpace.s16).gentleAppear(),
-            verticalArrangement = Arrangement.spacedBy(QsSpace.s8),
-        ) {
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(if (isNew) c.soft2 else c.surface).border(QsSize.stroke, c.line, shape)
+            .padding(start = QsSpace.s16, top = QsSpace.s16, bottom = QsSpace.s16, end = QsSpace.s4).gentleAppear(),
+    ) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                QsIcon(R.drawable.ic_qs_quote, tint = c.accentInk, size = QsSize.iconS, modifier = Modifier.padding(top = QsSpace.s2))
+                Text("“${q.text}”", style = QsTheme.headline(15), color = c.ink)
+            }
+            Text(listOf(quoteMeta(q), if (isNew) "new" else "").filter { it.isNotEmpty() }.joinToString(" · "), style = QsType.footnote, color = c.ink2)
+        }
+        Box(Modifier.padding(top = 0.dp)) { ItemMenu("quote", onEdit, onDelete) }
+    }
+}
+
+@Composable
+private fun NoteCard(n: SessionEntity, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val c = QsTheme.colors
+    val shape = RoundedCornerShape(QsTheme.shapes.card)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(QsSize.stroke, c.line, shape)
+            .padding(start = QsSpace.s16, top = QsSpace.s16, bottom = QsSpace.s16, end = QsSpace.s4).gentleAppear(),
+    ) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
             Text(n.note.orEmpty(), style = QsType.body, color = c.ink)
             Text("p. ${n.toPage} · ${dayMonth(n.date)}", style = QsType.footnote, color = c.ink2)
         }
-        DropdownMenu(menu, { menu = false }, containerColor = c.surface) {
-            DropdownMenuItem({ Text("Delete note", color = c.error) }, { menu = false; onDelete() })
-        }
+        ItemMenu("note", onEdit, onDelete)
     }
 }
 
