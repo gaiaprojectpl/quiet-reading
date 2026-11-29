@@ -151,6 +151,7 @@ private struct MainTabs: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: Motion.base), value: router.showSettings)
+        .modifier(TimerRouting(tab: $tab))
         // Tapping a tab closes Profile & Settings.
         .onChange(of: tab) { router.showSettings = false }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -331,4 +332,20 @@ private extension View {
 #Preview {
     RootView()
         .modelContainer(for: Book.self, inMemory: true)
+}
+
+/// Reading timer stopped from the Live Activity: if the book's details aren't open, Home opens the page update.
+private struct TimerRouting: ViewModifier {
+    @Binding var tab: AppTab
+    @Environment(WidgetRouter.self) private var router
+
+    func body(content: Content) -> some View {
+        content.onChange(of: ReadingTimer.shared.finished?.bookKey) { _, key in
+            guard key != nil else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                if ReadingTimer.shared.finished != nil { router.showSettings = false; tab = .home }
+            }
+        }
+    }
 }

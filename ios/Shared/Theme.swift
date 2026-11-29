@@ -19,6 +19,14 @@ extension EnvironmentValues {
 }
 
 extension ThemeID {
+    /// Accent as "RRGGBB" (for the Live Activity, which can't read the theme).
+    var accentHex: String {
+        let c = UIColor(palette.accent)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        c.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(format: "%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255))
+    }
+
     /// Serif heading font of the theme (bundled in Resources/Fonts, registered by `QsFonts`).
     /// Scales with Dynamic Type.
     func headline(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {

@@ -32,6 +32,7 @@ struct SettingsView: View {
     @State private var confirmDelete = false
     @State private var notificationsOff = false
     @AppStorage(ProfileKeys.monthlyRecap) private var monthlyRecap = false
+    @AppStorage(ProfileKeys.leftHanded) private var leftHanded = false
     @State private var avatar: UIImage?
     @State private var exportFiles: ExportFiles?
     struct ExportFiles: Identifiable { let id = UUID(); let urls: [URL] }
@@ -60,6 +61,7 @@ struct SettingsView: View {
                     section("Reading") {
                         reminderRow
                         recapRow
+                        readingHandRow
                         QsListRow(icon: "qs.link", title: "Sources", subtitle: LocalizedStringKey(sourcesLine)) { path.append(.sources) }
                         QsListRow(icon: "qs.sparkles", title: "Astrid · reading companion",
                                   subtitle: UserDefaults.standard.bool(forKey: CompanionKeys.enabled) ? "On · stays on your iPhone" : "Off") { path.append(.companion) }
@@ -182,6 +184,21 @@ struct SettingsView: View {
         var parts = [finishedThisYear == 1 ? String(localized: "1 book in \(year)") : String(localized: "\(finishedThisYear) books in \(year)")]
         if quotes > 0 { parts.append(quotes == 1 ? String(localized: "1 quote saved") : String(localized: "\(quotes) quotes saved")) }
         return parts.joined(separator: " · ")
+    }
+
+    /// Flow 4 · Reading hand: which side your hand rests on (Pencil margins, Astrid's page on an open Duo).
+    private var readingHandRow: some View {
+        Menu {
+            Picker("Reading hand", selection: $leftHanded) {
+                Text("Right hand").tag(false)
+                Text("Left hand").tag(true)
+            }
+        } label: {
+            QsListRowLabel(icon: "qs.pencil", title: "Reading hand",
+                           subtitle: leftHanded ? "Left · margins and panels on the left" : "Right · margins and panels on the right")
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(leftHanded ? Text("Left hand") : Text("Right hand"))
     }
 
     private var recapRow: some View {

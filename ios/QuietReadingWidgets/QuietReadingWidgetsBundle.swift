@@ -14,6 +14,7 @@ struct QuietReadingWidgetsBundle: WidgetBundle {
         StyledReadingWidget()
         ThisWeekWidget()
         QuoteWidget()
+        ReadingLiveActivity()
     }
 }
 

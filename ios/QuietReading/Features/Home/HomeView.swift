@@ -20,6 +20,8 @@ struct HomeView: View {
     @Environment(\.modelContext) private var context
     @Environment(WidgetRouter.self) private var router
     @State private var path: [Book] = []
+    /// Minutes from the reading timer when it was stopped from the Lock Screen / Dynamic Island.
+    @State private var timerMinutes: Int?
 
     private var current: Book? {
         #if DEBUG
@@ -65,7 +67,7 @@ struct HomeView: View {
                 // "Finished" in the sheet: show the Finished moment once the sheet has gone.
                 if let book = finishAfterSheet { finishAfterSheet = nil; finishing = book }
             }) { book in
-                UpdatePageSheet(book: book, onFinish: { finishAfterSheet = book })
+                UpdatePageSheet(book: book, timerMinutes: timerMinutes, onFinish: { finishAfterSheet = book })
             }
             .fullScreenCover(item: $finishing) { book in
                 FinishFlow(book: book).duoCover()
@@ -75,6 +77,14 @@ struct HomeView: View {
                 guard let id else { return }
                 router.updateBookID = nil
                 if let book = WidgetSync.book(for: id, in: context) { path = []; updating = book }
+            }
+            // Reading timer stopped from the Live Activity: open the page update for that book with the minutes.
+            .onChange(of: ReadingTimer.shared.finished?.bookKey, initial: true) { _, key in
+                guard let key, path.isEmpty, let done = ReadingTimer.shared.finished,
+                      let book = books.first(where: { $0.matchKey == key }) else { return }
+                ReadingTimer.shared.finished = nil
+                timerMinutes = done.minutes
+                updating = book
             }
             // Reminder notification: tap → Update; touch and hold → Update · Finished.
             .onChange(of: router.updateCurrent, initial: true) { _, on in

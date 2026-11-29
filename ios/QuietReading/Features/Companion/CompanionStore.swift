@@ -12,7 +12,7 @@ nonisolated enum CompanionKeys {
     static let historyDays = "companionHistoryDays"  // 30 (default), 7, 0 = don't keep
     static let notForMe = "companionNotForMe"        // titles the reader turned down
     static let nudgeDismissed = "companionNudgeDismissed"
-    static let leftPane = "companionLeftPane"          // iPhone Duo: Astrid on the left page (swap sides)
+    static let leftPane = ProfileKeys.leftHanded   // one reading-hand setting (Profile & Settings › Reading hand)
 }
 
 /// One turn in the conversation.

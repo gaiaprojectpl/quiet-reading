@@ -22,6 +22,8 @@ struct BookDetailView: View {
     @State private var finishAfterMove = false
     @State private var editing = false
     @State private var editingNote: ReadingSession?
+    /// Minutes from the reading timer, filled into the page update.
+    @State private var timerMinutes: Int?
     @State private var editingQuote: Quote?
     @State private var deletingNote: ReadingSession?
     @State private var deletingQuote: Quote?
@@ -109,7 +111,7 @@ struct BookDetailView: View {
         .sheet(item: $updating, onDismiss: {
             if let b = finishAfterSheet { finishAfterSheet = nil; finishing = b }
         }) { b in
-            UpdatePageSheet(book: b, onFinish: { finishAfterSheet = b })
+            UpdatePageSheet(book: b, timerMinutes: timerMinutes, onFinish: { finishAfterSheet = b })
         }
         .fullScreenCover(item: $finishing) { FinishFlow(book: $0).duoCover() }
         .sheet(isPresented: $showMove, onDismiss: {
@@ -121,6 +123,12 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $editingMoods) { MoodsSheet(book: book) }
         .sheet(isPresented: $editing) { EditBookView(book: book).modifier(QsNotificationHost()) }
+        .onChange(of: ReadingTimer.shared.finished?.bookKey) { _, key in
+            guard let key, key == book.matchKey, let done = ReadingTimer.shared.finished else { return }
+            ReadingTimer.shared.finished = nil
+            timerMinutes = done.minutes
+            updating = book
+        }
         .sheet(item: $editingNote) { NoteComposer(book: book, editing: $0) }
         .sheet(item: $editingQuote) { q in
             QuoteEditor(book: book, draft: QuoteFlow.QuoteDraft(text: q.text, page: q.page, fromPhoto: q.fromPhoto), editing: q,
@@ -188,6 +196,7 @@ struct BookDetailView: View {
             switch UserDefaults.standard.string(forKey: "qsLibrary") {
             case "move": showMove = true
             case "edit": editing = true
+            case "timer": ReadingTimer.shared.start(book, accentHex: theme.accentHex)
             case "editquote", "editnote", "notes":
                 // Test builds: a sample note and quote (marked as test text) so the menus can be checked.
                 if quotes.isEmpty { let q = Quote(text: "Test quote for checking Edit and Delete.", page: 12, mood: "Hopeful", showOnWidget: false, fromPhoto: false); q.book = book; context.insert(q) }
@@ -297,6 +306,7 @@ struct BookDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(theme.palette.ink2)
                 }
+                timerRow
                 if !pinActions { actions }
             }
         } else if book.status == .toRead, !pinActions {
@@ -311,6 +321,39 @@ struct BookDetailView: View {
             : "\(book.position(withTotal: pages > 0)) · \(progress.formatted(.percent.precision(.fractionLength(0))))"
         if let left = book.minutesLeft(), left > 0 { line += " · " + ReadingTime.left(left).lowercased() }
         return line
+    }
+
+    /// Calm reading timer: "Start reading" or, while it runs, the time so far and Stop (Live Activity too).
+    @ViewBuilder private var timerRow: some View {
+        let timer = ReadingTimer.shared
+        if timer.isRunning(for: book), let started = timer.started {
+            HStack(spacing: Space.s12) {
+                Image("qs.book").resizable().frame(width: Size.iconM, height: Size.iconM)
+                    .foregroundStyle(theme.palette.accentInk).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text("Reading now").font(.footnote.weight(.semibold)).foregroundStyle(theme.palette.ink)
+                    Text(timerInterval: started...Date.distantFuture, countsDown: false)
+                        .font(.footnote.monospacedDigit()).foregroundStyle(theme.palette.ink2)
+                }
+                Spacer()
+                Button("Stop") { timer.stop() }
+                    .buttonStyle(QsButtonStyle(priority: .secondary, size: .small)).fixedSize()
+                    .accessibilityHint("Stops the timer and opens the page update")
+            }
+            .padding(Space.s12)
+            .background(theme.palette.soft2, in: RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous))
+        } else {
+            Button {
+                timer.start(book, accentHex: theme.accentHex)
+            } label: {
+                Label { Text("Start the reading timer") } icon: { Image("qs.calendar").resizable().frame(width: Size.iconM, height: Size.iconM) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.palette.accentInk)
+                    .frame(maxWidth: .infinity, minHeight: Size.touchIos)
+            }
+            .buttonStyle(QsPressStyle())
+            .accessibilityHint("A calm timer. It shows on the Lock Screen and fills in your reading time when you stop.")
+        }
     }
 
     private var hasActions: Bool { book.status == .reading || book.status == .toRead }

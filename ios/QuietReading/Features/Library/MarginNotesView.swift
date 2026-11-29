@@ -16,7 +16,7 @@ struct MarginNotesView: View {
     @Environment(\.duoLayout) private var duo
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
-    @AppStorage("writingHandLeft") private var leftHanded = false
+    @AppStorage(ProfileKeys.leftHanded) private var leftHanded = false
 
     @State private var photo: UIImage?
     @State private var lines: [PageLine] = []

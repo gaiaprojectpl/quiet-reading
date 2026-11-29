@@ -256,6 +256,16 @@ struct Stamp: Identifiable {
         let rated = stats.books.filter { $0.stars != nil || $0.rating != nil }.count
         let authors = Set(stats.finished.map { $0.author.lowercased() }).count
         let fullWeek = stats.thisWeek.allSatisfy(\.didRead)
+        let formats = Set(stats.books.filter { $0.status == .read || $0.status == .reading }.map(\.format)).count
+        let quotes = stats.books.reduce(0) { $0 + $1.quotes.count }
+        let notes = stats.books.reduce(0) { $0 + $1.sessions.filter { ($0.note ?? "").isEmpty == false }.count }
+        let wishlist = stats.books.filter { $0.status == .toRead }.count
+        let seriesPairs = Dictionary(grouping: stats.finished.compactMap(\.seriesID), by: { $0 }).values.contains { $0.count >= 2 }
+        let months = Set(stats.pagesByDay.keys.map { cal.dateComponents([.year, .month], from: $0) }).count
+        let weekend: Bool = {
+            let days = Set(stats.pagesByDay.keys)
+            return days.contains { d in cal.component(.weekday, from: d) == 7 && days.contains(cal.date(byAdding: .day, value: 1, to: d)!) }
+        }()
         return [
             Stamp(id: "first", icon: "qs.book", name: String(localized: "First book"),
                   how: String(localized: "Finish your first book."), earned: !stats.finished.isEmpty),
@@ -281,6 +291,31 @@ struct Stamp: Identifiable {
                   how: String(localized: "Read on every day of one week."), earned: fullWeek, progress: (stats.thisWeek.filter(\.didRead).count, 7)),
             Stamp(id: "authors", icon: "qs.bookmark", name: String(localized: "Five authors"),
                   how: String(localized: "Finish books by 5 different authors."), earned: authors >= 5, progress: (min(authors, 5), 5)),
+            // 13–24 (Summary: 24 stamps, kept forever)
+            Stamp(id: "audio", icon: "qs.mic", name: String(localized: "First listen"),
+                  how: String(localized: "Finish an audiobook."), earned: stats.finished.contains { $0.isAudio }),
+            Stamp(id: "formats", icon: "qs.widgets", name: String(localized: "Every way"),
+                  how: String(localized: "Read on paper, as an e-book and as an audiobook."), earned: formats >= 3, progress: (min(formats, 3), 3)),
+            Stamp(id: "short", icon: "qs.sparkles", name: String(localized: "Short and sweet"),
+                  how: String(localized: "Finish a book under 150 pages."), earned: stats.finished.contains { !$0.isAudio && ($0.pageCount ?? 999) < 150 }),
+            Stamp(id: "lettinggo", icon: "qs.refresh", name: String(localized: "Letting go"),
+                  how: String(localized: "Put a book down. Not every book is for every reader."), earned: stats.books.contains { $0.status == .stopped }),
+            Stamp(id: "quotes10", icon: "qs.quote", name: String(localized: "Ten lines"),
+                  how: String(localized: "Save 10 quotes."), earned: quotes >= 10, progress: (min(quotes, 10), 10)),
+            Stamp(id: "notes5", icon: "qs.pencil", name: String(localized: "Margin thoughts"),
+                  how: String(localized: "Write 5 notes."), earned: notes >= 5, progress: (min(notes, 5), 5)),
+            Stamp(id: "series", icon: "qs.link", name: String(localized: "Next in line"),
+                  how: String(localized: "Finish two books from the same series."), earned: seriesPairs),
+            Stamp(id: "weekend", icon: "qs.calendar", name: String(localized: "Weekend reader"),
+                  how: String(localized: "Read on a Saturday and the Sunday after."), earned: weekend),
+            Stamp(id: "wishlist", icon: "qs.heart", name: String(localized: "Full shelf ahead"),
+                  how: String(localized: "Keep 10 books on Want to read."), earned: wishlist >= 10, progress: (min(wishlist, 10), 10)),
+            Stamp(id: "twentyfive", icon: "qs.target", name: String(localized: "Twenty-five books"),
+                  how: String(localized: "Finish 25 books."), earned: stats.finished.count >= 25, progress: (min(stats.finished.count, 25), 25)),
+            Stamp(id: "pages10000", icon: "qs.file", name: String(localized: "10,000 pages"),
+                  how: String(localized: "Read 10,000 pages in all."), earned: pagesRead >= 10_000, progress: (min(pagesRead, 10_000), 10_000)),
+            Stamp(id: "months", icon: "qs.stats", name: String(localized: "A year of stories"),
+                  how: String(localized: "Read in 12 different months."), earned: months >= 12, progress: (min(months, 12), 12)),
         ]
     }
 }

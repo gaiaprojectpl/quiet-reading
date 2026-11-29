@@ -16,6 +16,8 @@ nonisolated enum ProfileKeys {
     static let lastImport = "lastImportDate"
     static let lastImportSource = "lastImportSource"
     static let monthlyRecap = "monthlyRecap"
+    /// Reading hand (Flow 4): left = panes and Pencil margins swap sides (margin notes, Astrid on the Duo).
+    static let leftHanded = "writingHandLeft"
 }
 
 /// Profile photo stored as a small JPEG in Application Support.

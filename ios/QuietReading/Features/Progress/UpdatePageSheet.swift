@@ -5,6 +5,8 @@ import SwiftData
 /// Progress is typed – the number keyboard opens straight away. Finished + Update sit 24 pt above the keyboard.
 struct UpdatePageSheet: View {
     let book: Book
+    /// Minutes from the reading timer (saved with this update; shown as "Read for 25 min").
+    var timerMinutes: Int? = nil
     /// Called when the reader taps Finished / Mark as finished – Home then shows the Finished moment.
     var onFinish: () -> Void
 
@@ -193,6 +195,7 @@ struct UpdatePageSheet: View {
         }
         guard let page = newPage else { return nil }
         var parts: [String] = []
+        if let timerMinutes { parts.append(String(localized: "Read for \(ReadingTime.duration(timerMinutes))")) }
         let since = page - book.currentPage
         if since > 0 {
             if book.isAudio { parts.append(String(localized: "\(ReadingTime.duration(since)) since last time")) }
@@ -268,7 +271,7 @@ struct UpdatePageSheet: View {
         let previous = book.currentPage
         guard target != previous || !note.isEmpty else { dismiss(); return }
 
-        let session = ReadingSession(fromPage: previous, toPage: target, note: note.isEmpty ? nil : note)
+        let session = ReadingSession(fromPage: previous, toPage: target, minutes: timerMinutes, note: note.isEmpty ? nil : note)
         session.noteDrawing = noteInk
         session.book = book
         context.insert(session)

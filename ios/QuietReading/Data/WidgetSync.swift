@@ -132,6 +132,7 @@ final class WidgetRouter {
         case "update-current": updateCurrent = true
         case "finish-current": finishCurrent = true
         case "year": openYear = true
+        case "timer-stop": ReadingTimer.shared.stop()
         default: break
         }
     }
