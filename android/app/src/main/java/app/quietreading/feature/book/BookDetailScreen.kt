@@ -57,6 +57,8 @@ import app.quietreading.feature.quotes.QuoteEditorSheet
 import app.quietreading.feature.settings.QsDialog
 import app.quietreading.app.AppNav
 import app.quietreading.data.Book
+import app.quietreading.data.ReadingTimer
+import androidx.compose.foundation.layout.widthIn
 import app.quietreading.data.BookFormat
 import app.quietreading.data.LocalApp
 import app.quietreading.data.QuoteEntity
@@ -225,6 +227,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                                     QsProgressBar(p)
                                     Text(progressLine(book, pages, p), style = QsType.footnote, color = c.ink2)
                                 }
+                                TimerRow(book)
                                 actions()
                             }
                         } else if (book.status == ReadingStatus.ToRead) actions()
@@ -406,4 +409,42 @@ private fun InfoCard(book: Book, onMoods: () -> Unit) {
         add { QsListRow(R.drawable.ic_qs_link, "Source", book.source.label) }
     }
     QsListCard(rows = rows)
+}
+
+/** Calm reading timer: "Start the reading timer" or, while it runs, the time so far and Stop (notification too). */
+@Composable
+private fun TimerRow(book: Book) {
+    val c = QsTheme.colors
+    val context = LocalContext.current
+    val started = ReadingTimer.started
+    if (ReadingTimer.isRunning(book) && started != null) {
+        var now by remember { mutableStateOf(System.currentTimeMillis()) }
+        androidx.compose.runtime.LaunchedEffect(started) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+        val secs = ((now - started) / 1000).coerceAtLeast(0)
+        val clock = if (secs >= 3600) "%d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60) else "%d:%02d".format(secs / 60, secs % 60)
+        Row(
+            Modifier.fillMaxWidth().background(c.soft2, RoundedCornerShape(QsTheme.shapes.field)).padding(QsSpace.s12),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s12),
+        ) {
+            QsIcon(R.drawable.ic_qs_book, tint = c.accentInk, size = QsSize.iconM)
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Text("Reading now", style = QsType.footnote.semibold(), color = c.ink)
+                Text(clock, style = QsType.footnote, color = c.ink2)
+            }
+            QsButton("Stop", { ReadingTimer.stop(context) }, Modifier.widthIn(max = 120.dp), kind = QsButtonKind.Secondary,
+                size = app.quietreading.designsystem.components.QsButtonSize.Small)
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid)
+                .pressable(label = "Start the reading timer") {
+                    if (!app.quietreading.feature.settings.Notifications.allowed(context)) Unit
+                    ReadingTimer.start(context, book)
+                },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8, Alignment.CenterHorizontally),
+        ) {
+            QsIcon(R.drawable.ic_qs_calendar, tint = c.accentInk, size = QsSize.iconM)
+            Text("Start the reading timer", style = QsType.subheadline.semibold(), color = c.accentInk)
+        }
+    }
 }

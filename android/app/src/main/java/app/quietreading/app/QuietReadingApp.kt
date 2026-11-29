@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.map
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.quietreading.data.Keys
+import app.quietreading.data.ReadingTimer
+import app.quietreading.feature.book.BookRoutes
 import app.quietreading.data.LocalApp
 import app.quietreading.data.current
 import app.quietreading.data.rememberPref
@@ -154,6 +156,16 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
     val app = LocalApp.current
     // Trying on a theme shows it where it matters most: Home.
     LaunchedEffect(PlusPreview.theme) { if (PlusPreview.theme != null) nav.openTab(Routes.HOME) }
+    // Reading timer stopped (book page or notification): open the page update with the minutes read.
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) { ReadingTimer.load(ctx) }
+    val timerDone = ReadingTimer.finished
+    LaunchedEffect(timerDone) {
+        val (bookId, minutes) = timerDone ?: return@LaunchedEffect
+        ReadingTimer.finished = null
+        nav.openBook(bookId)
+        nav.controller.navigate(BookRoutes.update(bookId, minutes))
+    }
     LaunchedEffect(link) {
         val url = link ?: return@LaunchedEffect
         onLinkHandled()

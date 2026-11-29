@@ -18,6 +18,8 @@ object DeepLinks {
             "year" -> { nav.openTab(Routes.STATS); nav.controller.navigate(StatsRoutes.year()) }
             "update" -> parts.getOrNull(1)?.toLongOrNull()?.let { nav.openBook(it); nav.controller.navigate(BookRoutes.update(it)) }
             "plus" -> nav.controller.navigate("plus")
+            // The timer notification's Stop: the app opens the page update with the minutes read.
+            "timer-stop" -> app.quietreading.data.ReadingTimer.stop(nav.controller.context)
             "update-current" -> currentBookId?.let { nav.openBook(it); nav.controller.navigate(BookRoutes.update(it)) } ?: nav.showAddSheet()
             "finish-current" -> currentBookId?.let { nav.openBook(it); nav.controller.navigate(BookRoutes.finish(it)) }
             else -> Unit

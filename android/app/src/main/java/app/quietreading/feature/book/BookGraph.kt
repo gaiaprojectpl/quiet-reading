@@ -16,13 +16,13 @@ import app.quietreading.feature.progress.WhatNextScreen
 
 /** Routes of book details and its flows (update page, Finished moment, What's next, note). */
 object BookRoutes {
-    const val UPDATE = "book/{id}/update"
+    const val UPDATE = "book/{id}/update?minutes={minutes}"
     const val FINISH = "book/{id}/finish"
     const val NOTE = "book/{id}/note?edit={edit}"
     const val WHAT_NEXT = "whatnext"
     const val EDIT = "book/{id}/edit"
     fun edit(id: Long) = "book/$id/edit"
-    fun update(id: Long) = "book/$id/update"
+    fun update(id: Long, minutes: Int? = null) = "book/$id/update" + (minutes?.let { "?minutes=$it" } ?: "")
     fun finish(id: Long) = "book/$id/finish"
     fun note(id: Long, edit: Long? = null) = "book/$id/note" + (edit?.let { "?edit=$it" } ?: "")
 }
@@ -33,9 +33,10 @@ fun NavGraphBuilder.bookGraph(nav: AppNav) {
     composable(Routes.BOOK, arguments = idArg) { e ->
         WithBook(e.arguments?.getLong("id"), nav) { BookDetailScreen(it, nav) }
     }
-    composable(BookRoutes.UPDATE, arguments = idArg) { e ->
+    composable(BookRoutes.UPDATE, arguments = idArg + navArgument("minutes") { type = NavType.IntType; defaultValue = -1 }) { e ->
+        val minutes = e.arguments?.getInt("minutes")?.takeIf { it > 0 }
         WithBook(e.arguments?.getLong("id"), nav) { book ->
-            UpdatePageScreen(book, onClose = nav::back, onFinish = {
+            UpdatePageScreen(book, timerMinutes = minutes, onClose = nav::back, onFinish = {
                 nav.controller.navigate(BookRoutes.finish(book.id)) { popUpTo(BookRoutes.UPDATE) { inclusive = true } }
             })
         }
