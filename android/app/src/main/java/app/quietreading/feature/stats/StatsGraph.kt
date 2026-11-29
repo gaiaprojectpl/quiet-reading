@@ -1,5 +1,6 @@
 package app.quietreading.feature.stats
 
+import app.quietreading.designsystem.components.QsProfileButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -189,6 +190,7 @@ fun StatsScreen(nav: AppNav) {
     TabScreen("Stats", header = {
         ScreenHeader("Stats") {
             if (stats.hasAnyData) QsIconButton(R.drawable.ic_qs_share, "Share", onClick = share)
+            QsProfileButton()
         }
     }) {
         if (!stats.hasAnyData) {

@@ -51,7 +51,17 @@ import app.quietreading.designsystem.ThemeId
 import app.quietreading.designsystem.components.LocalNotifier
 import app.quietreading.designsystem.components.QsIcon
 import app.quietreading.designsystem.components.QsListRow
-import app.quietreading.designsystem.components.TabScreen
+import app.quietreading.designsystem.components.FlowScreen
+import app.quietreading.designsystem.components.QsButton
+import app.quietreading.designsystem.components.QsButtonKind
+import app.quietreading.designsystem.components.QsButtonSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import app.quietreading.designsystem.components.pressable
 import app.quietreading.designsystem.medium
 import kotlinx.coroutines.launch
@@ -127,24 +137,32 @@ fun SettingsScreen(nav: AppNav) {
         }
     }
 
-    TabScreen("Settings") {
-        // Profile card
-        val shape = RoundedCornerShape(QsTheme.shapes.card)
-        Row(
-            Modifier.fillMaxWidth().background(c.surface, shape).border(QsSize.stroke, c.line, shape)
-                .pressable(label = "Edit profile") { nav.controller.navigate(SettingsRoutes.PROFILE) }
-                .semantics(mergeDescendants = true) {}
-                .padding(QsSpace.s16),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
+    // Opened from the profile photo, over the current tab: back returns to that tab.
+    val backTitle = when (nav.controller.previousBackStackEntry?.destination?.route) {
+        Routes.EXPLORE -> "Explore"; Routes.LIBRARY -> "Library"; Routes.STATS -> "Stats"; else -> "Home"
+    }
+    FlowScreen("Profile & Settings", onBack = nav::back, backLabel = "Back to $backTitle") {
+        // Figma 273:1394 · Profile summary: photo, name, handle, one line of reading facts, Edit profile.
+        val quotes = books.sumOf { it.quotes.size }
+        val facts = buildList {
+            add(if (finishedThisYear == 1) "1 book in ${thisYear()}" else "$finishedThisYear books in ${thisYear()}")
+            if (quotes > 0) add(if (quotes == 1) "1 quote saved" else "$quotes quotes saved")
+        }.joinToString(" · ")
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = QsSpace.s8),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(QsSpace.s4),
         ) {
-            AvatarView(avatar, name, QsSpace.s48 + QsSpace.s8)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s2)) {
-                Text(name.ifEmpty { "Add your name" }, style = QsTheme.headline(22), color = c.ink)
-                if (handle.isNotEmpty()) Text("@$handle", style = QsType.footnote, color = c.ink2)
-                Text("${if (finishedThisYear == 1) "1 book" else "$finishedThisYear books"} in ${thisYear()}", style = QsType.footnote, color = c.ink2)
+            Box(Modifier.clip(CircleShape).pressable(label = "Edit profile photo") { nav.controller.navigate(SettingsRoutes.PROFILE) }) {
+                AvatarView(avatar, name, QsSpace.s80 + QsSpace.s8)
             }
-            QsIcon(R.drawable.ic_qs_chevron, tint = c.ink2, size = QsSize.iconS + QsSpace.s2)
+            Box(Modifier.height(QsSpace.s8))
+            Text(name.ifEmpty { "Add your name" }, style = QsTheme.headline(26), color = c.ink, textAlign = TextAlign.Center)
+            if (handle.isNotEmpty()) Text("@$handle", style = QsType.subheadline, color = c.ink2)
+            Text(facts, style = QsType.footnote, color = c.ink2, textAlign = TextAlign.Center)
+            Box(Modifier.height(QsSpace.s8))
+            QsButton("Edit profile", { nav.controller.navigate(SettingsRoutes.PROFILE) }, Modifier.width(IntrinsicSize.Max),
+                kind = QsButtonKind.Outline, size = QsButtonSize.Small)
         }
 
         val (plusUnlocked, _) = rememberPref(Keys.plusUnlocked, false)

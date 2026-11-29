@@ -24,7 +24,7 @@ def convert(svg_path, name):
     def walk(node, ctx):
         ctx = dict(ctx, **{k: node.get(k) for k in inherit if node.get(k) is not None})
         for child in node:
-            if child.tag.endswith("path"):
+            if child.tag.endswith("path") or child.tag.endswith("circle"):
                 yield child, dict(ctx, **{k: child.get(k) for k in inherit if child.get(k) is not None})
             else:
                 yield from walk(child, ctx)
@@ -32,6 +32,9 @@ def convert(svg_path, name):
         if a.get("stroke") in (None, "none") and a.get("fill") in (None, "none"):
             continue  # invisible helper path (Tabler's 24×24 frame)
         d = el.get("d")
+        if el.tag.endswith("circle"):  # circle → two arcs
+            cx, cy, r = (float(num(el.get(k, "0"))) for k in ("cx", "cy", "r"))
+            d = f"M{cx - r:g} {cy:g}a{r:g} {r:g} 0 1 0 {2 * r:g} 0a{r:g} {r:g} 0 1 0 {-2 * r:g} 0"
         fill = a.get("fill")
         stroke = a.get("stroke")
         attrs = [f'android:pathData="{d}"']

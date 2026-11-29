@@ -42,14 +42,15 @@ import app.quietreading.designsystem.QsType
 
 enum class AppTab(val label: String, @param:DrawableRes val icon: Int) {
     Home("Home", R.drawable.ic_qs_home),
-    Library("Library", R.drawable.ic_qs_library),
+    Explore("Explore", R.drawable.ic_qs_compass),
     Add("Add", R.drawable.ic_qs_add),
+    Library("Library", R.drawable.ic_qs_library),
     Stats("Stats", R.drawable.ic_qs_stats),
-    Settings("Settings", R.drawable.ic_qs_settings),
 }
 
 /**
- * 🧱 Components › Nav bar (Figma 47:216). One navigation everywhere: Home · Library · Add · Stats · Settings.
+ * 🧱 Components › Nav bar (Figma 47:216). One navigation everywhere: Home · Explore · Add · Library · Stats.
+ * Settings lives behind the profile photo (QsProfileButton), since Flow 12 · Explore.
  * Active = soft pill + semibold label, pressed = soft2 (tintStrong when active).
  * Add = accent circle that opens the Add sheet – never active.
  */

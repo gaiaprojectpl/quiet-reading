@@ -1,0 +1,468 @@
+package app.quietreading.feature.explore
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import app.quietreading.R
+import app.quietreading.app.AppNav
+import app.quietreading.app.Routes
+import app.quietreading.data.Book
+import app.quietreading.data.ReadingStatus
+import app.quietreading.designsystem.QsSize
+import app.quietreading.designsystem.QsSpace
+import app.quietreading.designsystem.QsTheme
+import app.quietreading.designsystem.QsType
+import app.quietreading.designsystem.components.EmptyState
+import app.quietreading.designsystem.components.InfoBanner
+import app.quietreading.designsystem.components.QsButton
+import app.quietreading.designsystem.components.QsButtonKind
+import app.quietreading.designsystem.components.QsButtonSize
+import app.quietreading.designsystem.components.QsChip
+import app.quietreading.designsystem.components.QsIcon
+import app.quietreading.designsystem.components.QsIconButton
+import app.quietreading.designsystem.components.QsProfileButton
+import app.quietreading.designsystem.components.ScreenHeader
+import app.quietreading.designsystem.components.TabScreen
+import app.quietreading.designsystem.components.pressable
+import app.quietreading.designsystem.medium
+import app.quietreading.feature.add.QsTextField
+import app.quietreading.feature.book.rememberAllBooks
+import app.quietreading.feature.progress.gentleAppear
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+
+object ExploreRoutes {
+    const val BOOK = "explore/book"
+}
+
+/** The book opened from Explore (kept here instead of in the route: it isn't on the phone yet). */
+internal object ExploreSelection {
+    var book by mutableStateOf<ExploreBook?>(null)
+}
+
+/** Flow 12 · Explore (Figma 268:13166). */
+fun NavGraphBuilder.exploreGraph(nav: AppNav) {
+    composable(Routes.EXPLORE) { ExploreScreen(nav) }
+    composable(ExploreRoutes.BOOK) { ExploreSelection.book?.let { ExploreBookScreen(it, nav) } }
+}
+
+/** Same book on the reader's shelf: title + first author, letters only. */
+internal fun shelfKey(title: String, author: String): String {
+    val t = title.lowercase().filter { it.isLetterOrDigit() }
+    val a = author.substringBefore(",").lowercase().filter { it.isLetter() }
+    return "$t|$a"
+}
+
+private enum class LoadState { Idle, Loading, Slow, Loaded, Offline, Failed }
+
+/** Lets a horizontal row run to the screen edges inside the 20 dp page margins. */
+private fun Modifier.fullBleed(side: Dp) = layout { measurable, constraints ->
+    val extra = side.roundToPx() * 2
+    val p = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(p.width - extra, p.height) { p.place(-extra / 2, 0) }
+}
+
+/**
+ * Browse (genre chips, "Classics you might like", Authors to discover) → search or filter → results → book preview.
+ * Everything is real: Open Library search, filters and covers (see [ExploreCatalog]).
+ */
+@Composable
+fun ExploreScreen(nav: AppNav) {
+    val c = QsTheme.colors
+    val shelf = rememberAllBooks().orEmpty()
+    var text by rememberSaveable { mutableStateOf("") }
+    var filters by remember { mutableStateOf(ExploreFilters()) }
+    var sort by rememberSaveable { mutableStateOf(ExploreSort.BestMatch) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+
+    // Browse shelf genre: Classics (Figma), later the reader's most-read genre.
+    val browseGenre = ExploreGenre.Classics
+    val featured = remember { mutableStateListOf<ExploreBook>() }
+    var browseState by remember { mutableStateOf(LoadState.Loading) }
+    var browseTry by remember { mutableIntStateOf(0) }
+
+    val results = remember { mutableStateListOf<ExploreBook>() }
+    var total by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var resultsState by remember { mutableStateOf(LoadState.Idle) }
+    var resultsTry by remember { mutableIntStateOf(0) }
+    var loadingMore by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val browsing = text.isBlank() && filters.isEmpty && !showAll
+    val shelfByKey = remember(shelf) { shelf.associateBy { shelfKey(it.title, it.author) } }
+
+    LaunchedEffect(browseTry) {
+        if (featured.isNotEmpty()) return@LaunchedEffect
+        browseState = LoadState.Loading
+        browseState = try {
+            val p = ExploreCatalog.search("", ExploreFilters(genres = setOf(browseGenre)), ExploreSort.MostRead, limit = 24)
+            featured.addAll(p.books.filter { shelfKey(it.title, it.author) !in shelfByKey }.take(12))
+            LoadState.Loaded
+        } catch (e: ExploreOffline) { LoadState.Offline } catch (e: CancellationException) { throw e } catch (e: Exception) { LoadState.Failed }
+    }
+
+    LaunchedEffect(text, filters, sort, showAll, resultsTry) {
+        if (browsing) { resultsState = LoadState.Idle; return@LaunchedEffect }
+        if (text.isNotEmpty()) delay(400)   // wait for the reader to stop typing
+        resultsState = LoadState.Loading
+        val slow = launch { delay(8_000); if (resultsState == LoadState.Loading) resultsState = LoadState.Slow }
+        resultsState = try {
+            val p = ExploreCatalog.search(text, filters, sort)
+            results.clear(); results.addAll(p.books); total = p.total; page = 1
+            LoadState.Loaded
+        } catch (e: ExploreOffline) { LoadState.Offline } catch (e: CancellationException) { throw e } catch (e: Exception) { LoadState.Failed }
+        slow.cancel()
+    }
+
+    fun loadMore() {
+        if (loadingMore || results.size >= total) return
+        loadingMore = true
+        scope.launch {
+            runCatching { ExploreCatalog.search(text, filters, sort, page = page + 1) }.getOrNull()?.let { p ->
+                val known = results.map { it.id }.toSet()
+                results.addAll(p.books.filter { it.id !in known }); page += 1
+            }
+            loadingMore = false
+        }
+    }
+
+    fun open(b: ExploreBook) { ExploreSelection.book = b; nav.controller.navigate(ExploreRoutes.BOOK) }
+
+    TabScreen("Explore", header = { ScreenHeader("Explore") { QsProfileButton() } }) {
+        // Search row: field + filters button.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+            QsTextField(text, { text = it }, "Title, author or ISBN", Modifier.weight(1f), leadingIcon = R.drawable.ic_qs_search,
+                imeAction = ImeAction.Search, capitalization = KeyboardCapitalization.None)
+            if (text.isNotEmpty()) QsIconButton(R.drawable.ic_qs_close, "Clear search", tint = c.ink2) { text = "" }
+            Box(
+                Modifier.size(QsSize.touchAndroid).background(if (filters.isEmpty) c.surface else c.soft, CircleShape)
+                    .border(QsSize.stroke, if (filters.isEmpty) c.lineStrong else c.tintStrong, CircleShape)
+                    .pressable(label = "Filters") { showFilters = true }
+                    .semantics { contentDescription = "Filters"; stateDescription = if (filters.isEmpty) "None" else "${filters.count} on" },
+                contentAlignment = Alignment.Center,
+            ) { QsIcon(R.drawable.ic_qs_filter, tint = c.ink, size = QsSize.iconL) }
+        }
+
+        // Browse: pick a genre. Results: the filters that are on, each removable.
+        Row(
+            Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20),
+            horizontalArrangement = Arrangement.spacedBy(QsSpace.s8),
+        ) {
+            if (browsing || filters.isEmpty) {
+                QsChip("All", filters.genres.isEmpty()) { filters = filters.copy(genres = emptySet()) }
+                ExploreGenre.entries.forEach { g -> QsChip(g.title, g in filters.genres) { filters = filters.copy(genres = setOf(g)) } }
+            } else {
+                activeFilterChips(filters).forEach { (title, removed) -> RemovableChip(title) { filters = removed } }
+            }
+        }
+
+        if (browsing) {
+            SectionHeader("${browseGenre.title} you might like") { filters = filters.copy(genres = setOf(browseGenre)) }
+            when (browseState) {
+                LoadState.Offline -> InfoBanner("Explore needs a connection. Your own books are all here.")
+                LoadState.Failed -> Retry { browseTry++ }
+                LoadState.Loaded -> {
+                    Row(
+                        Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20),
+                        horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
+                    ) { featured.forEach { b -> CoverTile(b, TILE) { open(b) } } }
+                    val mine = shelf.map { it.author.lowercase() }.toSet()
+                    val authors = featured.map { it.author.substringBefore(", ") }.filter { it.isNotEmpty() && it.lowercase() !in mine }.distinct().take(8)
+                    if (authors.isNotEmpty()) {
+                        SectionHeader("Authors to discover") { filters = filters.copy(genres = setOf(browseGenre)) }
+                        Row(
+                            Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20),
+                            horizontalArrangement = Arrangement.spacedBy(QsSpace.s12),
+                        ) { authors.forEachIndexed { i, a -> AuthorBubble(a, i) { filters = filters.copy(author = a) } } }
+                    }
+                }
+                else -> Row(
+                    Modifier.clearAndSetSemantics { contentDescription = "Loading books" },
+                    horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
+                ) { repeat(4) { CoverSkeleton(TILE) } }
+            }
+        } else {
+            when (resultsState) {
+                LoadState.Offline -> {
+                    EmptyState(R.drawable.ic_qs_cloudoff, "Explore needs a connection", "Your own books are all here. Try again when you’re back online.")
+                    Retry { resultsTry++ }
+                }
+                LoadState.Failed -> {
+                    EmptyState(R.drawable.ic_qs_alert, "The catalogue isn’t answering", "Nothing is lost. Try again in a moment.")
+                    Retry { resultsTry++ }
+                }
+                LoadState.Loaded -> if (results.isEmpty()) {
+                    NoResults(text, filters) { filters = ExploreFilters() }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (total == 1) "1 book" else "${NumberFormat.getInstance().format(total)} books",
+                            style = QsType.subheadline.medium(), color = c.ink, modifier = Modifier.weight(1f))
+                        SortMenu(if (sort == ExploreSort.BestMatch && text.isEmpty()) ExploreSort.MostRead else sort,
+                            ExploreSort.entries.filter { it != ExploreSort.BestMatch || text.isNotEmpty() }) { sort = it }
+                    }
+                    Column {
+                        results.forEachIndexed { i, b ->
+                            ResultRow(b, shelfByKey[shelfKey(b.title, b.author)]?.let(::shelfLabel)) { open(b) }
+                            if (i == results.lastIndex) LaunchedEffect(results.size) { loadMore() }
+                        }
+                        if (loadingMore) Box(Modifier.fillMaxWidth().padding(QsSpace.s16), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(QsSize.iconL))
+                        }
+                    }
+                }
+                else -> Column(
+                    Modifier.clearAndSetSemantics { contentDescription = "Searching" },
+                    verticalArrangement = Arrangement.spacedBy(QsSpace.s12),
+                ) {
+                    if (resultsState == LoadState.Slow) InfoBanner("This is taking longer than usual. Open Library can be slow at busy times.")
+                    repeat(5) { RowSkeleton() }
+                }
+            }
+        }
+    }
+
+    if (showFilters) ExploreFiltersSheet(filters, text, onApply = { filters = it; showFilters = false }, onDismiss = { showFilters = false })
+}
+
+private val TILE = QsSize.coverM + QsSpace.s24
+
+private fun shelfLabel(b: Book) = if (b.status == ReadingStatus.Read) "Read" else b.status.bookLabel
+
+private fun activeFilterChips(f: ExploreFilters): List<Pair<String, ExploreFilters>> = buildList {
+    f.genres.sortedBy { it.name }.forEach { g -> add(g.title to f.copy(genres = f.genres - g)) }
+    when (f.length) {
+        ExploreLength.Any -> Unit
+        ExploreLength.Under300 -> add("Under 300 pages" to f.copy(length = ExploreLength.Any))
+        ExploreLength.Over300 -> add("300+ pages" to f.copy(length = ExploreLength.Any))
+    }
+    if (f.published != ExplorePublished.Any) add(f.published.title to f.copy(published = ExplorePublished.Any))
+    f.author?.let { add(it to f.copy(author = null)) }
+    if (f.language == ExploreLanguage.Any) add("All languages" to f.copy(language = ExploreLanguage.English))
+}
+
+@Composable
+private fun SectionHeader(title: String, onSeeAll: () -> Unit) {
+    val c = QsTheme.colors
+    Row(Modifier.padding(top = QsSpace.s16), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = QsTheme.headline(20), color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
+        Box(Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "See all", onClick = onSeeAll).padding(horizontal = QsSpace.s4), contentAlignment = Alignment.Center) {
+            Text("See all", style = QsType.subheadline.medium(), color = c.accentInk)
+        }
+    }
+}
+
+@Composable
+private fun Retry(onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        QsButton("Try again", onClick, Modifier.widthIn(max = 200.dp), kind = QsButtonKind.Outline, size = QsButtonSize.Small)
+    }
+}
+
+@Composable
+private fun NoResults(text: String, filters: ExploreFilters, onClear: () -> Unit) {
+    val n = filters.count
+    Column(Modifier.fillMaxWidth().gentleAppear(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
+        EmptyState(
+            R.drawable.ic_qs_search,
+            when {
+                n > 2 -> "No books match all $n filters"
+                n == 2 -> "No books match both filters"
+                text.isEmpty() -> "No books match this filter"
+                else -> "No books found for “$text”"
+            },
+            if (n > 0) "Try fewer filters, or search in all genres." else "Check the spelling, or try the author’s name.",
+        )
+        if (n > 0) QsButton("Clear filters", onClear, Modifier.widthIn(max = 200.dp), kind = QsButtonKind.Outline, size = QsButtonSize.Small)
+    }
+}
+
+@Composable
+private fun SortMenu(current: ExploreSort, options: List<ExploreSort>, onSelect: (ExploreSort) -> Unit) {
+    val c = QsTheme.colors
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "Sort: ${current.title}") { open = true }.padding(horizontal = QsSpace.s4),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4),
+        ) {
+            Text(current.title, style = QsType.subheadline, color = c.ink)
+            QsIcon(R.drawable.ic_qs_sort, tint = c.ink, size = QsSize.iconM)
+        }
+        DropdownMenu(open, { open = false }, containerColor = c.surface) {
+            options.forEach { s ->
+                DropdownMenuItem(
+                    { Text(s.title, style = QsType.body, color = c.ink) },
+                    { open = false; onSelect(s) },
+                    trailingIcon = if (s == current) ({ QsIcon(R.drawable.ic_qs_check, tint = c.accentInk, size = QsSize.iconM) }) else null,
+                )
+            }
+        }
+    }
+}
+
+/** Cover from the catalogue, or a generated cover (title and author on soft2, Figma › Book cover). */
+@Composable
+internal fun ExploreCover(book: ExploreBook, width: Dp, large: Boolean = false) {
+    val c = QsTheme.colors
+    val image = app.quietreading.designsystem.components.rememberRemoteImage(if (large) book.largeCoverUrl else book.coverUrl)
+    if (image != null) {
+        app.quietreading.designsystem.components.CoverFrame(image, book.title, width = width)
+    } else {
+        val shape = RoundedCornerShape(QsTheme.shapes.cover)
+        Column(
+            Modifier.size(width, width * 1.5f).background(c.soft2, shape).padding(horizontal = width * 0.08f).clearAndSetSemantics {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(width * 0.04f, Alignment.CenterVertically),
+        ) {
+            Box(Modifier.size(width * 0.3f, maxOf(1.dp, width * 0.016f)).background(c.accent))
+            Text(book.title, style = QsTheme.headline((width.value * 0.14f).toInt().coerceAtLeast(9)), color = c.ink,
+                textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (width >= QsSize.coverM) Text(book.author, style = QsType.caption2, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun CoverTile(book: ExploreBook, width: Dp, onClick: () -> Unit) {
+    val c = QsTheme.colors
+    Column(
+        Modifier.width(width).pressable(label = "${book.title} by ${book.author}", onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "${book.title} by ${book.author}" },
+        verticalArrangement = Arrangement.spacedBy(QsSpace.s6),
+    ) {
+        ExploreCover(book, width)
+        Text(book.title, style = QsType.footnote.medium(), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(book.author, style = QsType.caption, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ResultRow(book: ExploreBook, shelfLabel: String?, onClick: () -> Unit) {
+    val c = QsTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid).pressable(label = book.title, onClick = onClick)
+            .semantics(mergeDescendants = true) {}.padding(vertical = QsSpace.s12),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
+    ) {
+        ExploreCover(book, QsSize.coverS - QsSpace.s8)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s2)) {
+            Text(book.title, style = QsTheme.headline(17), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(book.detailLine, style = QsType.footnote, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (shelfLabel != null) Text(shelfLabel, style = QsType.caption.medium(), color = c.accentInk)
+        }
+        QsIcon(R.drawable.ic_qs_chevron, tint = c.ink2, size = QsSize.iconS + QsSpace.s2)
+    }
+}
+
+@Composable
+private fun AuthorBubble(name: String, index: Int, onClick: () -> Unit) {
+    val c = QsTheme.colors
+    val fills = listOf(c.soft, c.soft2, c.infoSoft, c.warningSoft, c.successSoft)
+    val words = name.split(" ").filter { it.firstOrNull()?.isLetter() == true }
+    val initials = when {
+        words.isEmpty() -> ""
+        words.size == 1 -> words[0].take(1)
+        else -> words.first().take(1) + words.last().take(1)
+    }
+    Column(
+        Modifier.width(QsSpace.s64 + QsSpace.s12).pressable(label = name, onClick = onClick).clearAndSetSemantics { contentDescription = "$name. Shows their books" },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s6),
+    ) {
+        Box(Modifier.size(QsSpace.s64).background(fills[index % fills.size], CircleShape), contentAlignment = Alignment.Center) {
+            Text(initials, style = QsTheme.headline(20), color = c.ink)
+        }
+        Text(name, style = QsType.caption, color = c.ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** An active filter: tap it to remove it. */
+@Composable
+private fun RemovableChip(title: String, onRemove: () -> Unit) {
+    val c = QsTheme.colors
+    Box(
+        Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "Remove $title", onClick = onRemove)
+            .semantics { contentDescription = "$title. Removes this filter" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.heightIn(min = QsSize.buttonSmall - QsSpace.s8).background(c.soft2, CircleShape).border(1.5.dp, c.accent, CircleShape)
+                .padding(horizontal = QsSpace.s12, vertical = QsSpace.s6),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s6),
+        ) {
+            QsIcon(R.drawable.ic_qs_check, tint = c.accentInk, size = QsSize.iconS)
+            Text(title, style = QsType.subheadline.medium(), color = c.ink)
+            QsIcon(R.drawable.ic_qs_close, tint = c.ink, size = QsSize.iconS - QsSpace.s4)
+        }
+    }
+}
+
+@Composable
+private fun CoverSkeleton(width: Dp) {
+    val c = QsTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s6)) {
+        Box(Modifier.size(width, width * 1.5f).background(c.disabledBg, RoundedCornerShape(QsTheme.shapes.cover)))
+        Box(Modifier.size(width * 0.8f, QsSpace.s12).background(c.disabledBg, CircleShape))
+        Box(Modifier.size(width * 0.6f, QsSpace.s8).background(c.disabledBg, CircleShape))
+    }
+}
+
+@Composable
+private fun RowSkeleton() {
+    val c = QsTheme.colors
+    val w = QsSize.coverS - QsSpace.s8
+    Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s16), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(w, w * 1.5f).background(c.disabledBg, RoundedCornerShape(QsTheme.shapes.cover)))
+        Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+            Box(Modifier.size(160.dp, QsSpace.s12).background(c.disabledBg, CircleShape))
+            Box(Modifier.size(220.dp, QsSpace.s8).background(c.disabledBg, CircleShape))
+        }
+    }
+}
+

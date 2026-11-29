@@ -46,6 +46,7 @@ import app.quietreading.feature.add.AddSheet
 import app.quietreading.feature.add.addGraph
 import app.quietreading.feature.book.bookGraph
 import app.quietreading.feature.home.homeGraph
+import app.quietreading.feature.explore.exploreGraph
 import app.quietreading.widget.WidgetRefresher
 import app.quietreading.feature.plus.PlusAccess
 import app.quietreading.feature.plus.PlusPreview
@@ -116,16 +117,18 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
     val nav = remember(controller) { AppNav(controller) { showAdd = true } }
     val entry by controller.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val tab = when (route) {
+    // Profile & Settings opens over the current tab, which stays highlighted.
+    val tabRoute = if (route == Routes.SETTINGS) controller.previousBackStackEntry?.destination?.route else route
+    val tab = when (tabRoute) {
+        Routes.EXPLORE -> AppTab.Explore
         Routes.LIBRARY -> AppTab.Library
         Routes.STATS -> AppTab.Stats
-        Routes.SETTINGS -> AppTab.Settings
         else -> AppTab.Home
     }
-    val showNav = route == null || route in Routes.tabs
+    val showNav = route == null || route in Routes.withNav
     val wide = LocalConfiguration.current.screenWidthDp >= 600 || LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && LocalConfiguration.current.screenHeightDp >= 480
     val select: (AppTab) -> Unit = { t ->
-        nav.openTab(when (t) { AppTab.Library -> Routes.LIBRARY; AppTab.Stats -> Routes.STATS; AppTab.Settings -> Routes.SETTINGS; else -> Routes.HOME })
+        nav.openTab(when (t) { AppTab.Explore -> Routes.EXPLORE; AppTab.Library -> Routes.LIBRARY; AppTab.Stats -> Routes.STATS; else -> Routes.HOME })
     }
     val fade = if (QsTheme.reduceMotion) 0 else QsMotion.base
 
@@ -135,6 +138,7 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
             enterTransition = { fadeIn(tween(fade)) }, exitTransition = { fadeOut(tween(fade)) },
         ) {
             homeGraph(nav)
+            exploreGraph(nav)
             libraryGraph(nav)
             addGraph(nav)
             statsGraph(nav)
@@ -157,6 +161,7 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
         DeepLinks.open(url, nav, current?.id)
     }
 
+    CompositionLocalProvider(LocalAppNav provides nav) {
     if (wide && showNav) {
         Row(Modifier.fillMaxSize()) {
             QsTabRail(tab, select, onAdd = { showAdd = true }, top = { CompanionButtonSlot(nav, inRail = true) })
@@ -169,11 +174,13 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 host(Modifier.fillMaxSize())
-                if (showNav) CompanionButtonSlot(nav, Modifier.align(Alignment.BottomEnd))
+                // Astrid's button sits on the tab screens only (it would cover the switches in Settings).
+                if (route == null || route in Routes.tabs) CompanionButtonSlot(nav, Modifier.align(Alignment.BottomEnd))
             }
             if (showNav) PlusPreviewBar(onGetPlus = { controller.navigate(PlusRoutes.PLUS) })
             if (showNav) QsTabBar(tab, select, onAdd = { showAdd = true })
         }
+    }
     }
     if (showAdd) AddSheet(nav, onDismiss = { showAdd = false })
 }

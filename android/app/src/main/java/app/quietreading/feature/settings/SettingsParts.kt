@@ -52,6 +52,7 @@ import app.quietreading.designsystem.QsSize
 import app.quietreading.designsystem.QsSpace
 import app.quietreading.designsystem.QsTheme
 import app.quietreading.designsystem.QsType
+import app.quietreading.R
 import app.quietreading.designsystem.components.QsIcon
 import app.quietreading.designsystem.components.QsListCard
 import app.quietreading.designsystem.components.pressable
@@ -86,6 +87,7 @@ fun AvatarView(image: ImageBitmap?, name: String, size: Dp) {
     val c = QsTheme.colors
     Box(Modifier.size(size).clip(CircleShape).background(c.soft).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         if (image != null) Image(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else if (name.isBlank()) QsIcon(R.drawable.ic_qs_user, tint = c.accentInk, size = size * 0.45f)
         else Text(name.take(1).uppercase(), style = QsTheme.headline((size.value * 0.42f).toInt()), color = c.accentInk)
     }
 }

@@ -1,5 +1,6 @@
 package app.quietreading.feature.library
 
+import app.quietreading.designsystem.components.QsProfileButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -125,6 +126,7 @@ fun LibraryScreen(nav: AppNav) {
                 if (!searching) query = ""
             }
             QsIconButton(R.drawable.ic_qs_sort, "Sort and filter") { showFilter = true }
+            QsProfileButton()
         }
     }) {
         if (searching) {
@@ -251,7 +253,7 @@ private fun EmptyShelf(shelf: ReadingStatus) {
 /** Flow 10 › Library · empty: no books at all. Inline buttons (tab screen rule). */
 @Composable
 private fun EmptyLibrary(nav: AppNav) {
-    TabScreen("Library") {
+    TabScreen("Library", header = { ScreenHeader("Library") { QsProfileButton() } }) {
         EmptyState(R.drawable.ic_qs_library, "Your library starts here", "Add books by photo, title or barcode, or bring them over from Goodreads.")
         QsButton("Add a book", { nav.showAddSheet() })
         QsButton("Import a library", { nav.openImport() }, kind = QsButtonKind.Outline)

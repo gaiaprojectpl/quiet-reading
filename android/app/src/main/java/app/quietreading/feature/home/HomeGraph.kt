@@ -1,5 +1,6 @@
 package app.quietreading.feature.home
 
+import app.quietreading.designsystem.components.QsProfileButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import app.quietreading.designsystem.components.QsIcon
 import app.quietreading.designsystem.components.QsListCard
 import app.quietreading.designsystem.components.QsProgressBar
 import app.quietreading.designsystem.components.TabScreen
+import app.quietreading.designsystem.components.ScreenHeader
 import app.quietreading.designsystem.components.pressable
 import app.quietreading.designsystem.medium
 import app.quietreading.designsystem.semibold
@@ -75,7 +77,7 @@ fun HomeScreen(nav: AppNav) {
     val books = rememberAllBooks() ?: return
     val c = QsTheme.colors
     if (books.isEmpty()) {
-        TabScreen("Home") {
+        TabScreen("Home", header = { ScreenHeader("Home") { QsProfileButton() } }) {
             EmptyState(R.drawable.ic_qs_book, "Your shelf is ready", "Add the book you’re reading now. It takes a few seconds.")
             QsButton("Add a book", nav.showAddSheet)
             QsButton("Import from Goodreads or StoryGraph", nav::openImport, kind = QsButtonKind.Text)
@@ -92,7 +94,10 @@ fun HomeScreen(nav: AppNav) {
                 LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).uppercase(),
                 style = QsType.caption.semibold().copy(letterSpacing = 0.72.sp), color = c.ink2,
             )
-            Text("Reading now", style = QsTheme.headline(32), color = c.ink, modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Reading now", style = QsTheme.headline(32), color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                QsProfileButton()
+            }
         }
     }) {
         if (current != null) {
