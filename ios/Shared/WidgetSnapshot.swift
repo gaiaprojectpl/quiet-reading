@@ -53,6 +53,9 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     var forceHighContrast = false
     var isPlus = false
     var weekPages: [Int] = []
+    /// All finished books (book nook decorations) and the latest spines' colours (RRGGBB, newest first).
+    var finishedTotal: Int? = nil
+    var spines: [String]? = nil
     var updated = Date.now
 
     // MARK: Storage
@@ -90,7 +93,8 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
                  BookItem(id: "p2", title: "Pride and Prejudice", author: "Jane Austen", currentPage: 0, pageCount: 432, minutesLeft: nil, coverFile: nil),
                  BookItem(id: "p3", title: "The Great Gatsby", author: "F. Scott Fitzgerald", currentPage: 0, pageCount: 180, minutesLeft: nil, coverFile: nil)],
         quotes: [QuoteItem(text: "Isn’t it nice to think that tomorrow is a new day with no mistakes in it yet?", book: "Anne of Green Gables", page: 98)],
-        goal: 30, finishedThisYear: 18, isPlus: true, weekPages: [24, 0, 41, 18, 49, 0, 32])
+        goal: 30, finishedThisYear: 18, isPlus: true, weekPages: [24, 0, 41, 18, 49, 0, 32],
+        finishedTotal: 12, spines: ["7A4E3C", "3F5E6B", "8C6A3D", "5B4B7A", "6B7F5A", "8A4A5A", "4F6D63"])
 }
 
 /// Deep links the widgets open: `quietreading://book/<id>`, `quietreading://add`.
@@ -118,4 +122,27 @@ struct UpdateBookIntent: AppIntent {
         UserDefaults(suiteName: WidgetSnapshot.appGroup)?.set(bookID, forKey: "pendingUpdateBook")
         return .result()
     }
+}
+
+/// Book nook (Plus, Figma › Gamification/Book nook): a decoration for every 5 finished books.
+/// "Purely cosmetic, nothing to lose." Shown in Stats and drawn in the Book nook widget.
+nonisolated enum BookNook {
+    struct Decoration: Sendable, Identifiable {
+        let id: String
+        let name: String
+        /// App icon (Tabler) and the system symbol the widget uses.
+        let icon: String
+        let symbol: String
+        let at: Int
+    }
+
+    static let decorations: [Decoration] = [
+        .init(id: "candle", name: String(localized: "Candle"), icon: "qs.flame", symbol: "flame", at: 5),
+        .init(id: "cat", name: String(localized: "Cat"), icon: "qs.heart", symbol: "cat", at: 10),
+        .init(id: "lights", name: String(localized: "Fairy lights"), icon: "qs.sparkles", symbol: "sparkles", at: 15),
+        .init(id: "lamp", name: String(localized: "Moon lamp"), icon: "qs.moon", symbol: "moon.stars", at: 20),
+    ]
+
+    static func unlocked(finished: Int) -> [Decoration] { decorations.filter { finished >= $0.at } }
+    static func next(finished: Int) -> Decoration? { decorations.first { finished < $0.at } }
 }

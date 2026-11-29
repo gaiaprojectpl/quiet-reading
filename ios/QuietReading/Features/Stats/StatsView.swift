@@ -89,6 +89,7 @@ struct StatsView: View {
             .task {
                 if UserDefaults.standard.bool(forKey: "qsSeedStats") { StatsSeed.run(books: books) }
                 switch UserDefaults.standard.string(forKey: "qsStats") {
+                case "weekview": period = .week
                 case "stamps": path = [.stamps]
                 case "year": path = [.year(year)]
                 case "patterns": path = [.patterns]
@@ -160,6 +161,7 @@ struct StatsView: View {
 
     @ViewBuilder private func gamification(_ s: ReadingStats) -> some View {
         stampsCard
+        BookNookCard(finished: s.finished.count)
         if let c = SeasonalChallenge(stats: s) { ChallengeCard(challenge: c, joined: joined) { showJoin = true } }
     }
 
@@ -303,3 +305,52 @@ enum StatsSeed {
     }
 }
 #endif
+
+/// Figma › Gamification/Book nook (Plus): a decoration for your book nook widget every 5 books.
+/// Purely cosmetic, nothing to lose. Collected ones are filled; the next ones are dashed outlines.
+struct BookNookCard: View {
+    let finished: Int
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s12) {
+            HStack(spacing: Space.s8) {
+                Text("Book nook decorations").font(.subheadline.weight(.semibold)).foregroundStyle(theme.palette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: Space.s4) {
+                    Image("qs.crown").resizable().frame(width: Space.s12, height: Space.s12).accessibilityHidden(true)
+                    Text("Plus").font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(theme.palette.ink)
+                .padding(.horizontal, Space.s8).padding(.vertical, Space.s4)
+                .background(theme.palette.soft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            HStack(alignment: .top, spacing: Space.s12) {
+                ForEach(BookNook.decorations) { d in
+                    let has = finished >= d.at
+                    VStack(spacing: Space.s8) {
+                        Image(d.icon).resizable().frame(width: 26, height: 26)
+                            .foregroundStyle(has ? theme.palette.ink : theme.palette.ink2)
+                            .frame(width: 60, height: 60)
+                            .background(has ? theme.palette.soft : .clear, in: Circle())
+                            .overlay(Circle().strokeBorder(has ? theme.palette.accent : theme.palette.line,
+                                                           style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+                        Text(d.name).font(.caption2.weight(.medium))
+                            .foregroundStyle(has ? theme.palette.ink : theme.palette.ink2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(d.name))
+                    .accessibilityValue(has ? Text("Collected") : Text("At \(d.at) books"))
+                }
+            }
+            Text("Unlock a decoration for your book nook widget every 5 books. Purely cosmetic, nothing to lose.")
+                .font(.footnote).foregroundStyle(theme.palette.ink2)
+        }
+        .padding(Space.s16)
+        .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous).strokeBorder(theme.palette.line, lineWidth: Size.stroke))
+    }
+}

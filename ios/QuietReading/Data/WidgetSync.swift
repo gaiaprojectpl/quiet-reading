@@ -32,7 +32,10 @@ enum WidgetSync {
             theme: theme,
             forceHighContrast: forceHighContrast,
             isPlus: isPlus,
-            weekPages: stats.thisWeek.map(\.pages))
+            weekPages: stats.thisWeek.map(\.pages),
+            finishedTotal: stats.finished.count,
+            spines: stats.finished.sorted { ($0.dateFinished ?? .distantPast) > ($1.dateFinished ?? .distantPast) }
+                .prefix(14).map { CoverTone.hex($0.coverData) ?? "" })
         snapshot.save()
         cleanCovers(keeping: keep)
         WidgetCenter.shared.reloadAllTimelines()
