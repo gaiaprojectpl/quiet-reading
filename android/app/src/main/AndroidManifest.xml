@@ -84,6 +84,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_this_week" />
         </receiver>
+        <receiver android:name=".widget.BookNookReceiver" android:exported="true" android:label="@string/widget_book_nook_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_book_nook" />
+        </receiver>
         <receiver android:name=".widget.QuoteReceiver" android:exported="true" android:label="@string/widget_quote_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quote" />

@@ -55,7 +55,13 @@ data class WidgetSnapshot(
     val isPlus: Boolean,
     val weekPages: List<Int>,
     val weekDays: List<LocalDate>,
+    /** Book nook: every finished book ever, and the newest 24 as spine colours (cover tone, or a calm default). */
+    val finishedTotal: Int = 0,
+    val spines: List<Int> = emptyList(),
 )
+
+/** Spine colours for books without a cover (muted, calm). */
+private val SPINE_DEFAULTS = listOf(0xFF8C6A5D, 0xFF5E7A6B, 0xFF7B6E8F, 0xFFA0785A, 0xFF4F6577, 0xFF8E5B5B).map { it.toInt() }
 
 object Widgets {
     suspend fun snapshot(context: Context): WidgetSnapshot {
@@ -89,6 +95,10 @@ object Widgets {
             isPlus = isPlus,
             weekPages = week.map { it.pages },
             weekDays = week.map { it.date },
+            finishedTotal = stats.finished.size,
+            spines = stats.finished.sortedByDescending { it.dateFinished ?: 0 }.take(24).mapIndexed { i, b ->
+                b.coverFile?.let { smallCover("${env.covers.dir.path}/$it") }?.let(::coverTone) ?: SPINE_DEFAULTS[i % SPINE_DEFAULTS.size]
+            },
         )
     }
 
@@ -131,6 +141,7 @@ object Widgets {
         StyledReadingWidget().updateAll(context)
         ThisWeekWidget().updateAll(context)
         QuoteWidget().updateAll(context)
+        BookNookWidget().updateAll(context)
     }
 
     // Per-widget style (Plus): chosen when the widget is added, changeable by editing the widget.
