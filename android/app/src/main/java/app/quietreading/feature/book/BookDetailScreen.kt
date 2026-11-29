@@ -57,6 +57,11 @@ import app.quietreading.feature.quotes.QuoteEditorSheet
 import app.quietreading.feature.settings.QsDialog
 import app.quietreading.app.AppNav
 import app.quietreading.data.Book
+import app.quietreading.data.BookSearch
+import app.quietreading.data.SeriesCache
+import app.quietreading.data.SeriesGuide
+import app.quietreading.data.WorkIndex
+import app.quietreading.feature.add.BookAdder
 import app.quietreading.data.ReadingTimer
 import androidx.compose.foundation.layout.widthIn
 import app.quietreading.data.BookFormat
@@ -232,7 +237,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                             }
                         } else if (book.status == ReadingStatus.ToRead) actions()
                         NotesSummary(quotes, notes) { tab = DetailTab.Quotes }
-                        InfoCard(book) { showMoods = true }
+                        InfoCard(book, rememberAllBooks().orEmpty(), nav) { showMoods = true }
                     }
                     DetailTab.Quotes -> {
                         if (quotes.isEmpty()) {
@@ -397,7 +402,16 @@ private fun NoteCard(n: SessionEntity, onEdit: () -> Unit, onDelete: () -> Unit)
 }
 
 @Composable
-private fun InfoCard(book: Book, onMoods: () -> Unit) {
+private fun InfoCard(book: Book, library: List<Book>, nav: AppNav, onMoods: () -> Unit) {
+    val context = LocalContext.current
+    val env = LocalApp.current
+    val notifier = LocalNotifier.current
+    var next by remember { mutableStateOf<SeriesGuide.Next?>(null) }
+    androidx.compose.runtime.LaunchedEffect(book.entity.seriesId, library.size) {
+        val id = book.entity.seriesId ?: return@LaunchedEffect
+        SeriesCache.ensure(context, setOf(id))
+        next = SeriesGuide.next(context, book, library)
+    }
     val rows = buildList<@Composable () -> Unit> {
         add { QsListRow(R.drawable.ic_qs_calendar, "Started", dayMonth(book.startedDate)) }
         val finished = book.dateFinished
@@ -406,6 +420,21 @@ private fun InfoCard(book: Book, onMoods: () -> Unit) {
             add { QsListRow(R.drawable.ic_qs_check, "Finished", dayMonth(finished, year = true) + (stars?.let { " · ★ ${starsText(it)}" } ?: "")) }
         }
         add { QsListRow(R.drawable.ic_qs_tag, "Moods", book.moods.ifEmpty { null }?.joinToString(" · ") ?: "Add how it felt", onClick = onMoods) }
+        WorkIndex.label(book.seriesName, book.seriesNumber)?.let { label -> add { QsListRow(R.drawable.ic_qs_library, "Series", label) } }
+        val n = next
+        if (n != null && book.status != ReadingStatus.ToRead) add {
+            QsListRow(R.drawable.ic_qs_bookmark, "Next in the series",
+                subtitle = "${n.title} · Book ${java.text.DecimalFormat("0.#").format(n.number)}",
+                value = if (n.onShelf != null) "On Want to read" else "Add") {
+                val mine = n.onShelf
+                if (mine != null) nav.openBook(mine.id)
+                else bookScope.launch {
+                    // "Next in the series" → Want to read (never started), with its cover and details.
+                    val match = BookSearch.search("${n.title} ${n.author}").firstOrNull { WorkIndex.key(it.title).startsWith(WorkIndex.key(n.title).take(10)) }
+                    BookAdder.add(env, notifier, n.title, n.author, match?.isbn, match?.pageCount, ReadingStatus.ToRead, null, match?.coverUrl)
+                }
+            }
+        }
         add { QsListRow(R.drawable.ic_qs_link, "Source", book.source.label) }
     }
     QsListCard(rows = rows)

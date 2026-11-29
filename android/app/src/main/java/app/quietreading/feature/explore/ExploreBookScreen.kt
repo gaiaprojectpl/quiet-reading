@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.quietreading.R
+import app.quietreading.feature.progress.gentleAppear
 import app.quietreading.app.AppNav
 import app.quietreading.data.AppEnvironment
 import app.quietreading.data.Book
@@ -64,7 +65,7 @@ import java.text.NumberFormat
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ExploreBookScreen(book: ExploreBook, nav: AppNav) {
+internal fun ExploreBookScreen(book: ExploreBook, nav: AppNav, backTitle: String = "Explore") {
     val c = QsTheme.colors
     val env = LocalApp.current
     val notifier = LocalNotifier.current
@@ -73,10 +74,12 @@ internal fun ExploreBookScreen(book: ExploreBook, nav: AppNav) {
     var about by remember { mutableStateOf<String?>(null) }
     var aboutLoaded by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
+    var seriesLine by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(book.id) { about = ExploreCatalog.description(book); aboutLoaded = true }
+    LaunchedEffect(book.id) { seriesLine = ExploreCatalog.seriesLine(book) }
 
     FlowScreen(
-        title = null, onBack = nav::back, backLabel = "Back to Explore",
+        title = null, onBack = nav::back, backLabel = "Back to $backTitle",
         actions = {
             if (mine != null) {
                 QsButton(if (mine.status == ReadingStatus.ToRead) "In Want to read" else "On your shelf · ${mine.status.bookLabel}",
@@ -91,7 +94,19 @@ internal fun ExploreBookScreen(book: ExploreBook, nav: AppNav) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
             Box(Modifier.padding(bottom = QsSpace.s8)) { ExploreCover(book, QsSize.coverL - QsSpace.s16, large = true) }
             Text(book.title, style = QsTheme.headline(28), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-            if (book.author.isNotEmpty()) Text(book.author, style = QsType.body, color = c.ink2, textAlign = TextAlign.Center)
+            // Series, quietly under the title: "Book 2 of The Expanse".
+            seriesLine?.let { Text(it, style = QsType.subheadline, color = c.ink2, textAlign = TextAlign.Center, modifier = Modifier.gentleAppear()) }
+            val author = book.firstAuthor
+            if (author != null) {
+                // Tap the author to see their other books.
+                Row(
+                    Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "${book.author}. Shows their other books") { nav.openExploreAuthor(author) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4),
+                ) {
+                    Text(book.author, style = QsType.body.medium(), color = c.accentInk, textAlign = TextAlign.Center)
+                    QsIcon(R.drawable.ic_qs_chevron, tint = c.accentInk, size = QsSize.iconS)
+                }
+            } else if (book.author.isNotEmpty()) Text(book.author, style = QsType.body, color = c.ink2, textAlign = TextAlign.Center)
             val rating = book.rating
             val n = book.ratingsCount
             if (rating != null && n != null && n > 0) RatingRow(rating, n)

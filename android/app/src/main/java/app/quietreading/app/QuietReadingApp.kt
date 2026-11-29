@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.quietreading.data.Keys
+import app.quietreading.data.WorkBackfill
 import app.quietreading.data.ReadingTimer
 import app.quietreading.feature.book.BookRoutes
 import app.quietreading.data.LocalApp
@@ -108,6 +109,8 @@ fun QuietReadingApp(link: String? = null, onLinkHandled: () -> Unit = {}) {
     LaunchedEffect(Unit) {
         app.library.books.map { b -> b.count() }.distinctUntilChanged().collectLatest {
             app.covers.backfill(app.library, app.library.books.first())
+            // Editions and series fill in quietly too (Open Library work + Wikidata).
+            WorkBackfill.run(context, app.library)
         }
     }
 }

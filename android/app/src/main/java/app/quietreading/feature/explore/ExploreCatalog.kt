@@ -30,7 +30,13 @@ data class ExploreBook(
     val rating: Double? = null,
     val ratingsCount: Int? = null,
     val subjects: List<String> = emptyList(),
+    /** Open Library author keys ("OL23919A"), same order as the names. */
+    val authorKeys: List<String> = emptyList(),
 ) {
+    /** The first author, as a page to open. */
+    val firstAuthor: ExploreAuthor?
+        get() = authorKeys.firstOrNull()?.takeIf { author.isNotEmpty() }?.let { ExploreAuthor(it, author.substringBefore(", ")) }
+
     val coverUrl: String? get() = coverId?.let { "https://covers.openlibrary.org/b/id/$it-M.jpg" }
     val largeCoverUrl: String? get() = coverId?.let { "https://covers.openlibrary.org/b/id/$it-L.jpg" }
 
@@ -43,6 +49,21 @@ data class ExploreBook(
         get() {
             val lower = subjects.map { it.lowercase() }
             return ExploreGenre.entries.filter { g -> lower.any { s -> g.matchWords.any { s.contains(it) } } }.take(2)
+        }
+}
+
+/** An author to open from Explore (Open Library author key + name). */
+data class ExploreAuthor(val key: String, val name: String)
+
+/** What Open Library knows about an author: years, a short bio and a photo. */
+data class ExploreAuthorInfo(val bio: String?, val born: String?, val died: String?, val photoId: Int?) {
+    val photoUrl: String? get() = photoId?.let { "https://covers.openlibrary.org/a/id/$it-M.jpg" }
+    /** "1775–1817", "Born 1948" */
+    val years: String?
+        get() {
+            val b = born?.split(" ")?.lastOrNull()
+            val d = died?.split(" ")?.lastOrNull()
+            return when { b != null && d != null -> "$b–$d"; b != null -> "Born $b"; else -> null }
         }
 }
 
@@ -104,7 +125,7 @@ class ExploreFailed : Exception()
 object ExploreCatalog {
     data class Page(val books: List<ExploreBook>, val total: Int)
 
-    private const val FIELDS = "key,title,author_name,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject"
+    private const val FIELDS = "key,title,author_name,author_key,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject"
 
     /** One page of results (20). [text] can be a title, author or ISBN. */
     suspend fun search(text: String, filters: ExploreFilters, sort: ExploreSort, page: Int = 1, limit: Int = 20): Page {
@@ -129,6 +150,31 @@ object ExploreCatalog {
         }
         val books = json.optJSONArray("docs")?.objects().orEmpty().mapNotNull(::book)
         return Page(books, json.optInt("numFound", books.size))
+    }
+
+    /** An author's books, most read first (only books where they are the first author). */
+    suspend fun books(author: ExploreAuthor): Page {
+        val url = "https://openlibrary.org/search.json?q=${enc("author_key:${author.key}")}&sort=readinglog&fields=${enc(FIELDS)}&limit=40&lang=en"
+        val json = runCatching { JSONObject(get(url)) }.getOrElse { if (it is ExploreOffline || it is CancellationException) throw it else throw ExploreFailed() }
+        val books = json.optJSONArray("docs")?.objects().orEmpty().mapNotNull(::book).filter { it.authorKeys.firstOrNull() == author.key }
+        val seen = mutableSetOf<String>()
+        return Page(books.filter { seen.add(shelfKey(it.title, it.author)) }, json.optInt("numFound", books.size))
+    }
+
+    /** Years, bio and photo from the author's Open Library page. */
+    suspend fun authorInfo(author: ExploreAuthor): ExploreAuthorInfo? {
+        val json = runCatching { JSONObject(get("https://openlibrary.org/authors/${author.key}.json")) }.getOrNull() ?: return null
+        val raw = json.optJSONObject("bio")?.optString("value") ?: json.optString("bio").takeIf { it.isNotEmpty() }
+        val photo = json.optJSONArray("photos")?.let { a -> (0 until a.length()).map { a.optInt(it) }.firstOrNull { it > 0 } }
+        return ExploreAuthorInfo(raw?.let(::clean)?.ifEmpty { null }, json.optString("birth_date").ifEmpty { null },
+            json.optString("death_date").ifEmpty { null }, photo)
+    }
+
+    /** "Book 2 of The Expanse": the series from Wikidata (by the Open Library work), null when it isn't in one. */
+    suspend fun seriesLine(book: ExploreBook): String? {
+        val olid = book.id.substringAfterLast("/")
+        val s = app.quietreading.data.WorkIndex.series(listOf(olid))[olid] ?: return null
+        return app.quietreading.data.WorkIndex.label(s.name, s.number)
     }
 
     /** Just the number of matches (the filter sheet's "Show 24 books"). */
@@ -163,6 +209,7 @@ object ExploreCatalog {
             rating = doc.optDouble("ratings_average").takeIf { !it.isNaN() },
             ratingsCount = doc.optInt("ratings_count", 0).takeIf { it > 0 },
             subjects = doc.optJSONArray("subject")?.strings().orEmpty().take(40),
+            authorKeys = doc.optJSONArray("author_key")?.strings().orEmpty().take(2),
         )
     }
 
@@ -190,17 +237,29 @@ object ExploreCatalog {
 
     private val cache = ConcurrentHashMap<String, String>()
 
-    /** Open Library can be slow when it wakes up: one quiet retry before giving up. */
+    /** The last good answers stay on this phone, so Explore still shows books when Open Library is slow (it can take 30 s). */
+    var diskDir: java.io.File? = null
+    private fun diskFile(url: String) = diskDir?.let { java.io.File(it, Integer.toHexString(url.hashCode()) + ".json") }
+
+    /** Open Library can be very slow when busy: wait up to 30 s, try once more, then fall back to the last good answer. */
     private suspend fun get(url: String): String {
         cache[url]?.let { return it }
-        return try { fetch(url) } catch (e: ExploreFailed) { fetch(url) }
+        return try {
+            try { fetch(url) } catch (e: ExploreFailed) { fetch(url) }
+        } catch (e: ExploreOffline) {
+            saved(url) ?: throw e
+        } catch (e: ExploreFailed) {
+            saved(url) ?: throw e
+        }.also { text -> withContext(Dispatchers.IO) { runCatching { diskFile(url)?.apply { parentFile?.mkdirs() }?.writeText(text) } } }
     }
+
+    private suspend fun saved(url: String): String? = withContext(Dispatchers.IO) { runCatching { diskFile(url)?.takeIf { it.exists() }?.readText() }.getOrNull() }
 
     private suspend fun fetch(url: String): String {
         return withContext(Dispatchers.IO) {
             try {
                 val c = URL(url).openConnection() as HttpURLConnection
-                c.connectTimeout = 15_000; c.readTimeout = 15_000
+                c.connectTimeout = 15_000; c.readTimeout = 30_000
                 c.setRequestProperty("User-Agent", "QuietReading/0.1 (Android)")
                 try {
                     if (c.responseCode != 200) throw ExploreFailed()
