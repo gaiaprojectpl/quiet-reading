@@ -182,15 +182,8 @@ struct LibraryView: View {
                 ForEach(visible) { book in
                     Button { open(book) } label: { LibraryTile(book: book, showsShelf: shelf == .unsorted) }
                         .buttonStyle(QsPressStyle())
-                        // Long press: move it to another shelf without opening it.
-                        .contextMenu {
-                            Section("Move to shelf") {
-                                ForEach(ReadingStatus.shelves.filter { $0 != book.status }, id: \.self) { s in
-                                    Button { move(book, to: s) } label: { Label(s.shelfName, image: s.icon) }
-                                }
-                            }
-                            Button { open(book) } label: { Label("Open book", image: "qs.book") }
-                        }
+                        // Long press: move it to another shelf, open it, or delete it.
+                        .bookMenu(book) { open(book) }
                 }
             }
             .transition(.opacity)

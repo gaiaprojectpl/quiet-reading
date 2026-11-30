@@ -31,6 +31,9 @@ struct StatsView: View {
     @Environment(\.displayScale) private var displayScale
 
     enum Period: Hashable { case week, month, year }
+    /// Stats tabs (Kaja, 30 Nov): what the year adds up to, the reading rhythm, what you've collected, and your patterns.
+    enum Tab: Hashable { case overview, rhythm, collection, patterns }
+    @State private var tab: Tab = .overview
     enum Page: Hashable { case stamps, year(Int), patterns, book(Book) }
 
     private var stats: ReadingStats { ReadingStats(books: books) }
@@ -53,7 +56,8 @@ struct StatsView: View {
                 .padding(.horizontal, Space.s20)
                 .padding(.top, Space.s16)
                 .padding(.bottom, Space.s40)
-                .gentleAnimation(period)
+                .gentleAnimation(tab)
+                .onChange(of: tab) { _, t in period = t == .rhythm ? .week : .year }
             }
             .background(theme.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -89,7 +93,10 @@ struct StatsView: View {
             .task {
                 if UserDefaults.standard.bool(forKey: "qsSeedStats") { StatsSeed.run(books: books) }
                 switch UserDefaults.standard.string(forKey: "qsStats") {
-                case "weekview": period = .week
+                case "weekview": period = .week; tab = .rhythm
+                case "rhythm": tab = .rhythm
+                case "collection": tab = .collection
+                case "patternstab": tab = .patterns
                 case "stamps": path = [.stamps]
                 case "year": path = [.year(year)]
                 case "patterns": path = [.patterns]
@@ -105,35 +112,34 @@ struct StatsView: View {
     // MARK: Content
 
     @ViewBuilder private var content: some View {
-        QsSegmented(options: [(Period.week, String(localized: "Week")),
-                              (.month, String(localized: "Month")),
-                              (.year, String(localized: "Year"))], selection: $period)
+        QsSegmented(options: [(Tab.overview, String(localized: "Overview")),
+                              (.rhythm, String(localized: "Rhythm")),
+                              (.collection, String(localized: "Collection")),
+                              (.patterns, String(localized: "Patterns"))], selection: $tab)
         let s = stats
-        // Kaja, 27 Nov: collecting is the engaging part, so stamps and the seasonal challenge
-        // sit right under the first card in every view.
-        switch period {
-        case .week:
-            RhythmCard(week: s.thisWeek, goalDays: $weeklyDays)
-            gamification(s)
-            PagesWeekCard(week: s.thisWeek)
-        case .month:
-            monthTiles(s)
-            gamification(s)
-            ReadingDaysCard(stats: s, month: $month)
-        case .year:
+        switch tab {
+        case .overview:
+            // What the year adds up to.
             GoalCard(goal: s.goal(goal, year: year), year: year, selectedYear: $year, years: s.years) { editingGoal = true }
-            gamification(s)
-            RhythmCard(week: s.thisWeek, goalDays: $weeklyDays)
-            PagesWeekCard(week: s.thisWeek)
-            ReadingDaysCard(stats: s, month: $month)
+            monthTiles(s)
             BooksPerMonthCard(counts: s.booksPerMonth(year: year), year: year, selectedYear: $year, years: s.years)
             ShelfCard(books: s.finished(in: year), year: year) { path.append(.book($0)) }
-        }
-        QsListCard {
-            QsListRow(icon: "qs.calendar", title: "Your \(String(year)) in books",
-                      subtitle: "Covers, numbers and a card to share") { path.append(.year(year)) }
-            QsListRow(icon: "qs.crown", title: "Patterns",
-                      subtitle: plus.isUnlocked ? "Moods, pace, when you read" : "Moods, pace, when you read · Plus") { path.append(.patterns) }
+            QsListCard {
+                QsListRow(icon: "qs.calendar", title: "Your \(String(year)) in books",
+                          subtitle: "Covers, numbers and a card to share") { path.append(.year(year)) }
+            }
+        case .rhythm:
+            // When and how often you read: a gentle beat, never a streak.
+            RhythmCard(week: s.thisWeek, goalDays: $weeklyDays)
+            PagesWeekCard(week: s.thisWeek)
+            ReadingDaysCard(stats: s, month: $month)
+        case .collection:
+            // Collect, don't compete.
+            stampsCard
+            if let c = SeasonalChallenge(stats: s) { ChallengeCard(challenge: c, joined: joined) { showJoin = true } }
+            BookNookCard(finished: s.finished.count)
+        case .patterns:
+            PatternsView(stats: s, embedded: true)
         }
     }
 

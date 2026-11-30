@@ -265,6 +265,7 @@ struct HomeView: View {
                 .accessibilityHint("Opens the book")
                 }
                 .buttonStyle(QsPressStyle())
+                .bookMenu(book)   // long press: move, open or delete
             }
         }
         .padding(.horizontal, Space.s20)
@@ -311,6 +312,7 @@ struct HomeView: View {
                         .accessibilityLabel(Text("\(book.title), \(book.author)"))
                         }
                         .buttonStyle(QsPressStyle())
+                        .bookMenu(book)   // long press: move, open or delete
                     }
                 }
                 .padding(.vertical, Space.s4) // room for the cover shadow

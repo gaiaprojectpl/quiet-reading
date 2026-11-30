@@ -28,11 +28,6 @@ struct ExploreFiltersSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s20) {
-                    group("Search in") {
-                        QsSegmented(options: [(ExploreFilters.SearchIn.everything, String(localized: "Everything")),
-                                              (.title, String(localized: "Title")), (.author, String(localized: "Author"))],
-                                    selection: $draft.searchIn)
-                    }
                     group("Genre") {
                         FlowLayout {
                             ForEach(ExploreGenre.allCases) { g in
@@ -57,30 +52,6 @@ struct ExploreFiltersSheet: View {
                                 QsChip(title: title, isSelected: draft.published == value) { draft.published = value }
                             }
                         }
-                    }
-                    group("Author") {
-                        HStack(spacing: Space.s8) {
-                            TextField("Any author", text: $authorText)
-                                .font(.body)
-                                .foregroundStyle(theme.palette.ink)
-                                .textInputAutocapitalization(.words)
-                                .autocorrectionDisabled()
-                                .submitLabel(.done)
-                            if !authorText.isEmpty {
-                                Button { authorText = "" } label: {
-                                    Image("qs.close").resizable().frame(width: Size.iconS, height: Size.iconS)
-                                        .foregroundStyle(theme.palette.ink2)
-                                        .frame(width: Size.touchIos, height: Size.touchIos)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Any author")
-                            }
-                        }
-                        .padding(.leading, Space.s16)
-                        .frame(minHeight: Size.field + Space.s4)
-                        .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous)
-                            .strokeBorder(theme.palette.lineStrong, lineWidth: Size.stroke))
                     }
                     group("Language") {
                         FlowLayout {

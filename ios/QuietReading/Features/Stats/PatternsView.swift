@@ -8,11 +8,29 @@ struct PatternsView: View {
     @Environment(\.theme) private var theme
     @Environment(PlusAccess.self) private var plus
     @State private var range: ReadingStats.Range = .year
+    /// Tap a slice of the moods donut to read it.
+    @State private var pickedMood: Int?
+    /// Inside the Stats tabs (no back button or title of its own).
+    var embedded = false
 
     var body: some View {
-        PinnedBackScroll(backTitle: "Stats") {
+        if embedded { inner } else {
+            PinnedBackScroll(backTitle: "Stats") {
+                VStack(alignment: .leading, spacing: Space.s16) {
+                    ScreenTitle(title: "Patterns")
+                    inner
+                }
+                .padding(.horizontal, Space.s20)
+                .padding(.top, Space.s8)
+                .padding(.bottom, Space.s24)
+            }
+            .background(theme.backdrop.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var inner: some View {
             VStack(alignment: .leading, spacing: Space.s16) {
-                ScreenTitle(title: "Patterns")
                 QsSegmented(options: [(ReadingStats.Range.month, String(localized: "Month")),
                                       (.year, String(localized: "Year")),
                                       (.all, String(localized: "All time"))], selection: $range)
@@ -31,13 +49,7 @@ struct PatternsView: View {
                     if !plus.isUnlocked { lockedCard.padding(.top, Space.s48) }
                 }
             }
-            .padding(.horizontal, Space.s20)
-            .padding(.top, Space.s8)
-            .padding(.bottom, Space.s24)
             .gentleAnimation(range)
-        }
-        .background(theme.backdrop.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private var lockedCard: some View {
@@ -107,14 +119,24 @@ struct PatternsView: View {
         return StatsCard(title: "Moods", summary: summary) { PlusPill() } content: {
             if !data.isEmpty {
                 HStack(spacing: Space.s20) {
+                    // The slice under the finger: running totals decide which mood it is.
+                    let shown: Int = {
+                        guard let v = pickedMood else { return 0 }
+                        var sum = 0
+                        for (i, m) in data.enumerated() { sum += m.value; if v <= sum { return i } }
+                        return 0
+                    }()
                     Chart(Array(data.enumerated()), id: \.element.id) { i, m in
                         SectorMark(angle: .value("Books", m.value), innerRadius: .ratio(0.62), angularInset: 1.5)
                             .foregroundStyle(moodColors[i % moodColors.count])
+                            .opacity(pickedMood == nil || i == shown ? 1 : 0.45)
                     }
+                    .chartAngleSelection(value: $pickedMood)
+                    .sensoryFeedback(.selection, trigger: shown)
                     .chartBackground { _ in
                         VStack(spacing: 0) {
-                            Text("\(pct(data[0].value))%").font(theme.headline(18, relativeTo: .headline)).foregroundStyle(theme.palette.ink)
-                            Text(data[0].name).font(.caption2).foregroundStyle(theme.palette.ink2)
+                            Text("\(pct(data[shown].value))%").font(theme.headline(18, relativeTo: .headline)).foregroundStyle(theme.palette.ink)
+                            Text(data[shown].name).font(.caption2).foregroundStyle(theme.palette.ink2)
                         }
                     }
                     .frame(width: Space.s80 + Space.s20, height: Space.s80 + Space.s20)

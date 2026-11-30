@@ -316,7 +316,7 @@ struct ExploreView: View {
         if let recent {
             plan.append(BrowseShelf(id: "because", title: String(localized: "Because you read \(recent.title)"), seeAll: nil))
         }
-        plan.append(BrowseShelf(id: "popular", title: String(localized: "Popular lately"), seeAll: .recent))
+        plan.append(BrowseShelf(id: "popular", title: String(localized: "Popular lately"), seeAll: nil))
         plan += newIn.map { BrowseShelf(id: "new-\($0.rawValue)", title: String(localized: "New in \($0.title.lowercased())"), seeAll: .genre($0, recent: true)) }
         plan.append(BrowseShelf(id: "classics", title: String(localized: "Classics you might like"), seeAll: .genre(.classics, recent: false)))
         shelves = plan
@@ -335,7 +335,8 @@ struct ExploreView: View {
                         let books: [ExploreBook]
                         switch s.id {
                         case "trending": books = try await ExploreCatalog.trending(excluding: keys)
-                        case "popular": books = try await ExploreCatalog.shelf(ExploreFilters(), since: 2015, excluding: keys)
+                        // Popular lately: what readers open most this month, from any year (no "since 2000" limit).
+                        case "popular": books = try await ExploreCatalog.trending("monthly", excluding: keys)
                         case "because":
                             let found = await ExploreCatalog.genres(title: recentTitle ?? "", author: recentAuthor ?? "")
                             guard let g = found.genres.first(where: { $0 != .classics && $0 != .nonFiction }) else { return (s.id, .success([]), nil) }

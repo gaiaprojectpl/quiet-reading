@@ -117,6 +117,19 @@ nonisolated enum ExploreGenre: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// A search that is just a genre ("fantasy", "cosy mystery books", "sci-fi") → that genre (Kaja, 30 Nov).
+    static func named(_ text: String) -> ExploreGenre? {
+        var t = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        for tail in [" books", " book", " novels", " novel"] where t.hasSuffix(tail) { t = String(t.dropLast(tail.count)) }
+        t = t.replacingOccurrences(of: "cozy", with: "cosy")
+        let extra: [String: ExploreGenre] = ["science fiction": .scienceFiction, "scifi": .scienceFiction, "sci fi": .scienceFiction,
+            "ya": .youngAdult, "comics": .graphicNovels, "graphic novel": .graphicNovels, "nonfiction": .nonFiction,
+            "biography": .memoir, "autobiography": .memoir, "crime": .mystery, "detective": .mystery, "suspense": .thriller,
+            "history": .historical, "historical fiction": .historical, "literary fiction": .literary, "poems": .poetry, "cosy mysteries": .cosyMystery]
+        if let g = extra[t] { return g }
+        return allCases.first { $0.title.lowercased() == t || $0.title.lowercased() + "s" == t }
+    }
+
     /// Words that point to this genre in free text (Astrid's "what do you enjoy?").
     var matchWordsPublic: [String] { matchWords }
 
@@ -244,7 +257,9 @@ nonisolated enum ExploreCatalog {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         var clauses = filters.clauses
         let digits = t.filter(\.isNumber)
-        if !t.isEmpty {
+        if let g = ExploreGenre.named(t), !filters.genres.contains(g) {
+            clauses.insert(g.query, at: 0)   // typed a genre: search that genre, not the word
+        } else if !t.isEmpty {
             if (digits.count == 10 || digits.count == 13), digits.count >= t.count - 4 { clauses.insert("isbn:\(digits)", at: 0) }
             else {
                 let words = t.replacingOccurrences(of: ":", with: " ")
@@ -257,7 +272,7 @@ nonisolated enum ExploreCatalog {
         }
         if clauses.isEmpty { clauses = ["subject:fiction"] }
         // Browsing stays calm: very explicit dark romance and erotica only show up when searched for by name.
-        let calm = t.isEmpty ? " " + calmExclusions : ""
+        let calm = t.isEmpty || ExploreGenre.named(t) != nil ? " " + calmExclusions : ""
         var c = URLComponents(string: "https://openlibrary.org/search.json")!
         // Best match = Open Library's relevance (no sort); without typed text it means Most read.
         let sortParam = sort == .bestMatch && t.isEmpty ? ExploreSort.mostRead.param : sort.param
@@ -298,8 +313,9 @@ nonisolated enum ExploreCatalog {
     }
 
     /// Trending this week on Open Library (what readers are opening right now), kept calm and English.
-    static func trending(excluding keys: Set<String>, count: Int = 12) async throws -> [ExploreBook] {
-        let data = try await get(URL(string: "https://openlibrary.org/trending/weekly.json?limit=60")!)
+    /// `period`: "weekly" (Trending this week) or "monthly" (Popular lately: any year, so a classic back in the news counts).
+    static func trending(_ period: String = "weekly", excluding keys: Set<String>, count: Int = 12) async throws -> [ExploreBook] {
+        let data = try await get(URL(string: "https://openlibrary.org/trending/\(period).json?limit=80")!)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let works = json["works"] as? [[String: Any]] else { throw ExploreError.failed }
         let english = works.filter { (($0["language"] as? [String]) ?? []).contains("eng") }.compactMap { $0["key"] as? String }

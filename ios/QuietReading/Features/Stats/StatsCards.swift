@@ -210,15 +210,19 @@ struct RhythmCard: View {
 struct PagesWeekCard: View {
     let week: [ReadingStats.Day]
     @Environment(\.theme) private var theme
+    /// Tap or drag across the chart to read a day (Kaja, 30 Nov: interactive graphs).
+    @State private var picked: Date?
 
     private var total: Int { week.map(\.pages).reduce(0, +) }
     private var today: Int { week.first { Calendar.current.isDateInToday($0.date) }?.pages ?? 0 }
+    private var pickedDay: ReadingStats.Day? { picked.flatMap { p in week.first { Calendar.current.isDate($0.date, inSameDayAs: p) } } }
 
     var body: some View {
         StatsCard(title: "Pages this week",
-                  summary: String(localized: "\(total) pages this week. Today: \(today) pages.")) {
+                  summary: pickedDay.map { String(localized: "\($0.date.formatted(.dateTime.weekday(.wide))): \($0.pages) pages.") }
+                    ?? String(localized: "\(total) pages this week. Today: \(today) pages.")) {
             Chart(week) { day in
-                let isToday = Calendar.current.isDateInToday(day.date)
+                let isToday = pickedDay.map { Calendar.current.isDate($0.date, inSameDayAs: day.date) } ?? Calendar.current.isDateInToday(day.date)
                 BarMark(x: .value("Day", day.date, unit: .day), y: .value("Pages", day.pages), width: .ratio(0.45))
                     .foregroundStyle(isToday ? theme.palette.accent : theme.palette.chart3)
                     .clipShape(Capsule())
@@ -228,6 +232,8 @@ struct PagesWeekCard: View {
                         }
                     }
             }
+            .chartXSelection(value: $picked)
+            .sensoryFeedback(.selection, trigger: pickedDay?.date)
             .chartXAxis { dayAxis(underline: { Calendar.current.isDateInToday($0) }) }
             .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
                 AxisGridLine().foregroundStyle(theme.palette.line)
@@ -390,6 +396,9 @@ struct BooksPerMonthCard: View {
     @Binding var selectedYear: Int
     let years: [Int]
     @Environment(\.theme) private var theme
+    /// Tap or drag across the chart to read a month.
+    @State private var picked: String?
+    private var pickedMonth: Int? { picked.flatMap(Int.init) }
 
     private var currentMonth: Int? {
         year == Calendar.current.component(.year, from: .now) ? Calendar.current.component(.month, from: .now) - 1 : nil
@@ -410,11 +419,12 @@ struct BooksPerMonthCard: View {
 
     var body: some View {
         let letters = Calendar.current.veryShortStandaloneMonthSymbols
-        StatsCard(title: "Books per month", summary: summary) {
+        StatsCard(title: "Books per month",
+                  summary: pickedMonth.map { String(localized: "\(Calendar.current.standaloneMonthSymbols[$0]): \(counts[$0]) books.") } ?? summary) {
             PeriodMenu(options: years.map { ($0, String($0)) }, selection: $selectedYear)
         } content: {
             Chart(Array(counts.enumerated()), id: \.offset) { item in
-                let isCurrent = item.offset == currentMonth
+                let isCurrent = item.offset == (pickedMonth ?? currentMonth)
                 BarMark(x: .value("Month", "\(item.offset)"), y: .value("Books", item.element), width: .ratio(0.5))
                     .foregroundStyle(isCurrent ? theme.palette.accent : theme.palette.chart3)
                     .clipShape(Capsule())
@@ -426,6 +436,8 @@ struct BooksPerMonthCard: View {
                     .accessibilityLabel(Calendar.current.standaloneMonthSymbols[item.offset])
                     .accessibilityValue(String(localized: "\(item.element) books"))
             }
+            .chartXSelection(value: $picked)
+            .sensoryFeedback(.selection, trigger: pickedMonth)
             .chartXAxis {
                 AxisMarks { value in
                     AxisValueLabel {
