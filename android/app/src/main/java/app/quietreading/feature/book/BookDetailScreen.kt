@@ -446,6 +446,7 @@ private fun TimerRow(book: Book) {
     val c = QsTheme.colors
     val context = LocalContext.current
     val started = ReadingTimer.started
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ReadingTimer.start(context, book) }
     if (ReadingTimer.isRunning(book) && started != null) {
         var now by remember { mutableStateOf(System.currentTimeMillis()) }
         androidx.compose.runtime.LaunchedEffect(started) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
@@ -467,8 +468,10 @@ private fun TimerRow(book: Book) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid)
                 .pressable(label = "Start the reading timer") {
-                    if (!app.quietreading.feature.settings.Notifications.allowed(context)) Unit
-                    ReadingTimer.start(context, book)
+                    // The quiet clock shows as a notification: ask once (Android 13+). The timer runs either way.
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && !app.quietreading.feature.settings.Notifications.allowed(context)) {
+                        askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else ReadingTimer.start(context, book)
                 },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8, Alignment.CenterHorizontally),
         ) {
