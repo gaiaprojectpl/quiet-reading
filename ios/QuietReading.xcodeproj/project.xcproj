@@ -63,7 +63,7 @@
         },
       ],
       "build-settings": {
-        "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES": "AppIcon-Clay AppIcon-Blush AppIcon-Lavender",
+        "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES": "AppIcon-MorningPages AppIcon-SeaGlass AppIcon-StoneInk",
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "YES",
         "CODE_SIGN_ENTITLEMENTS": "Config/QuietReading.entitlements",

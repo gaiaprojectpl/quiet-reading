@@ -21,7 +21,7 @@ struct SettingsView: View {
     @AppStorage(ProfileKeys.goal) private var goal = 0
     @AppStorage(ProfileKeys.reminderOn) private var reminderOn = false
     @AppStorage(ProfileKeys.reminderMinutes) private var reminderMinutes = 20 * 60 + 30
-    @AppStorage(ProfileKeys.appIcon) private var appIcon = "green"
+    @AppStorage(ProfileKeys.appIcon) private var appIcon = "lamplight"
     @AppStorage(ProfileKeys.lastImport) private var lastImport = 0.0
     @AppStorage(ProfileKeys.lastImportSource) private var lastImportSource = ""
     @AppStorage(OnboardingStorage.key) private var onboardingDone = true
@@ -54,7 +54,7 @@ struct SettingsView: View {
                     profileCard
                     section("Appearance") {
                         QsListRow(icon: "qs.palette", title: "App theme", value: chosenTheme.displayName) { path.append(.theme) }
-                        QsListRow(icon: "qs.logo", title: "App icon", value: AppIconChoice(rawValue: appIcon)?.name ?? "") { path.append(.icon) }
+                        QsListRow(icon: "qs.logo", title: "App icon", value: AppIconChoice(stored: appIcon).name) { path.append(.icon) }
                         QsListRow(icon: "qs.target", title: "Reading goal",
                                   value: goal > 0 ? String(localized: "\(goal) books") : String(localized: "Not set")) { editingGoal = true }
                     }
@@ -466,23 +466,37 @@ struct PlusBadge: View {
 // MARK: - App icon
 
 enum AppIconChoice: String, CaseIterable {
-    case green, clay, blush, lavender
+    // Redesign 30 Nov 2026: one icon per theme (Lamplight is the free one).
+    case lamplight, morningPages, seaGlass, stoneInk
+
+    /// Old choices (Green, Clay, Blush, Lavender) map to the icon in the same place.
+    init(stored: String) {
+        let renamed = ["green": "lamplight", "clay": "morningPages", "blush": "seaGlass", "lavender": "stoneInk"]
+        self = AppIconChoice(rawValue: renamed[stored] ?? stored) ?? .lamplight
+    }
 
     var name: String {
         switch self {
-        case .green: String(localized: "Green")
-        case .clay: String(localized: "Clay")
-        case .blush: String(localized: "Blush")
-        case .lavender: String(localized: "Lavender")
+        case .lamplight: String(localized: "Lamplight")
+        case .morningPages: String(localized: "Morning Pages")
+        case .seaGlass: String(localized: "Sea Glass")
+        case .stoneInk: String(localized: "Stone & Ink")
         }
     }
-    var iconName: String? { self == .green ? nil : "AppIcon-" + rawValue.capitalized }
+    var iconName: String? {
+        switch self {
+        case .lamplight: nil
+        case .morningPages: "AppIcon-MorningPages"
+        case .seaGlass: "AppIcon-SeaGlass"
+        case .stoneInk: "AppIcon-StoneInk"
+        }
+    }
     var preview: String { "icon.preview.\(rawValue)" }
-    var requiresPlus: Bool { self != .green }
+    var requiresPlus: Bool { self != .lamplight }
 }
 
 struct AppIconView: View {
-    @AppStorage(ProfileKeys.appIcon) private var appIcon = "green"
+    @AppStorage(ProfileKeys.appIcon) private var appIcon = "lamplight"
     @Environment(\.theme) private var theme
     @Environment(PlusAccess.self) private var plus
 
@@ -509,14 +523,14 @@ struct AppIconView: View {
     }
 
     private func tile(_ choice: AppIconChoice) -> some View {
-        let inUse = appIcon == choice.rawValue
+        let inUse = AppIconChoice(stored: appIcon) == choice
         return Button { pick(choice) } label: {
             VStack(spacing: Space.s8) {
                 Image(choice.preview).resizable().frame(width: 64, height: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityHidden(true)
                 HStack(spacing: Space.s4) {
-                    Text(choice == .green ? String(localized: "Green · default") : choice.name)
+                    Text(choice == .lamplight ? String(localized: "Lamplight · default") : choice.name)
                         .font(.subheadline.weight(.medium)).foregroundStyle(theme.palette.ink)
                     if choice.requiresPlus { PlusBadge() }
                 }
