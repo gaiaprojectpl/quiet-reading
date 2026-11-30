@@ -67,46 +67,72 @@ nonisolated struct ExploreAuthorInfo: Sendable {
 }
 
 nonisolated enum ExploreGenre: String, CaseIterable, Identifiable, Sendable {
-    case classics, romance, fantasy, mystery, poetry, nonFiction, shortStories, historical
+    // Chip order: the most-read genres first, then the quieter corners.
+    case fantasy, romance, mystery, thriller, scienceFiction, literary, historical, cosyMystery, youngAdult,
+         classics, memoir, nonFiction, graphicNovels, horror, poetry, shortStories
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .classics: String(localized: "Classics")
-        case .romance: String(localized: "Romance")
         case .fantasy: String(localized: "Fantasy")
+        case .romance: String(localized: "Romance")
         case .mystery: String(localized: "Mystery")
-        case .poetry: String(localized: "Poetry")
-        case .nonFiction: String(localized: "Non-fiction")
-        case .shortStories: String(localized: "Short stories")
+        case .thriller: String(localized: "Thriller")
+        case .scienceFiction: String(localized: "Sci-fi")
+        case .literary: String(localized: "Literary")
         case .historical: String(localized: "Historical")
+        case .cosyMystery: String(localized: "Cosy mystery")
+        case .youngAdult: String(localized: "Young adult")
+        case .classics: String(localized: "Classics")
+        case .memoir: String(localized: "Memoir")
+        case .nonFiction: String(localized: "Non-fiction")
+        case .graphicNovels: String(localized: "Graphic novels")
+        case .horror: String(localized: "Horror")
+        case .poetry: String(localized: "Poetry")
+        case .shortStories: String(localized: "Short stories")
         }
     }
 
-    /// Open Library subject query for this genre.
+    /// Open Library subject query for this genre (checked against real results, Nov 2026).
     var query: String {
         switch self {
-        case .classics: "subject:classics"
-        case .romance: "subject:romance"
         case .fantasy: "subject:fantasy"
+        case .romance: "subject:romance"
         case .mystery: "subject:mystery"
-        case .poetry: "subject:poetry"
-        case .nonFiction: "subject_key:nonfiction"
-        case .shortStories: "subject_key:short_stories"
+        case .thriller: "subject:thriller"
+        case .scienceFiction: "subject_key:science_fiction"
+        case .literary: "subject:\"literary fiction\""
         case .historical: "subject_key:historical_fiction"
+        case .cosyMystery: "subject:\"cozy mysteries\""
+        case .youngAdult: "subject_key:young_adult_fiction"
+        case .classics: "subject:classics"
+        case .memoir: "subject:memoir"
+        case .nonFiction: "subject_key:nonfiction"
+        case .graphicNovels: "subject:\"graphic novels\""
+        case .horror: "subject:\"horror fiction\""
+        case .poetry: "subject:poetry"
+        case .shortStories: "subject_key:short_stories"
         }
     }
 
     fileprivate var matchWords: [String] {
         switch self {
-        case .classics: ["classic"]
-        case .romance: ["romance", "love stories"]
         case .fantasy: ["fantasy"]
+        case .romance: ["romance", "love stories"]
         case .mystery: ["mystery", "detective"]
-        case .poetry: ["poetry", "poems"]
+        case .thriller: ["thriller", "suspense"]
+        case .scienceFiction: ["science fiction"]
+        case .literary: ["literary fiction"]
+        case .historical: ["historical fiction"]
+        case .cosyMystery: ["cozy myster", "cosy myster"]
+        case .youngAdult: ["young adult"]
+        case .classics: ["classic"]
+        case .memoir: ["memoir", "autobiography"]
         case .nonFiction: ["nonfiction", "non-fiction", "biography"]
+        case .graphicNovels: ["graphic novel", "comics"]
+        case .horror: ["horror"]
+        case .poetry: ["poetry", "poems"]
         case .shortStories: ["short stories"]
-        case .historical: ["historical fiction", "historical"]
         }
     }
 }
@@ -186,11 +212,13 @@ nonisolated enum ExploreCatalog {
             else { clauses.insert("(\(t.replacingOccurrences(of: ":", with: " ")))", at: 0) }
         }
         if clauses.isEmpty { clauses = ["subject:fiction"] }
+        // Browsing stays calm: very explicit dark romance and erotica only show up when searched for by name.
+        let calm = t.isEmpty ? " " + calmExclusions : ""
         var c = URLComponents(string: "https://openlibrary.org/search.json")!
         // Best match = Open Library's relevance (no sort); without typed text it means Most read.
         let sortParam = sort == .bestMatch && t.isEmpty ? ExploreSort.mostRead.param : sort.param
         c.queryItems = (sortParam.isEmpty ? [] : [URLQueryItem(name: "sort", value: sortParam)]) + [
-            .init(name: "q", value: clauses.joined(separator: " AND ")),
+            .init(name: "q", value: clauses.joined(separator: " AND ") + calm),
             .init(name: "fields", value: fields),
             .init(name: "limit", value: String(limit)),
             .init(name: "page", value: String(page)),
@@ -201,6 +229,76 @@ nonisolated enum ExploreCatalog {
               let docs = json["docs"] as? [[String: Any]] else { throw ExploreError.failed }
         let books = docs.compactMap(book)
         return Page(books: books, total: (json["numFound"] as? Int) ?? books.count)
+    }
+
+    /// Subjects Explore leaves out of browsing (Kaja, 30 Nov 2026: a calm app, not a shelf of explicit dark romance).
+    private static let calmExclusions = ["dark romance", "erotica", "erotic fiction", "erotic romance", "smut"]
+        .map { "-subject:\"\($0)\"" }.joined(separator: " ")
+
+    /// A browse shelf: most-read books for a query, English titles only, without books already on the reader's shelf.
+    static func shelf(_ filters: ExploreFilters, since year: Int? = nil, excluding keys: Set<String>, count: Int = 12) async throws -> [ExploreBook] {
+        var f = filters
+        f.language = .english
+        var c = URLComponents(string: "https://openlibrary.org/search.json")!
+        var clauses = f.clauses
+        if clauses.count == 1 { clauses.insert("subject:fiction", at: 0) }   // only "language:eng"
+        if let year { clauses.append("first_publish_year:[\(year) TO *]") }
+        c.queryItems = [
+            .init(name: "q", value: clauses.joined(separator: " AND ") + " " + calmExclusions),
+            .init(name: "sort", value: "readinglog"),
+            .init(name: "fields", value: fields),
+            .init(name: "limit", value: String(count * 3)),
+            .init(name: "lang", value: "en"),
+        ]
+        return tidy(try await docs(c.url!), excluding: keys, count: count)
+    }
+
+    /// Trending this week on Open Library (what readers are opening right now), kept calm and English.
+    static func trending(excluding keys: Set<String>, count: Int = 12) async throws -> [ExploreBook] {
+        let data = try await get(URL(string: "https://openlibrary.org/trending/weekly.json?limit=60")!)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let works = json["works"] as? [[String: Any]] else { throw ExploreError.failed }
+        let english = works.filter { (($0["language"] as? [String]) ?? []).contains("eng") }.compactMap { $0["key"] as? String }
+        guard !english.isEmpty else { return [] }
+        // Second look with subjects and page counts, so the calm filter and details work like every other shelf.
+        var c = URLComponents(string: "https://openlibrary.org/search.json")!
+        c.queryItems = [
+            .init(name: "q", value: "key:(\(english.prefix(40).map { "\"\($0)\"" }.joined(separator: " OR "))) " + calmExclusions),
+            .init(name: "fields", value: fields),
+            .init(name: "limit", value: "40"),
+            .init(name: "lang", value: "en"),
+        ]
+        let found = try await docs(c.url!)
+        let order = Dictionary(english.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return tidy(found.sorted { (order[$0.id] ?? .max) < (order[$1.id] ?? .max) }, excluding: keys, count: count)
+    }
+
+    /// The genres Open Library gives a book on the reader's shelf ("Because you read …").
+    static func genres(title: String, author: String) async -> (genres: [ExploreGenre], year: Int?) {
+        var c = URLComponents(string: "https://openlibrary.org/search.json")!
+        c.queryItems = [
+            .init(name: "q", value: "title:(\(title.replacingOccurrences(of: ":", with: " "))) author:(\(author.components(separatedBy: ",").first ?? author))"),
+            .init(name: "fields", value: fields), .init(name: "limit", value: "1"),
+        ]
+        guard let first = try? await docs(c.url!).first else { return ([], nil) }
+        return (first.genres, first.year)
+    }
+
+    private static func docs(_ url: URL) async throws -> [ExploreBook] {
+        let data = try await get(url)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let docs = json["docs"] as? [[String: Any]] else { throw ExploreError.failed }
+        return docs.compactMap(book)
+    }
+
+    /// One per title, Latin-script titles only (the app is English), none the reader already has.
+    private static func tidy(_ books: [ExploreBook], excluding keys: Set<String>, count: Int) -> [ExploreBook] {
+        var seen = keys
+        return books.filter { b in
+            !b.title.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value > 0x024F }
+                && b.coverID != nil
+                && seen.insert(ExploreAdder.key(title: b.title, author: b.author)).inserted
+        }.prefix(count).map { $0 }
     }
 
     /// An author's books, most read first (their own works, in English editions when there are any).

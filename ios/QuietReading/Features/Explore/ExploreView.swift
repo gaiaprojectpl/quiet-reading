@@ -20,7 +20,7 @@ struct ExploreView: View {
     @FocusState private var searchFocused: Bool
 
     // Browse
-    @State private var featured: [ExploreBook] = []
+    @State private var shelves: [BrowseShelf] = []
     @State private var browseState: LoadState = .loading
     // Results
     @State private var results: [ExploreBook] = []
@@ -32,13 +32,14 @@ struct ExploreView: View {
     enum LoadState: Equatable { case idle, loading, slow, loaded, offline, failed }
 
     private var isBrowsing: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty && filters.isEmpty && !showAll }
-    /// Browse shelf genre: Classics by default (Figma), or the reader's most-read genre later.
-    private let browseGenre: ExploreGenre = .classics
+    /// The first books on show (test flags open them).
+    private var featured: [ExploreBook] { shelves.first { !$0.books.isEmpty }?.books ?? [] }
     private var shelfKeys: Set<String> { Set(shelf.map { ExploreAdder.key(title: $0.title, author: $0.author) }) }
     private var searchKey: String { "\(text)|\(filters)|\(sort)|\(showAll)" }
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s16) {
                     HStack(spacing: Space.s8) {
@@ -52,6 +53,16 @@ struct ExploreView: View {
                 .padding(.horizontal, Space.s20)
                 .padding(.top, Space.s16)
                 .padding(.bottom, Space.s40)
+            }
+            #if DEBUG
+            // Test builds: -qsExploreScrollTo classics (a shelf id) scrolls there once shelves load.
+            .task {
+                guard let id = UserDefaults.standard.string(forKey: "qsExploreScrollTo") else { return }
+                for _ in 0..<120 where !shelves.contains(where: { $0.id == id && $0.state == .loaded }) { try? await Task.sleep(for: .milliseconds(250)) }
+                try? await Task.sleep(for: .seconds(1))
+                proxy.scrollTo(id, anchor: .top)
+            }
+            #endif
             }
             .scrollDismissesKeyboard(.interactively)
             .background(theme.palette.bg.ignoresSafeArea())
@@ -154,30 +165,56 @@ struct ExploreView: View {
 
     // MARK: Browse
 
+    /// One horizontal shelf on the Explore home.
+    struct BrowseShelf: Identifiable {
+        enum SeeAll: Equatable { case genre(ExploreGenre, recent: Bool), recent }
+        let id: String
+        let title: String
+        let seeAll: SeeAll?
+        var books: [ExploreBook] = []
+        var state: LoadState = .loading
+    }
+
     @ViewBuilder private var browse: some View {
-        sectionHeader(String(localized: "\(browseGenre.title) you might like")) {
-            filters.genres = [browseGenre]
-        }
         switch browseState {
-        case .loading, .idle, .slow:
-            if browseState == .slow {
-                InfoBanner(message: "This is taking longer than usual. Open Library can be slow at busy times.")
-            }
-            HStack(spacing: Space.s16) { ForEach(0..<4, id: \.self) { _ in CoverSkeleton(width: Self.tile) } }
-                .frame(maxWidth: .infinity, alignment: .leading).clipped()
-                .accessibilityLabel("Loading books")
         case .offline:
             EmptyStateView(icon: "qs.cloudoff", title: "Explore needs a connection",
                            message: "Your own books are all here. Try again when you’re back online.")
-            retry { Task { await loadBrowse() } }
+            retry { Task { await loadBrowse(force: true) } }
         case .failed:
             EmptyStateView(icon: "qs.alert", title: "The catalogue isn’t answering",
                            message: "Open Library is busy right now. Nothing is lost. Try again in a moment.")
-            retry { Task { await loadBrowse() } }
-        case .loaded:
+            retry { Task { await loadBrowse(force: true) } }
+        default:
+            if browseState == .slow {
+                InfoBanner(message: "This is taking longer than usual. Open Library can be slow at busy times.")
+            }
+            ForEach(dedupedShelves) { shelf in
+                if shelf.state != .loaded || !shelf.books.isEmpty, shelf.state != .failed, shelf.state != .offline {
+                    VStack(alignment: .leading, spacing: Space.s16) { shelfView(shelf) }.id(shelf.id)
+                }
+                // Authors sit after the first two shelves, like in Figma.
+                if shelf.id == "popular", !authors.isEmpty { authorsRow }
+            }
+        }
+    }
+
+    /// Each book once on the page: a book already on an earlier shelf is left out of later ones.
+    private var dedupedShelves: [BrowseShelf] {
+        var seen = Set<String>()
+        return shelves.map { shelf in
+            var s = shelf
+            s.books = shelf.books.filter { seen.insert(ExploreAdder.key(title: $0.title, author: $0.author)).inserted }
+            return s
+        }
+    }
+
+    @ViewBuilder private func shelfView(_ shelf: BrowseShelf) -> some View {
+        sectionHeader(shelf.title, seeAll: shelf.seeAll.map { s in { open(s) } })
+        if shelf.state == .loaded {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Space.s16) {
-                    ForEach(featured) { b in
+                    ForEach(shelf.books) { b in
                         NavigationLink(value: b) { CoverTile(book: b, width: Self.tile) }
                             .buttonStyle(QsPressStyle())
                     }
@@ -186,32 +223,46 @@ struct ExploreView: View {
             .contentMargins(.horizontal, Space.s20, for: .scrollContent)
             .padding(.horizontal, -Space.s20)
             .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
-
-            if !authors.isEmpty {
-                sectionHeader(String(localized: "Authors to discover")) {
-                    filters.genres = [browseGenre]
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: Space.s12) {
-                        ForEach(Array(authors.enumerated()), id: \.element) { i, author in
-                            NavigationLink(value: author) { AuthorBubble(name: author.name, index: i) }
-                                .buttonStyle(QsPressStyle())
-                                .accessibilityHint("Shows their books")
-                        }
-                    }
-                }
-                .contentMargins(.horizontal, Space.s20, for: .scrollContent)
-                .padding(.horizontal, -Space.s20)
-                .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
-            }
+        } else {
+            HStack(spacing: Space.s16) { ForEach(0..<4, id: \.self) { _ in CoverSkeleton(width: Self.tile) } }
+                .frame(maxWidth: .infinity, alignment: .leading).clipped()
+                .accessibilityElement().accessibilityLabel("Loading books")
         }
     }
 
-    /// Authors of the featured books, first ones not already on the reader's shelf.
+    private var authorsRow: some View {
+        VStack(alignment: .leading, spacing: Space.s16) {
+            sectionHeader(String(localized: "Authors to discover"), seeAll: nil)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Space.s12) {
+                    ForEach(Array(authors.enumerated()), id: \.element) { i, author in
+                        NavigationLink(value: author) { AuthorBubble(name: author.name, index: i) }
+                            .buttonStyle(QsPressStyle())
+                            .accessibilityHint("Shows their books")
+                    }
+                }
+            }
+            .contentMargins(.horizontal, Space.s20, for: .scrollContent)
+            .padding(.horizontal, -Space.s20)
+            .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
+        }
+    }
+
+    private func open(_ seeAll: BrowseShelf.SeeAll) {
+        switch seeAll {
+        case let .genre(g, recent):
+            filters.genres = [g]
+            if recent { filters.published = .since2000 }
+        case .recent:
+            filters.published = .since2000
+        }
+    }
+
+    /// Authors from the trending and popular shelves, first ones not already on the reader's shelf.
     private var authors: [ExploreAuthor] {
         let mine = Set(shelf.map { $0.author.lowercased() })
         var seen: [ExploreAuthor] = []
-        for b in featured {
+        for b in shelves.filter({ $0.id == "trending" || $0.id == "popular" }).flatMap(\.books) {
             guard let a = b.firstAuthor else { continue }
             // Open Library sometimes has two records for one person: one bubble per name.
             if !seen.contains(where: { $0.key == a.key || $0.name.lowercased() == a.name.lowercased() }),
@@ -220,33 +271,81 @@ struct ExploreView: View {
         return Array(seen.prefix(8))
     }
 
-    private func sectionHeader(_ title: String, seeAll: @escaping () -> Void) -> some View {
+    private func sectionHeader(_ title: String, seeAll: (() -> Void)?) -> some View {
         HStack {
             Text(title).font(theme.headline(20, relativeTo: .title3)).foregroundStyle(theme.palette.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button("See all", action: seeAll)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(theme.palette.accentInk)
-                .frame(minHeight: Size.touchIos)
+            if let seeAll {
+                Button("See all", action: seeAll)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(theme.palette.accentInk)
+                    .frame(minHeight: Size.touchIos)
+                    .accessibilityLabel("See all: \(title)")
+            }
         }
+        .frame(minHeight: Size.touchIos)
         .padding(.top, Space.s16)
     }
 
-    private func loadBrowse() async {
-        guard featured.isEmpty else { return }
+    /// Trending this week · Because you read … · Popular lately · New in three genres · Classics.
+    /// Shelves load side by side (gently staggered for Open Library) and appear as each one arrives.
+    private func loadBrowse(force: Bool = false) async {
+        guard force || shelves.isEmpty else { return }
+        let keys = shelfKeys
+        let recent = shelf.filter { $0.status != .toRead }.max { $0.lastUpdated < $1.lastUpdated }
+        let found: (genres: [ExploreGenre], year: Int?) = if let recent { await ExploreCatalog.genres(title: recent.title, author: recent.author) } else { ([], nil) }
+        let recentGenre = found.genres.first { $0 != .classics && $0 != .nonFiction }
+        // A classic (before 1950) leads to more classics of that kind, not this year's bestsellers.
+        let becauseGenres: Set<ExploreGenre> = recentGenre.map { (found.year ?? 2000) < 1950 ? [$0, .classics] : [$0] } ?? []
+        let newIn: [ExploreGenre] = Array([ExploreGenre.fantasy, .romance, .mystery, .scienceFiction, .literary].filter { g in g != recentGenre }.prefix(3))
+
+        var plan: [BrowseShelf] = [BrowseShelf(id: "trending", title: String(localized: "Trending this week"), seeAll: nil)]
+        if let recent, let g = recentGenre {
+            plan.append(BrowseShelf(id: "because", title: String(localized: "Because you read \(recent.title)"), seeAll: .genre(g, recent: false)))
+        }
+        plan.append(BrowseShelf(id: "popular", title: String(localized: "Popular lately"), seeAll: .recent))
+        plan += newIn.map { BrowseShelf(id: "new-\($0.rawValue)", title: String(localized: "New in \($0.title.lowercased())"), seeAll: .genre($0, recent: true)) }
+        plan.append(BrowseShelf(id: "classics", title: String(localized: "Classics you might like"), seeAll: .genre(.classics, recent: false)))
+        shelves = plan
         browseState = .loading
+
         let slow = Task { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled, browseState == .loading { browseState = .slow } }
         defer { slow.cancel() }
-        do {
-            let page = try await ExploreCatalog.search(text: "", filters: ExploreFilters(genres: [browseGenre]), sort: .mostRead, limit: 24)
-            let keys = shelfKeys
-            featured = page.books.filter { !keys.contains(ExploreAdder.key(title: $0.title, author: $0.author)) }.prefix(12).map { $0 }
-            browseState = .loaded
-        } catch ExploreError.offline {
-            browseState = .offline
-        } catch {
-            browseState = .failed
+        let reading = recent.map { ExploreAdder.key(title: $0.title, author: $0.author) }
+        await withTaskGroup(of: (String, Result<[ExploreBook], Error>).self) { group in
+            for (i, s) in plan.enumerated() {
+                group.addTask {
+                    try? await Task.sleep(for: .milliseconds(250 * i))
+                    do {
+                        let books: [ExploreBook]
+                        switch s.id {
+                        case "trending": books = try await ExploreCatalog.trending(excluding: keys)
+                        case "popular": books = try await ExploreCatalog.shelf(ExploreFilters(), since: 2015, excluding: keys)
+                        case "because": books = try await ExploreCatalog.shelf(ExploreFilters(genres: becauseGenres), excluding: keys.union([reading].compactMap { $0 }))
+                        case "classics": books = try await ExploreCatalog.shelf(ExploreFilters(genres: [.classics]), excluding: keys)
+                        default:
+                            let g = ExploreGenre(rawValue: String(s.id.dropFirst(4))) ?? .fantasy
+                            books = try await ExploreCatalog.shelf(ExploreFilters(genres: [g]), since: 2015, excluding: keys)
+                        }
+                        return (s.id, .success(books))
+                    } catch { return (s.id, .failure(error)) }
+                }
+            }
+            for await (id, result) in group {
+                guard let i = shelves.firstIndex(where: { $0.id == id }) else { continue }
+                switch result {
+                case .success(let books):
+                    shelves[i].books = books
+                    shelves[i].state = .loaded
+                    if !books.isEmpty { browseState = .loaded }
+                case .failure(let error):
+                    shelves[i].state = (error as? ExploreError) == .offline ? .offline : .failed
+                }
+            }
+        }
+        if !shelves.contains(where: { $0.state == .loaded && !$0.books.isEmpty }) {
+            browseState = shelves.contains { $0.state == .offline } ? .offline : .failed
         }
     }
 

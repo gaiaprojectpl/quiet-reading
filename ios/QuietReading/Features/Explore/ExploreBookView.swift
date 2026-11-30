@@ -183,7 +183,7 @@ struct ExploreBookView: View {
 
 /// Puts an Explore book on the shelf (saved straight away; the cover downloads in the background).
 enum ExploreAdder {
-    static func key(title: String, author: String) -> String {
+    nonisolated static func key(title: String, author: String) -> String {
         let t = title.lowercased().filter { $0.isLetter || $0.isNumber }
         let a = (author.components(separatedBy: ",").first ?? author).lowercased().filter { $0.isLetter }
         return "\(t)|\(a)"
