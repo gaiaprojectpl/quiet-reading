@@ -48,7 +48,7 @@ struct MarginNotesView: View {
                 VStack(spacing: Space.s12) { pagePane; marginPane }
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .overlay(alignment: .top) { banner }
         .animation(.easeOut(duration: Motion.base), value: pencilMissing)
         .animation(.easeOut(duration: Motion.base), value: unreadable)

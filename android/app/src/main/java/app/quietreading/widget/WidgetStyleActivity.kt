@@ -70,9 +70,9 @@ class WidgetStyleActivity : ComponentActivity() {
         val env = (application as QuietReadingApplication).env
         setContent {
             CompositionLocalProvider(LocalApp provides env) {
-                val (themeRaw, _) = rememberPref(Keys.theme, ThemeId.PeachSage.name)
+                val (themeRaw, _) = rememberPref(Keys.theme, ThemeId.Lamplight.name)
                 val (isPlus, _) = rememberPref(Keys.plusUnlocked, false)
-                val theme = ThemeId.entries.firstOrNull { it.name == themeRaw } ?: ThemeId.PeachSage
+                val theme = ThemeId.entries.firstOrNull { it.name == themeRaw } ?: ThemeId.Lamplight
                 QuietReadingTheme(theme, isPlus = isPlus) {
                     var selected by remember { mutableStateOf(Widgets.style(this, widgetId) ?: options.first().first) }
                     FlowScreen(

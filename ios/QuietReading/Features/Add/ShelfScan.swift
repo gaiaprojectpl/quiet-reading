@@ -42,7 +42,7 @@ struct ShelfScanFlow: View {
             case .review: review
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .fullScreenCover(isPresented: $takingPhoto) {
             CameraCapture(front: false) { image in read(image) }.ignoresSafeArea()
         }
@@ -178,7 +178,7 @@ struct ShelfScanFlow: View {
                 .padding(.horizontal, Space.s20)
                 .padding(.top, Space.s8)
                 .padding(.bottom, QsLayout.actionsAboveBottomLine)
-                .background(theme.palette.bg)
+                .background(theme.palette.bgEnd)
             }
         }
     }
@@ -305,7 +305,7 @@ private struct ShelfEditSheet: View {
         }
         .padding(.horizontal, Space.s20)
         .padding(.top, Space.s24)
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .presentationDetents([.medium])
         .onAppear { title = found.title; author = found.author }
     }

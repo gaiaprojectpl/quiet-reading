@@ -71,7 +71,7 @@ import app.quietreading.feature.stats.statsGraph
 fun QuietReadingApp(link: String? = null, onLinkHandled: () -> Unit = {}) {
     val app = LocalApp.current
     val context = LocalContext.current
-    val (themeRaw, _) = rememberPref(Keys.theme, ThemeId.PeachSage.name)
+    val (themeRaw, _) = rememberPref(Keys.theme, ThemeId.Lamplight.name)
     val (forceHC, _) = rememberPref(Keys.forceHighContrast, false)
     val (plus, _) = rememberPref(Keys.plusUnlocked, false)
     val (_, setOnboardingDone) = rememberPref(Keys.onboardingDone, true)
@@ -82,7 +82,9 @@ fun QuietReadingApp(link: String? = null, onLinkHandled: () -> Unit = {}) {
         firstRun = !app.prefs.get(Keys.onboardingDone, false)
         loaded = true
     }
-    val chosen = ThemeId.entries.firstOrNull { it.name == themeRaw || it.name.equals(themeRaw, true) } ?: ThemeId.PeachSage
+    // 30 Nov 2026 redesign: the four themes were renamed; a saved old name keeps its place.
+    val renamed = mapOf("PeachSage" to "Lamplight", "ClayCream" to "MorningPages", "BlushIvory" to "SeaGlass", "LavenderMist" to "StoneInk")
+    val chosen = ThemeId.entries.firstOrNull { it.name == (renamed[themeRaw] ?: themeRaw) || it.name.equals(themeRaw, true) } ?: ThemeId.Lamplight
     val notifier = remember { Notifier() }
 
     // Flow 5 › Live preview: a Plus theme being tried on; a locked theme never sticks.

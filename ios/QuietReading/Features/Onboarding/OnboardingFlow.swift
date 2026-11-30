@@ -85,7 +85,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                     .frame(width: duo.fold.minX)
                 page
             }
-            .background(theme.palette.bg.ignoresSafeArea())
+            .background(theme.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         } else {
             page
@@ -104,14 +104,14 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                 .padding(.bottom, Space.s24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasActions {
                 VStack(spacing: Space.s12) { actions }
                     .padding(.horizontal, Space.s20)
                     .padding(.top, Space.s12)
                     .padding(.bottom, actionsBottom)
-                    .background(theme.palette.bg)
+                    .background(theme.palette.bgEnd)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -201,7 +201,7 @@ struct LandingView: View {
             .padding(.top, Space.s20)
             .padding(.bottom, duo.actionsBottom)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
 

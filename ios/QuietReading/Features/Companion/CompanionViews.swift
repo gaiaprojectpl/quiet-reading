@@ -100,9 +100,9 @@ struct CompanionConsentView: View {
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s12)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
-            .background(theme.palette.bg)
+            .background(theme.palette.bgEnd)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
     }
 
     private func box(_ title: LocalizedStringKey, items: [LocalizedStringKey], fill: Color) -> some View {
@@ -175,7 +175,7 @@ struct CompanionChatView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .modifier(QsNotificationHost())
         .sheet(item: $openBook) { book in NavigationStack { BookDetailView(book: book) } }
         .sheet(item: $openPick, onDismiss: syncOpenedPick) { p in
@@ -687,7 +687,7 @@ struct CompanionMessageRow: View {
         return out
     }
 
-    /// **bold** → Semi Bold; *Title* → Newsreader Italic in accentInk, underlined + tappable when it's a real book.
+    /// **bold** → Semi Bold; *Title* → Libre Baskerville Italic in accentInk, underlined + tappable when it's a real book.
     private func inline(_ s: String) -> AttributedString {
         var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
         for run in a.runs {
@@ -696,7 +696,7 @@ struct CompanionMessageRow: View {
                 a[run.range].font = .subheadline.weight(.semibold)
             } else if intent.contains(.emphasized) {
                 let title = String(a[run.range].characters)
-                a[run.range].font = .custom("Newsreader", size: 17, relativeTo: .body).italic()
+                a[run.range].font = .custom("Libre Baskerville", size: 17, relativeTo: .body).italic()
                 a[run.range].foregroundColor = theme.palette.accentInk
                 if linkable(title) {
                     a[run.range].underlineStyle = .single
@@ -823,7 +823,7 @@ struct ChatBookCard: View {
             VStack(alignment: .leading, spacing: Space.s4) {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: Space.s4) {
-                        Text(pick.title).font(.custom("Newsreader", size: 17, relativeTo: .headline).weight(.medium))
+                        Text(pick.title).font(.custom("Libre Baskerville", size: 17, relativeTo: .headline).weight(.medium))
                             .foregroundStyle(theme.palette.ink).multilineTextAlignment(.leading)
                         Text(meta).font(.footnote).foregroundStyle(theme.palette.ink2)
                         if pick.onWantToRead == true {
@@ -914,7 +914,7 @@ struct AstridBookPage: View {
                 }
                 .padding(Space.s24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(theme.palette.bg.ignoresSafeArea())
+                .background(theme.backdrop.ignoresSafeArea())
                 .accessibilityElement().accessibilityLabel("Opening the book")
             }
         }
@@ -974,7 +974,7 @@ struct PickDetailSheet: View {
             .padding(.horizontal, Space.s20)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(theme.radii.sheet)
     }

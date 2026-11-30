@@ -72,7 +72,7 @@ struct YearInBooksView: View {
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
             .background(theme.palette.bg)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { render() }
     }

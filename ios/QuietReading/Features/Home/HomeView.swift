@@ -59,7 +59,7 @@ struct HomeView: View {
                     case .phone, .single, .upright: phoneLayout
                     }
                 }
-                .background(theme.palette.bg.ignoresSafeArea())
+                .background(theme.backdrop.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Book.self) { BookDetailView(book: $0) }
             }

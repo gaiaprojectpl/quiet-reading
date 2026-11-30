@@ -247,10 +247,10 @@ private struct SmallSoft: View {
                 RibbonBookmark(color: palette.accent).offset(y: -16)
             }
             Spacer(minLength: 4)
-            Text(book.title).font(.custom("Newsreader", size: 15, relativeTo: .headline).weight(.medium))
+            Text(book.title).font(.custom("Libre Baskerville", size: 15, relativeTo: .headline).weight(.medium))
                 .foregroundStyle(palette.ink).lineLimit(2)
             if let v = book.progress { StyledProgress(value: v, palette: palette).padding(.vertical, 5) }
-            Text(detail(book, pageFirst: false)).font(.custom("Newsreader", size: 12, relativeTo: .caption).italic())
+            Text(detail(book, pageFirst: false)).font(.custom("Libre Baskerville", size: 12, relativeTo: .caption).italic())
                 .foregroundStyle(palette.ink2).lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
@@ -267,11 +267,11 @@ private struct SmallColourful: View {
                 WidgetCover(book: book, width: 40)
                 Spacer()
                 if let pct = WidgetText.percent(book.progress) {
-                    Text(pct).font(.custom("Newsreader", size: 26, relativeTo: .title).weight(.medium)).foregroundStyle(palette.ink)
+                    Text(pct).font(.custom("Libre Baskerville", size: 26, relativeTo: .title).weight(.medium)).foregroundStyle(palette.ink)
                 }
             }
             Spacer(minLength: 4)
-            Text(book.title).font(.custom("Newsreader", size: 15, relativeTo: .headline).weight(.medium))
+            Text(book.title).font(.custom("Libre Baskerville", size: 15, relativeTo: .headline).weight(.medium))
                 .foregroundStyle(palette.ink).lineLimit(2)
             if let v = book.progress { StyledProgress(value: v, palette: palette, height: 4).padding(.vertical, 5) }
             Text(detail(book, pageFirst: true)).font(.system(size: 11, weight: .medium)).foregroundStyle(palette.ink2).lineLimit(1)
@@ -290,8 +290,8 @@ private struct MediumStyled: View {
             WidgetCover(book: book, width: 84)
             VStack(alignment: .leading, spacing: 0) {
                 Text(palette.family == "soft" ? "currently reading" : "Reading now")
-                    .font(.custom("Newsreader", size: 13, relativeTo: .caption).italic()).foregroundStyle(palette.ink2)
-                Text(book.title).font(.custom("Newsreader", size: 18, relativeTo: .headline).weight(.medium))
+                    .font(.custom("Libre Baskerville", size: 13, relativeTo: .caption).italic()).foregroundStyle(palette.ink2)
+                Text(book.title).font(.custom("Libre Baskerville", size: 18, relativeTo: .headline).weight(.medium))
                     .foregroundStyle(palette.ink).lineLimit(2).padding(.top, 2)
                 if !book.author.isEmpty {
                     Text(book.author).font(.caption).foregroundStyle(palette.ink2).lineLimit(1)
@@ -301,7 +301,7 @@ private struct MediumStyled: View {
                 HStack(spacing: 8) {
                     Text(tone ? [WidgetText.percent(book.progress), book.pageCount.map { _ in book.position(withTotal: true) }].compactMap { $0 }.joined(separator: " · ")
                               : detail(book, pageFirst: false))
-                        .font(palette.family == "soft" ? .custom("Newsreader", size: 13, relativeTo: .caption).italic() : .caption)
+                        .font(palette.family == "soft" ? .custom("Libre Baskerville", size: 13, relativeTo: .caption).italic() : .caption)
                         .foregroundStyle(palette.ink2).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     StyledPlus(bookID: book.id, palette: palette)
@@ -325,7 +325,7 @@ private struct LargeUpNext: View {
             MediumStyled(book: book, palette: palette, tone: false).frame(height: 126)
             Rectangle().fill(Color.white.opacity(0.8)).frame(height: 1).accessibilityHidden(true)
             if !upNext.isEmpty {
-                Text("up next").font(.custom("Newsreader", size: 13, relativeTo: .caption).italic()).foregroundStyle(palette.ink2)
+                Text("up next").font(.custom("Libre Baskerville", size: 13, relativeTo: .caption).italic()).foregroundStyle(palette.ink2)
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(upNext.prefix(3)) { b in
                         Link(destination: WidgetLink.book(b.id)) {
@@ -490,12 +490,12 @@ struct StyledGoalView: View {
                 Circle().stroke(p.track, lineWidth: 5)
                 Circle().trim(from: 0, to: fraction).stroke(p.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90)).widgetAccentable()
-                Text("\(snapshot.finishedThisYear)").font(.custom("Newsreader", size: 30, relativeTo: .title).weight(.medium)).foregroundStyle(p.ink)
+                Text("\(snapshot.finishedThisYear)").font(.custom("Libre Baskerville", size: 30, relativeTo: .title).weight(.medium)).foregroundStyle(p.ink)
             }
             .frame(width: 84, height: 84)
             Text(snapshot.goal > 0 ? String(localized: "of \(snapshot.goal) books in \(String(snapshot.year))")
                                    : String(localized: "books in \(String(snapshot.year))"))
-                .font(.custom("Newsreader", size: 12, relativeTo: .caption).italic()).foregroundStyle(p.ink2)
+                .font(.custom("Libre Baskerville", size: 12, relativeTo: .caption).italic()).foregroundStyle(p.ink2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) { RibbonBookmark(color: p.accent).offset(y: -16) }

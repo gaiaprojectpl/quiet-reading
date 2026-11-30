@@ -58,7 +58,7 @@ struct FinishedView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { actions }
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             stars = book.stars
@@ -140,7 +140,7 @@ struct WhatNextView: View {
                 page
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden()
     }
@@ -189,7 +189,7 @@ struct WhatNextView: View {
                 .padding(.horizontal, Space.s20)
                 .padding(.top, Space.s12)
                 .padding(.bottom, QsLayout.actionsAboveBottomLine)
-                .background(theme.palette.bg)
+                .background(theme.palette.bgEnd)
         }
     }
 

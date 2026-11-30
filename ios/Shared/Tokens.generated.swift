@@ -4,19 +4,19 @@ import SwiftUI
 
 /// One palette per theme mode. Night = dark, High contrast = accessibility. Both are free.
 nonisolated public enum ThemeID: String, CaseIterable, Codable, Sendable {
-    case peachSage // F · Peach & Sage
-    case clayCream // C · Clay & Cream
-    case blushIvory // D · Blush & Ivory
-    case lavenderMist // E · Lavender & Mist
+    case lamplight // K · Lamplight
+    case morningPages // G · Morning Pages
+    case seaGlass // J · Sea Glass
+    case stoneInk // L · Stone & Ink
     case night // Night
     case highContrast // High contrast
 
     public var displayName: String {
         switch self {
-        case .peachSage: "Peach & Sage"
-        case .clayCream: "Clay & Cream"
-        case .blushIvory: "Blush & Ivory"
-        case .lavenderMist: "Lavender & Mist"
+        case .lamplight: "Lamplight"
+        case .morningPages: "Morning Pages"
+        case .seaGlass: "Sea Glass"
+        case .stoneInk: "Stone & Ink"
         case .night: "Night"
         case .highContrast: "High contrast"
         }
@@ -24,10 +24,10 @@ nonisolated public enum ThemeID: String, CaseIterable, Codable, Sendable {
 
     public var requiresPlus: Bool {
         switch self {
-        case .peachSage: false
-        case .clayCream: true
-        case .blushIvory: true
-        case .lavenderMist: true
+        case .lamplight: false
+        case .morningPages: true
+        case .seaGlass: true
+        case .stoneInk: true
         case .night: false
         case .highContrast: false
         }
@@ -69,6 +69,7 @@ nonisolated public struct Palette: Sendable {
     public let onAi: Color
     public let aiSoft: Color
     public let aiInk: Color
+    public let bgEnd: Color
 }
 
 nonisolated public struct Radii: Sendable {
@@ -95,21 +96,21 @@ nonisolated extension Color {
 nonisolated extension ThemeID {
     public var palette: Palette {
         switch self {
-        case .peachSage: Palette(bg: Color(hex: 0xFBF5EF), surface: Color(hex: 0xFFFCF8), ink: Color(hex: 0x33302C), ink2: Color(hex: 0x5B554F), line: Color(hex: 0xEBDFD3), lineStrong: Color(hex: 0x8A8278), accent: Color(hex: 0x557260), accentPressed: Color(hex: 0x405649), accentInk: Color(hex: 0x405649), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF7DCCB), soft2: Color(hex: 0xD9E5D6), tintStrong: Color(hex: 0xE9AC8B), error: Color(hex: 0xB3261E), errorSoft: Color(hex: 0xF9DEDC), success: Color(hex: 0x405649), successSoft: Color(hex: 0xD9E5D6), warning: Color(hex: 0x97471C), warningSoft: Color(hex: 0xF7DCCB), infoSoft: Color(hex: 0xEDECEB), inverse: Color(hex: 0x33302C), onInverse: Color(hex: 0xFBF5EF), disabledBg: Color(hex: 0xEDECEB), disabledInk: Color(hex: 0xA7A19A), focus: Color(hex: 0x648671), scrim: Color(hex: 0x33302C), chart2: Color(hex: 0x779A84), chart3: Color(hex: 0xB1C5B8), chart4: Color(hex: 0xCAD7CF), chartTrack: Color(hex: 0xEFF2F0), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84))
-        case .clayCream: Palette(bg: Color(hex: 0xF8F0E6), surface: Color(hex: 0xFFFBF5), ink: Color(hex: 0x2E2723), ink2: Color(hex: 0x584F48), line: Color(hex: 0xE3D5C6), lineStrong: Color(hex: 0x897A70), accent: Color(hex: 0x9A5A3F), accentPressed: Color(hex: 0x71422E), accentInk: Color(hex: 0x71422E), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF0DDD0), soft2: Color(hex: 0xE4E9DF), tintStrong: Color(hex: 0xDAB4A4), error: Color(hex: 0xA8321F), errorSoft: Color(hex: 0xF7DCD6), success: Color(hex: 0x5A6550), successSoft: Color(hex: 0xE4E9DF), warning: Color(hex: 0x71422E), warningSoft: Color(hex: 0xF0DDD0), infoSoft: Color(hex: 0xE6E3E1), inverse: Color(hex: 0x2E2723), onInverse: Color(hex: 0xF8F0E6), disabledBg: Color(hex: 0xE6E3E1), disabledInk: Color(hex: 0xA4988F), focus: Color(hex: 0xB16849), scrim: Color(hex: 0x2E2723), chart2: Color(hex: 0xBE7D61), chart3: Color(hex: 0xDAB4A4), chart4: Color(hex: 0xE6CCC1), chartTrack: Color(hex: 0xF6F0EE), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84))
-        case .blushIvory: Palette(bg: Color(hex: 0xFBF6F3), surface: Color(hex: 0xFFFCFA), ink: Color(hex: 0x3A2E33), ink2: Color(hex: 0x615359), line: Color(hex: 0xEADCD8), lineStrong: Color(hex: 0x8F7D85), accent: Color(hex: 0x9C4A63), accentPressed: Color(hex: 0x713547), accentInk: Color(hex: 0x713547), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF6DDE3), soft2: Color(hex: 0xF1E9DC), tintStrong: Color(hex: 0xD1C1AC), error: Color(hex: 0xA8243F), errorSoft: Color(hex: 0xF9DDE2), success: Color(hex: 0x9C4A63), successSoft: Color(hex: 0xF6DDE3), warning: Color(hex: 0x755E41), warningSoft: Color(hex: 0xF1E9DC), infoSoft: Color(hex: 0xEEEDED), inverse: Color(hex: 0x3A2E33), onInverse: Color(hex: 0xFBF6F3), disabledBg: Color(hex: 0xEEEDED), disabledInk: Color(hex: 0xAB9EA3), focus: Color(hex: 0xB05873), scrim: Color(hex: 0x3A2E33), chart2: Color(hex: 0xBC7288), chart3: Color(hex: 0xDBB4C0), chart4: Color(hex: 0xE9D1D8), chartTrack: Color(hex: 0xF8F3F5), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84))
-        case .lavenderMist: Palette(bg: Color(hex: 0xF7F5FA), surface: Color(hex: 0xFFFEFF), ink: Color(hex: 0x2F2B38), ink2: Color(hex: 0x585462), line: Color(hex: 0xE2DDEA), lineStrong: Color(hex: 0x857F91), accent: Color(hex: 0x6B5B95), accentPressed: Color(hex: 0x4C416A), accentInk: Color(hex: 0x4C416A), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xE6E0F2), soft2: Color(hex: 0xD6E6DF), tintStrong: Color(hex: 0xC3BCD6), error: Color(hex: 0xA3264A), errorSoft: Color(hex: 0xF6DDE4), success: Color(hex: 0x49695C), successSoft: Color(hex: 0xD6E6DF), warning: Color(hex: 0x4C416A), warningSoft: Color(hex: 0xE6E0F2), infoSoft: Color(hex: 0xEFEEF0), inverse: Color(hex: 0x2F2B38), onInverse: Color(hex: 0xF7F5FA), disabledBg: Color(hex: 0xEFEEF0), disabledInk: Color(hex: 0xA4A0AD), focus: Color(hex: 0x7B6BA5), scrim: Color(hex: 0x2F2B38), chart2: Color(hex: 0x8F82B3), chart3: Color(hex: 0xC3BCD6), chart4: Color(hex: 0xD9D5E5), chartTrack: Color(hex: 0xF5F4F7), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84))
-        case .night: Palette(bg: Color(hex: 0x1C1A18), surface: Color(hex: 0x262321), ink: Color(hex: 0xF3EDE6), ink2: Color(hex: 0xBDB4AA), line: Color(hex: 0x3A3631), lineStrong: Color(hex: 0x7A736B), accent: Color(hex: 0x9CBFA8), accentPressed: Color(hex: 0xB6D3C0), accentInk: Color(hex: 0xB6D3C0), onAccent: Color(hex: 0x1C1A18), soft: Color(hex: 0x3A2E27), soft2: Color(hex: 0x2B352E), tintStrong: Color(hex: 0x6A4A38), error: Color(hex: 0xF2B8B5), errorSoft: Color(hex: 0x4A2422), success: Color(hex: 0xA9CDB4), successSoft: Color(hex: 0x2B352E), warning: Color(hex: 0xF0B48E), warningSoft: Color(hex: 0x3D2A1E), infoSoft: Color(hex: 0x2E2B28), inverse: Color(hex: 0xF3EDE6), onInverse: Color(hex: 0x1C1A18), disabledBg: Color(hex: 0x2E2B28), disabledInk: Color(hex: 0x6F6860), focus: Color(hex: 0x9CBFA8), scrim: Color(hex: 0x000000), chart2: Color(hex: 0x779A84), chart3: Color(hex: 0x557260), chart4: Color(hex: 0x405649), chartTrack: Color(hex: 0x2B2826), ai: Color(hex: 0xA99AD4), onAi: Color(hex: 0x1E1A2B), aiSoft: Color(hex: 0x2E2840), aiInk: Color(hex: 0xC3B8E6))
-        case .highContrast: Palette(bg: Color(hex: 0xFFFFFF), surface: Color(hex: 0xFFFFFF), ink: Color(hex: 0x1A1816), ink2: Color(hex: 0x3D3833), line: Color(hex: 0x8A8278), lineStrong: Color(hex: 0x6F6860), accent: Color(hex: 0x2C3A31), accentPressed: Color(hex: 0x1A1816), accentInk: Color(hex: 0x2C3A31), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF7DCCB), soft2: Color(hex: 0xD9E5D6), tintStrong: Color(hex: 0xE9AC8B), error: Color(hex: 0x851C16), errorSoft: Color(hex: 0xF9DEDC), success: Color(hex: 0x2C3A31), successSoft: Color(hex: 0xD9E5D6), warning: Color(hex: 0x773816), warningSoft: Color(hex: 0xF7DCCB), infoSoft: Color(hex: 0xEDECEB), inverse: Color(hex: 0x1A1816), onInverse: Color(hex: 0xFFFFFF), disabledBg: Color(hex: 0xEDECEB), disabledInk: Color(hex: 0x6F6860), focus: Color(hex: 0x1A1816), scrim: Color(hex: 0x000000), chart2: Color(hex: 0x405649), chart3: Color(hex: 0x779A84), chart4: Color(hex: 0xB1C5B8), chartTrack: Color(hex: 0xEDECEB), ai: Color(hex: 0x4A3D72), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xE7E1F1), aiInk: Color(hex: 0x3F3360))
+        case .lamplight: Palette(bg: Color(hex: 0xF9F8F5), surface: Color(hex: 0xFFFFFE), ink: Color(hex: 0x22252A), ink2: Color(hex: 0x575C63), line: Color(hex: 0xE3E4E2), lineStrong: Color(hex: 0x74777F), accent: Color(hex: 0x2E4A6B), accentPressed: Color(hex: 0x233A55), accentInk: Color(hex: 0x233A55), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF3E8E0), soft2: Color(hex: 0xE1E7EF), tintStrong: Color(hex: 0xE1BFAE), error: Color(hex: 0xA8321F), errorSoft: Color(hex: 0xFFE1DA), success: Color(hex: 0x233A55), successSoft: Color(hex: 0xE1E7EF), warning: Color(hex: 0x80553F), warningSoft: Color(hex: 0xF3E8E0), infoSoft: Color(hex: 0xEBEDEF), inverse: Color(hex: 0x22252A), onInverse: Color(hex: 0xF9F8F5), disabledBg: Color(hex: 0xEBEDEF), disabledInk: Color(hex: 0xA8ABB1), focus: Color(hex: 0x5C7A9D), scrim: Color(hex: 0x22252A), chart2: Color(hex: 0x7392B6), chart3: Color(hex: 0xB5CAE3), chart4: Color(hex: 0xD1E0F2), chartTrack: Color(hex: 0xF3F7FC), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84), bgEnd: Color(hex: 0xEEF1F5))
+        case .morningPages: Palette(bg: Color(hex: 0xFBF6F1), surface: Color(hex: 0xFFFDFA), ink: Color(hex: 0x2F2A2C), ink2: Color(hex: 0x635A5E), line: Color(hex: 0xEAE1DD), lineStrong: Color(hex: 0x86707A), accent: Color(hex: 0x7B4D63), accentPressed: Color(hex: 0x64374D), accentInk: Color(hex: 0x64374D), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF6E4DA), soft2: Color(hex: 0xEEDFE6), tintStrong: Color(hex: 0xECBBA5), error: Color(hex: 0xA8243F), errorSoft: Color(hex: 0xFFE0E2), success: Color(hex: 0x64374D), successSoft: Color(hex: 0xEEDFE6), warning: Color(hex: 0x8C4D30), warningSoft: Color(hex: 0xF6E4DA), infoSoft: Color(hex: 0xF2EAEE), inverse: Color(hex: 0x2F2A2C), onInverse: Color(hex: 0xFBF6F1), disabledBg: Color(hex: 0xF2EAEE), disabledInk: Color(hex: 0xB8A5AD), focus: Color(hex: 0x9F617F), scrim: Color(hex: 0x2F2A2C), chart2: Color(hex: 0xB97897), chart3: Color(hex: 0xE6B8CD), chart4: Color(hex: 0xF4D4E2), chartTrack: Color(hex: 0xFDF4F8), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84), bgEnd: Color(hex: 0xF3EEF5))
+        case .seaGlass: Palette(bg: Color(hex: 0xF4F8F6), surface: Color(hex: 0xFDFEFD), ink: Color(hex: 0x232A29), ink2: Color(hex: 0x56605E), line: Color(hex: 0xDDE5E2), lineStrong: Color(hex: 0x687C78), accent: Color(hex: 0x356663), accentPressed: Color(hex: 0x1C514F), accentInk: Color(hex: 0x1C514F), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xE4E6F2), soft2: Color(hex: 0xD7E9E5), tintStrong: Color(hex: 0xBFC5EA), error: Color(hex: 0xB3261E), errorSoft: Color(hex: 0xFFE1DA), success: Color(hex: 0x1C514F), successSoft: Color(hex: 0xD7E9E5), warning: Color(hex: 0x575C8B), warningSoft: Color(hex: 0xE4E6F2), infoSoft: Color(hex: 0xE8EEED), inverse: Color(hex: 0x232A29), onInverse: Color(hex: 0xF4F8F6), disabledBg: Color(hex: 0xE8EEED), disabledInk: Color(hex: 0x9DAFAB), focus: Color(hex: 0x408581), scrim: Color(hex: 0x232A29), chart2: Color(hex: 0x599D99), chart3: Color(hex: 0xA6D1CE), chart4: Color(hex: 0xC7E5E3), chartTrack: Color(hex: 0xF1F9F8), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84), bgEnd: Color(hex: 0xF1F1F7))
+        case .stoneInk: Palette(bg: Color(hex: 0xF5F4F1), surface: Color(hex: 0xFCFCFA), ink: Color(hex: 0x222222), ink2: Color(hex: 0x555553), line: Color(hex: 0xE4E3DF), lineStrong: Color(hex: 0x797772), accent: Color(hex: 0x4A5157), accentPressed: Color(hex: 0x414950), accentInk: Color(hex: 0x414950), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xECEAE6), soft2: Color(hex: 0xE2E4E5), tintStrong: Color(hex: 0xCCC7BC), error: Color(hex: 0xA8321F), errorSoft: Color(hex: 0xFFE2DB), success: Color(hex: 0x414950), successSoft: Color(hex: 0xE2E4E5), warning: Color(hex: 0x675F51), warningSoft: Color(hex: 0xECEAE6), infoSoft: Color(hex: 0xEDEDEB), inverse: Color(hex: 0x222222), onInverse: Color(hex: 0xF5F4F1), disabledBg: Color(hex: 0xEDEDEB), disabledInk: Color(hex: 0xACABA6), focus: Color(hex: 0x6E7983), scrim: Color(hex: 0x222222), chart2: Color(hex: 0x85919B), chart3: Color(hex: 0xC0C8CF), chart4: Color(hex: 0xD9DFE4), chartTrack: Color(hex: 0xF5F7F8), ai: Color(hex: 0x6B5B95), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xECE8F4), aiInk: Color(hex: 0x5A4B84), bgEnd: Color(hex: 0xEDEDEA))
+        case .night: Palette(bg: Color(hex: 0x191A1D), surface: Color(hex: 0x232529), ink: Color(hex: 0xEEEDEA), ink2: Color(hex: 0xB4B4B1), line: Color(hex: 0x35373C), lineStrong: Color(hex: 0x7A7C82), accent: Color(hex: 0xA9C1E0), accentPressed: Color(hex: 0xC6D7EC), accentInk: Color(hex: 0xC6D7EC), onAccent: Color(hex: 0x191A1D), soft: Color(hex: 0x372F2A), soft2: Color(hex: 0x26303D), tintStrong: Color(hex: 0x574840), error: Color(hex: 0xF2B8B5), errorSoft: Color(hex: 0x4A2422), success: Color(hex: 0xB9D4A8), successSoft: Color(hex: 0x283328), warning: Color(hex: 0xF0B48E), warningSoft: Color(hex: 0x3D2C22), infoSoft: Color(hex: 0x2A2C30), inverse: Color(hex: 0xEEEDEA), onInverse: Color(hex: 0x191A1D), disabledBg: Color(hex: 0x2A2C30), disabledInk: Color(hex: 0x76787D), focus: Color(hex: 0xA9C1E0), scrim: Color(hex: 0x000000), chart2: Color(hex: 0x7F9CC2), chart3: Color(hex: 0x4F6A8E), chart4: Color(hex: 0x33465F), chartTrack: Color(hex: 0x262930), ai: Color(hex: 0xA99AD4), onAi: Color(hex: 0x1E1A2B), aiSoft: Color(hex: 0x2E2840), aiInk: Color(hex: 0xC3B8E6), bgEnd: Color(hex: 0x1C2027))
+        case .highContrast: Palette(bg: Color(hex: 0xFFFFFF), surface: Color(hex: 0xFFFFFF), ink: Color(hex: 0x16181B), ink2: Color(hex: 0x383B40), line: Color(hex: 0x85878C), lineStrong: Color(hex: 0x64676C), accent: Color(hex: 0x172739), accentPressed: Color(hex: 0x16181B), accentInk: Color(hex: 0x172739), onAccent: Color(hex: 0xFFFFFF), soft: Color(hex: 0xF3E8E0), soft2: Color(hex: 0xE1E7EF), tintStrong: Color(hex: 0xE1BFAE), error: Color(hex: 0x811E17), errorSoft: Color(hex: 0xFFE1DA), success: Color(hex: 0x172739), successSoft: Color(hex: 0xE1E7EF), warning: Color(hex: 0x422A1D), warningSoft: Color(hex: 0xF3E8E0), infoSoft: Color(hex: 0xECEDED), inverse: Color(hex: 0x16181B), onInverse: Color(hex: 0xFFFFFF), disabledBg: Color(hex: 0xECEDED), disabledInk: Color(hex: 0x64676C), focus: Color(hex: 0x16181B), scrim: Color(hex: 0x000000), chart2: Color(hex: 0x233A55), chart3: Color(hex: 0x7392B6), chart4: Color(hex: 0xB5CAE3), chartTrack: Color(hex: 0xECEDED), ai: Color(hex: 0x4A3D72), onAi: Color(hex: 0xFFFFFF), aiSoft: Color(hex: 0xE7E1F1), aiInk: Color(hex: 0x3F3360), bgEnd: Color(hex: 0xFFFFFF))
         }
     }
 
     public var radii: Radii {
         switch self {
-        case .peachSage: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
-        case .clayCream: Radii(card: 6, btn: 8, cover: 2, chip: 6, sheet: 10, field: 6, inner: 4)
-        case .blushIvory: Radii(card: 28, btn: 26, cover: 6, chip: 20, sheet: 28, field: 14, inner: 10)
-        case .lavenderMist: Radii(card: 24, btn: 28, cover: 6, chip: 20, sheet: 28, field: 12, inner: 8)
+        case .lamplight: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
+        case .morningPages: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
+        case .seaGlass: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
+        case .stoneInk: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
         case .night: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
         case .highContrast: Radii(card: 20, btn: 26, cover: 4, chip: 18, sheet: 24, field: 12, inner: 8)
         }
@@ -117,12 +118,12 @@ nonisolated extension ThemeID {
 
     public var headFont: HeadFont {
         switch self {
-        case .peachSage: HeadFont(family: "Newsreader", weight: .medium)
-        case .clayCream: HeadFont(family: "Fraunces", weight: .semibold)
-        case .blushIvory: HeadFont(family: "Lora", weight: .medium)
-        case .lavenderMist: HeadFont(family: "Playfair Display", weight: .regular)
-        case .night: HeadFont(family: "Newsreader", weight: .medium)
-        case .highContrast: HeadFont(family: "Newsreader", weight: .medium)
+        case .lamplight: HeadFont(family: "Libre Baskerville", weight: .medium)
+        case .morningPages: HeadFont(family: "Libre Baskerville", weight: .medium)
+        case .seaGlass: HeadFont(family: "Libre Baskerville", weight: .medium)
+        case .stoneInk: HeadFont(family: "Libre Baskerville", weight: .medium)
+        case .night: HeadFont(family: "Libre Baskerville", weight: .medium)
+        case .highContrast: HeadFont(family: "Libre Baskerville", weight: .medium)
         }
     }
 }

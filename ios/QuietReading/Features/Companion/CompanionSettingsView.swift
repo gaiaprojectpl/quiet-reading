@@ -59,7 +59,7 @@ struct CompanionSettingsView: View {
             .padding(.top, Space.s8)
             .padding(.bottom, Space.s24)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .alert("Delete chat history?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}

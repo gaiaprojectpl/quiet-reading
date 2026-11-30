@@ -43,7 +43,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .background(theme.palette.bg.ignoresSafeArea())
+            .background(theme.backdrop.ignoresSafeArea())
         } else {
             NavigationStack(path: $path) {
                 shelves
@@ -69,7 +69,7 @@ struct LibraryView: View {
             .padding(.bottom, Space.s40)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showFilter) {
             SortFilterSheet(filter: $filter, books: books, shelf: shelf)

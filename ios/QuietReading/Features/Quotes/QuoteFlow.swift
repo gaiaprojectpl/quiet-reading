@@ -428,7 +428,7 @@ struct QuoteEditor: View {
                 .padding(.bottom, QsLayout.actionsAboveBottomLine)
                 .background(theme.palette.bg)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .gentleAnimation(writing)
         .onAppear {
             text = draft.text

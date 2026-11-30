@@ -95,7 +95,7 @@ fun SettingsScreen(nav: AppNav) {
     val scope = rememberCoroutineScope()
     val books by env.library.books.collectAsState(initial = emptyList())
 
-    val (themeRaw, _) = rememberPref(Keys.theme, ThemeId.PeachSage.name)
+    val (themeRaw, _) = rememberPref(Keys.theme, ThemeId.Lamplight.name)
     val (name, _) = rememberPref(Keys.name, "")
     val (handle, _) = rememberPref(Keys.handle, "")
     val (goal, setGoal) = rememberPref(Keys.goal, 0)
@@ -114,7 +114,7 @@ fun SettingsScreen(nav: AppNav) {
     val avatar = remember(name) { Avatar.load(context) }
 
     val finishedThisYear = books.count { it.status == ReadingStatus.Read && it.dateFinished?.let(::yearOf) == thisYear() }
-    val themeName = ThemeId.entries.firstOrNull { it.name == themeRaw }?.displayName ?: ThemeId.PeachSage.displayName
+    val themeName = ThemeId.entries.firstOrNull { it.name == themeRaw }?.displayName ?: ThemeId.Lamplight.displayName
 
     fun turnOn(what: String) {
         when (what) {

@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import app.quietreading.R
 
-val LocalThemeId = staticCompositionLocalOf { ThemeId.PeachSage }
+val LocalThemeId = staticCompositionLocalOf { ThemeId.Lamplight }
 
 /** Reduce Motion: system "Remove animations" (animator duration scale 0). Movement becomes a fade or nothing. */
 val LocalReduceMotion = compositionLocalOf { false }
@@ -98,7 +98,7 @@ private fun Context.reduceMotion(): Boolean =
 
 /**
  * Resolves the theme: high contrast (system or the in-app switch) > system dark (Night) > the reader's choice.
- * A Plus theme without Plus falls back to Peach & Sage. Also maps the palette onto Material 3.
+ * A Plus theme without Plus falls back to Lamplight. Also maps the palette onto Material 3.
  */
 @Composable
 fun QuietReadingTheme(chosen: ThemeId, forceHighContrast: Boolean = false, isPlus: Boolean = true, content: @Composable () -> Unit) {
@@ -106,7 +106,7 @@ fun QuietReadingTheme(chosen: ThemeId, forceHighContrast: Boolean = false, isPlu
     val resolved = when {
         forceHighContrast || context.prefersHighContrast() -> ThemeId.HighContrast
         isSystemInDarkTheme() -> ThemeId.Night
-        chosen.requiresPlus && !isPlus -> ThemeId.PeachSage
+        chosen.requiresPlus && !isPlus -> ThemeId.Lamplight
         else -> chosen
     }
     val c = resolved.colors()

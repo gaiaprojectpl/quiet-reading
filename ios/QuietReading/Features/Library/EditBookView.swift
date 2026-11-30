@@ -55,7 +55,7 @@ struct EditBookView: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .interactiveDismissDisabled(hasChanges)
         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }

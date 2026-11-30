@@ -51,7 +51,7 @@ struct SeriesView: View {
                 .padding(.horizontal, Space.s12)
                 .background(theme.palette.bg)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
         .navigationDestination(item: $openBook) { ExploreBookView(book: $0, backTitle: series.name) }

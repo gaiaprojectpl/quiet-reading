@@ -9,7 +9,7 @@ nonisolated enum OnboardingStorage {
 /// shows Flow 1 on first launch, then the one navigation used everywhere.
 /// On iPhone Duo the layout follows the system column and the fold (see `DuoLayout`).
 struct RootView: View {
-    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .peachSage
+    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .lamplight
     @AppStorage(OnboardingStorage.key) private var onboardingDone = false
     @AppStorage(ThemeStorage.forceHighContrast) private var forceHighContrast = false
     @Environment(\.colorScheme) private var colorScheme
@@ -35,7 +35,7 @@ struct RootView: View {
         if colorScheme == .dark { return .night }
         // A Plus theme being tried on (Flow 5 › Live preview); a locked theme never sticks.
         if let preview = plus.previewTheme, !plus.isUnlocked { return preview }
-        if chosenTheme.requiresPlus && !plus.isUnlocked { return .peachSage }
+        if chosenTheme.requiresPlus && !plus.isUnlocked { return .lamplight }
         return chosenTheme
     }
 
@@ -89,7 +89,7 @@ struct RootView: View {
         }
         .task(id: widgetSignature) {
             RecapScheduler.update(books: allBooks)
-            WidgetSync.update(books: allBooks, goal: goal, theme: chosenTheme.requiresPlus && !plus.isUnlocked ? .peachSage : chosenTheme,
+            WidgetSync.update(books: allBooks, goal: goal, theme: chosenTheme.requiresPlus && !plus.isUnlocked ? .lamplight : chosenTheme,
                               forceHighContrast: forceHighContrast, isPlus: plus.isUnlocked)
         }
         .onOpenURL { router.handle($0) }
@@ -239,7 +239,7 @@ private struct MainTabs: View {
             case "addshelf": addFlow = AddFlowItem(mode: .shelf)
             case "plus": plus.showPaywall = true
             case "companion": companion.isOpen = true
-            case "preview": plus.previewTheme = .clayCream
+            case "preview": plus.previewTheme = .morningPages
             default: break
             }
         }
@@ -294,7 +294,7 @@ private struct MainTabs: View {
     }
 }
 
-/// Flow 5 › Live preview: "Previewing Clay & Cream · Get Plus", just above the navigation.
+/// Flow 5 › Live preview: "Previewing Morning Pages · Get Plus", just above the navigation.
 private struct PreviewBar: View {
     @Environment(\.theme) private var theme
     @Environment(PlusAccess.self) private var plus

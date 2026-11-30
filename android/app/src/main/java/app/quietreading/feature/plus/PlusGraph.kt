@@ -108,8 +108,8 @@ fun PlusScreen(onClose: () -> Unit) {
     val notifier = LocalNotifier.current
     val scope = rememberCoroutineScope()
     val online = rememberIsOnline()
-    val (_, setTheme) = rememberPref(Keys.theme, ThemeId.PeachSage.name)
-    var pick by rememberSaveable { mutableStateOf(PlusPreview.theme?.takeIf { it.requiresPlus } ?: ThemeId.ClayCream) }
+    val (_, setTheme) = rememberPref(Keys.theme, ThemeId.Lamplight.name)
+    var pick by rememberSaveable { mutableStateOf(PlusPreview.theme?.takeIf { it.requiresPlus } ?: ThemeId.MorningPages) }
     var nothingToRestore by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     val store = plus.store
@@ -186,7 +186,7 @@ fun PlusScreen(onClose: () -> Unit) {
             StoreNotAnswering()
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
-                listOf(ThemeId.ClayCream, ThemeId.BlushIvory, ThemeId.LavenderMist).forEach { id ->
+                listOf(ThemeId.MorningPages, ThemeId.SeaGlass, ThemeId.StoneInk).forEach { id ->
                     ThemeCard(id, selected = pick == id, locked = false, modifier = Modifier.weight(1f)) { pick = id }
                 }
             }
@@ -315,7 +315,7 @@ private fun LinkButton(title: String, enabled: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Flow 5 › Live preview: "Previewing Clay & Cream · Get Plus", just above the navigation.
+ * Flow 5 › Live preview: "Previewing Morning Pages · Get Plus", just above the navigation.
  * Shown while a Plus theme is being tried on without Plus.
  */
 @Composable

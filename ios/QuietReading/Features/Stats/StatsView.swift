@@ -55,7 +55,7 @@ struct StatsView: View {
                 .padding(.bottom, Space.s40)
                 .gentleAnimation(period)
             }
-            .background(theme.palette.bg.ignoresSafeArea())
+            .background(theme.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Page.self) { page in
                 switch page {

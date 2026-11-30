@@ -15,7 +15,7 @@ struct SettingsView: View {
     @Environment(PlusAccess.self) private var plus
     @Query private var books: [Book]
 
-    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .peachSage
+    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .lamplight
     @AppStorage(ProfileKeys.name) private var name = ""
     @AppStorage(ProfileKeys.handle) private var handle = ""
     @AppStorage(ProfileKeys.goal) private var goal = 0
@@ -99,7 +99,7 @@ struct SettingsView: View {
                         .background(theme.palette.bg)
                 }
             }
-            .background(theme.palette.bg.ignoresSafeArea())
+            .background(theme.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Page.self) { page in
                 switch page {
@@ -376,11 +376,11 @@ struct AvatarView: View {
 /// Flow 5 › App theme: theme cards drawn in their own colours. Free first, then Plus.
 /// Tapping a locked Plus theme tries it on across the app (Live preview) instead of locking a door.
 struct ThemePickerView: View {
-    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .peachSage
+    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .lamplight
     @AppStorage(ThemeStorage.forceHighContrast) private var forceHighContrast = false
     @Environment(\.theme) private var theme
     @Environment(PlusAccess.self) private var plus
-    private let plusThemes: [ThemeID] = [.clayCream, .blushIvory, .lavenderMist]
+    private let plusThemes: [ThemeID] = [.morningPages, .seaGlass, .stoneInk]
     private let columns = [GridItem(.flexible(), spacing: Space.s12), GridItem(.flexible(), spacing: Space.s12)]
 
     var body: some View {
@@ -388,7 +388,7 @@ struct ThemePickerView: View {
             VStack(alignment: .leading, spacing: Space.s16) {
                 ScreenTitle(title: "App theme")
                 sectionLabel("Free")
-                LazyVGrid(columns: columns, spacing: Space.s12) { card(.peachSage) }
+                LazyVGrid(columns: columns, spacing: Space.s12) { card(.lamplight) }
                 HStack(spacing: Space.s4) {
                     sectionLabel("Plus")
                     Image("qs.crown").resizable().frame(width: Size.iconS - 2, height: Size.iconS - 2)
@@ -427,7 +427,7 @@ struct ThemePickerView: View {
             .padding(.bottom, Space.s24)
             .gentleAnimation(chosenTheme)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.selection, trigger: chosenTheme)
     }
@@ -504,7 +504,7 @@ struct AppIconView: View {
             .padding(.top, Space.s8)
             .gentleAnimation(appIcon)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -567,7 +567,7 @@ struct SourcesView: View {
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s8)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
 }

@@ -75,7 +75,7 @@ struct StampsView: View {
             .padding(.top, Space.s8)
             .padding(.bottom, Space.s24)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $detail) { StampDetail(stamp: $0) }
         .sheet(isPresented: $showJoin) {

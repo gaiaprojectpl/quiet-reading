@@ -63,7 +63,7 @@ struct ScreenScaffold<Content: View, Actions: View>: View {
                     page.frame(width: duo.fold.minX)
                     DuoIllustrationPage()
                 }
-                .background(theme.palette.bg.ignoresSafeArea())
+                .background(theme.backdrop.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
             } else {
                 page
@@ -96,10 +96,10 @@ struct ScreenScaffold<Content: View, Actions: View>: View {
                         .padding(.horizontal, Space.s20)
                         .padding(.top, Space.s12)
                         .padding(.bottom, duo.actionsBottom)
-                        .background(theme.palette.bg)
+                        .background(theme.palette.bgEnd)
                 }
             }
-            .background(theme.palette.bg.ignoresSafeArea())
+            .background(theme.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
     }

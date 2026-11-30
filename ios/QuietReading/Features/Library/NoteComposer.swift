@@ -85,7 +85,7 @@ struct NoteComposer: View {
             .padding(.top, Space.s12)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .gentleAnimation(mode)
         .presentationDetents([.large])
         .presentationCornerRadius(theme.radii.sheet)
@@ -335,7 +335,7 @@ struct HandwritingSheet: View {
             .padding(.top, Space.s12)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationCornerRadius(theme.radii.sheet)
     }

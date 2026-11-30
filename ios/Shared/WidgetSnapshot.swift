@@ -49,7 +49,7 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     var goal = 0
     var finishedThisYear = 0
     var year = Calendar.current.component(.year, from: .now)
-    var theme: ThemeID = .peachSage
+    var theme: ThemeID = .lamplight
     var forceHighContrast = false
     var isPlus = false
     var weekPages: [Int] = []

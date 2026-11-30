@@ -5,6 +5,7 @@ import SwiftData
 struct QuietReadingApp: App {
     init() {
         QsFonts.register()
+        ThemeStorage.migrateRenamedThemes()
         NotificationTaps.shared.register()
     }
 

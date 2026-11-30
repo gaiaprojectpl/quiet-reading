@@ -28,7 +28,7 @@ struct AddBookView: View {
         .padding(.bottom, QsLayout.actionsAboveBottomLine)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         // The sheet is only as tall as its content, so it sits at the bottom within thumb reach.
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)

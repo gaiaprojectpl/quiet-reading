@@ -45,11 +45,11 @@ import kotlinx.coroutines.launch
  * (sage, cream "q" with its ribbon tucked in), so there is no jump.
  * 0–400 ms the bookmark ribbon drops (gentle spring) · 400–750 ms "Quiet Reading" fades in and rises
  * while the q lifts · then sage fades into the app. Never waits for anything; any tap skips.
- * Reduce Motion: frame 1 cross-fades to the app in 200 ms. Brand colours are Peach & Sage on purpose.
+ * Reduce Motion: frame 1 cross-fades to the app in 200 ms. Brand colours are Lamplight on purpose.
  */
 @Composable
 fun SplashView(onFinished: () -> Unit) {
-    val brand = ThemeId.PeachSage.colors()
+    val brand = ThemeId.Lamplight.colors()
     val reduce = QsTheme.reduceMotion
     val ribbon = remember { Animatable(0f) }
     val name = remember { Animatable(0f) }
@@ -106,7 +106,7 @@ fun SplashView(onFinished: () -> Unit) {
         }
         Text(
             "Quiet Reading",
-            style = TextStyle(fontFamily = ThemeId.PeachSage.headFamily(), fontWeight = ThemeId.PeachSage.headFont().weight, fontSize = 30.sp),
+            style = TextStyle(fontFamily = ThemeId.Lamplight.headFamily(), fontWeight = ThemeId.Lamplight.headFont().weight, fontSize = 30.sp),
             color = brand.bg,
             modifier = Modifier
                 .offset(y = logo / 2 + QsSpace.s12 + QsSpace.s8 * (1 - name.value))

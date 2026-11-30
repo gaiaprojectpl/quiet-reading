@@ -80,7 +80,7 @@ object Widgets {
             goal = 24,
             finishedThisYear = 9,
             year = LocalDate.now().year,
-            theme = ThemeId.PeachSage,
+            theme = ThemeId.Lamplight,
             isPlus = true,
             weekPages = listOf(24, 0, 31, 18, 42, 0, 12),
             weekDays = (0L..6L).map { monday.plusDays(it) },
@@ -107,13 +107,13 @@ object Widgets {
         val books = env.library.books.first()
         val prefs = env.prefs
         val isPlus = prefs.get(Keys.plusUnlocked, false)
-        val chosen = ThemeId.entries.firstOrNull { it.name == prefs.get(Keys.theme, ThemeId.PeachSage.name) } ?: ThemeId.PeachSage
+        val chosen = ThemeId.entries.firstOrNull { it.name == prefs.get(Keys.theme, ThemeId.Lamplight.name) } ?: ThemeId.Lamplight
         val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val contrast = Build.VERSION.SDK_INT >= 34 && (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).contrast >= 0.5f
         val theme = when {
             prefs.get(Keys.forceHighContrast, false) || contrast -> ThemeId.HighContrast
             night -> ThemeId.Night
-            chosen.requiresPlus && !isPlus -> ThemeId.PeachSage
+            chosen.requiresPlus && !isPlus -> ThemeId.Lamplight
             else -> chosen
         }
         val reading = books.filter { it.status == ReadingStatus.Reading }.sortedByDescending { it.lastUpdated }

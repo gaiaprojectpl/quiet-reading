@@ -94,7 +94,7 @@ struct BookDetailView: View {
                     .padding(.horizontal, Space.s20)
                     .padding(.top, Space.s12)
                     .padding(.bottom, QsLayout.actionsAboveBottomLine)
-                    .background(theme.palette.bg)
+                    .background(theme.palette.bgEnd)
             } else if pinActions, tab == .notes {
                 addNoteButton
                     .padding(.horizontal, Space.s20)
@@ -109,7 +109,7 @@ struct BookDetailView: View {
                     .background(theme.palette.bg)
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $updating, onDismiss: {
             if let b = finishAfterSheet { finishAfterSheet = nil; finishing = b }
@@ -833,7 +833,7 @@ struct DuoEditorSplit: View {
                 bookPage
             }
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
     }
 
     private var field: some View {

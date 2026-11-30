@@ -10,16 +10,16 @@ struct PlusView: View {
     @Environment(PlusAccess.self) private var plus
     @Environment(NotificationCenterModel.self) private var notifications
     @Environment(Connectivity.self) private var connectivity
-    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .peachSage
+    @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .lamplight
 
-    @State private var pick: ThemeID = .clayCream
+    @State private var pick: ThemeID = .morningPages
     @State private var nothingToRestore = false
     @State private var showPrivacy = false
 
     private let themes: [(ThemeID, String)] = [
-        (.clayCream, String(localized: "Clay")),
-        (.blushIvory, String(localized: "Blush")),
-        (.lavenderMist, String(localized: "Lavender")),
+        (.morningPages, String(localized: "Morning Pages")),
+        (.seaGlass, String(localized: "Sea Glass")),
+        (.stoneInk, String(localized: "Stone & Ink")),
     ]
 
     var body: some View {
@@ -55,7 +55,7 @@ struct PlusView: View {
             .background(theme.palette.bg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .modifier(QsNotificationHost())
         // Flow 5 › Nothing to restore
         .alert("Nothing to restore", isPresented: $nothingToRestore) {

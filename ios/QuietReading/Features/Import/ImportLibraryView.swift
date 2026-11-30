@@ -63,7 +63,7 @@ struct ImportLibraryView: View {
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
             .background(theme.palette.bg)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .sheet(isPresented: $showLink) { GoodreadsLinkSheet(onStarted: { started = true }) }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             guard case .success(let url) = result else { return }

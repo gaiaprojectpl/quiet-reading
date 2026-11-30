@@ -364,7 +364,7 @@ struct TypeSearchView: View {
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
             .background(theme.palette.bg)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         // Offline, keep the keyboard closed so the calm message is readable.
         .onAppear { focused = connectivity.isOnline }
         .fullScreenCover(isPresented: $addingByHand) {
@@ -586,9 +586,9 @@ struct NoMatchView: View {
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s12)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
-            .background(theme.palette.bg)
+            .background(theme.palette.bgEnd)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .modifier(QsNotificationHost())
         .sheet(isPresented: $confirm) {
             ConfirmEditionSheet(candidates: Array(results.prefix(3)), photo: photo, onAdded: onDone)

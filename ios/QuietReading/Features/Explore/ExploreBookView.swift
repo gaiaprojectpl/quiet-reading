@@ -84,9 +84,9 @@ struct ExploreBookView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack { QsBackButton(title: LocalizedStringKey(backTitle)); Spacer() }
                 .padding(.horizontal, Space.s12)
-                .background(theme.palette.bg)
+                .background(theme.palette.bgEnd)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { companion.buttonHidden = true }
         .onDisappear { companion.buttonHidden = false }

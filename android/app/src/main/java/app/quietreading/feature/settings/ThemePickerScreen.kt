@@ -63,10 +63,10 @@ fun ThemePickerScreen(onBack: () -> Unit) {
     val c = QsTheme.colors
     val notifier = LocalNotifier.current
     val haptics = LocalHapticFeedback.current
-    val (themeRaw, setTheme) = rememberPref(Keys.theme, ThemeId.PeachSage.name)
+    val (themeRaw, setTheme) = rememberPref(Keys.theme, ThemeId.Lamplight.name)
     val (forceHC, setForceHC) = rememberPref(Keys.forceHighContrast, false)
     val (plus, _) = rememberPref(Keys.plusUnlocked, false)
-    val chosen = ThemeId.entries.firstOrNull { it.name == themeRaw } ?: ThemeId.PeachSage
+    val chosen = ThemeId.entries.firstOrNull { it.name == themeRaw } ?: ThemeId.Lamplight
 
     fun card(id: ThemeId): @Composable (Modifier) -> Unit = { m ->
         val locked = id.requiresPlus && !plus
@@ -80,14 +80,14 @@ fun ThemePickerScreen(onBack: () -> Unit) {
     FlowScreen("App theme", onBack = onBack, backLabel = "Settings") {
         SectionLabel("Free")
         Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
-            card(ThemeId.PeachSage)(Modifier.weight(1f))
+            card(ThemeId.Lamplight)(Modifier.weight(1f))
             Spacer(Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4), modifier = Modifier.padding(top = QsSpace.s8)) {
             SectionLabel("Plus")
             QsIcon(R.drawable.ic_qs_crown, tint = c.ink2, size = QsSize.iconS - 2.dp)
         }
-        val plusThemes = listOf(ThemeId.ClayCream, ThemeId.BlushIvory, ThemeId.LavenderMist)
+        val plusThemes = listOf(ThemeId.MorningPages, ThemeId.SeaGlass, ThemeId.StoneInk)
         plusThemes.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
                 pair.forEach { card(it)(Modifier.weight(1f)) }

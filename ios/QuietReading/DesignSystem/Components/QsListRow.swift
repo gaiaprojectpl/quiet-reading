@@ -6,7 +6,7 @@ struct QsListRow: View {
     let icon: String
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
-    /// Current value shown before the chevron ("Peach & Sage", "30 books").
+    /// Current value shown before the chevron ("Lamplight", "30 books").
     var value: String? = nil
     /// nil = information only: no chevron, not tappable.
     var action: (() -> Void)?

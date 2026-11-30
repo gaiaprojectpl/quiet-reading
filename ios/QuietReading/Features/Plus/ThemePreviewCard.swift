@@ -72,8 +72,8 @@ struct ThemePreviewCard: View {
 
 #Preview {
     HStack {
-        ThemePreviewCard(id: .peachSage, title: "Peach & Sage", isSelected: true)
-        ThemePreviewCard(id: .clayCream, title: "Clay & Cream", isLocked: true)
+        ThemePreviewCard(id: .lamplight, title: "Lamplight", isSelected: true)
+        ThemePreviewCard(id: .morningPages, title: "Morning Pages", isLocked: true)
     }
     .padding()
 }

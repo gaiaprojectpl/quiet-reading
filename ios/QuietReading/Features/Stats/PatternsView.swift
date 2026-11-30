@@ -36,7 +36,7 @@ struct PatternsView: View {
             .padding(.bottom, Space.s24)
             .gentleAnimation(range)
         }
-        .background(theme.palette.bg.ignoresSafeArea())
+        .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
 

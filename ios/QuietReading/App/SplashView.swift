@@ -5,7 +5,7 @@ import SwiftUI
 /// 0–400 ms the bookmark ribbon drops (spring, gentle overshoot) · 400–750 ms "Quiet Reading" fades in
 /// and rises 8 pt while the q lifts · 750–1100 ms sage fades into the app. Never waits for anything;
 /// any tap skips. Reduce Motion: frame 1 cross-fades to the app in 200 ms.
-/// Brand colours are Peach & Sage on purpose: the launch screen can't know the reader's theme.
+/// Brand colours are Lamplight on purpose: the launch screen can't know the reader's theme.
 struct SplashView: View {
     let onFinished: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,7 +13,7 @@ struct SplashView: View {
     @State private var nameShown = false
     @State private var fading = false
 
-    private let brand = ThemeID.peachSage.palette
+    private let brand = ThemeID.lamplight.palette
     /// Same size as the launch screen image (LaunchLogo, 192 pt artboard; the q is ~57 pt wide).
     private let logo: CGFloat = 192
 
@@ -28,7 +28,7 @@ struct SplashView: View {
             // The q lifts a little to make room for the name.
             .offset(y: nameShown ? -Space.s24 : 0)
             Text("Quiet Reading")
-                .font(ThemeID.peachSage.headline(30, relativeTo: .title))
+                .font(ThemeID.lamplight.headline(30, relativeTo: .title))
                 .foregroundStyle(brand.bg)
                 .opacity(nameShown ? 1 : 0)
                 .offset(y: logo / 2 + Space.s12 + (nameShown ? 0 : Space.s8))

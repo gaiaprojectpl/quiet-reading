@@ -65,7 +65,7 @@ struct ExploreView: View {
             #endif
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(theme.palette.bg.ignoresSafeArea())
+            .background(theme.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ExploreBook.self) { ExploreBookView(book: $0) }
             .navigationDestination(for: ExploreAuthor.self) { ExploreAuthorView(author: $0) }
