@@ -9,7 +9,11 @@ nonisolated enum QsSystemColor {
     static let onCamera = Color.white                                                // c/system/onCamera
 }
 
-enum AddMode: Hashable { case cover, barcode, type }
+enum AddMode: Hashable {
+    case cover, barcode, type
+    /// Many books from one photo of a shelf (ShelfScanFlow).
+    case shelf
+}
 
 /// Flow 2 · Add a book: Photograph the cover / Scan the barcode / Type → Is this the book? → Added.
 struct AddFlow: View {

@@ -320,7 +320,7 @@ struct BookDetailView: View {
                 timerRow
                 if !pinActions { actions }
             }
-        } else if book.status == .toRead, !pinActions {
+        } else if book.status == .toRead || book.status == .unsorted, !pinActions {
             actions
         }
     }
@@ -367,7 +367,7 @@ struct BookDetailView: View {
         }
     }
 
-    private var hasActions: Bool { book.status == .reading || book.status == .toRead }
+    private var hasActions: Bool { book.status == .reading || book.status == .toRead || book.status == .unsorted }
 
     @ViewBuilder private var actions: some View {
         if book.status == .reading {
@@ -379,6 +379,10 @@ struct BookDetailView: View {
             }
         } else if book.status == .toRead {
             Button("Start reading") { move(to: .reading) }
+                .buttonStyle(QsButtonStyle(priority: .primary))
+        } else if book.status == .unsorted {
+            // From a bookshelf scan: the one thing to do is say where it belongs.
+            Button("Move to shelf") { showMove = true }
                 .buttonStyle(QsButtonStyle(priority: .primary))
         }
     }
@@ -788,13 +792,15 @@ extension Book {
     /// Moves the book to a shelf and returns a closure that puts everything back (for Undo).
     func move(to newStatus: ReadingStatus) -> () -> Void {
         let previous = (status, dateFinished, currentPage, lastUpdated)
+        let wasUnsorted = status == .unsorted
         status = newStatus
         lastUpdated = .now
         switch newStatus {
         case .read:
-            dateFinished = dateFinished ?? .now
+            // A scanned book read long ago: no made-up "Finished today".
+            if !wasUnsorted { dateFinished = dateFinished ?? .now }
             if let pageCount { currentPage = pageCount }
-        case .reading, .toRead, .stopped:
+        case .reading, .toRead, .stopped, .unsorted:
             break
         }
         return { [weak self] in

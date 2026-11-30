@@ -4,6 +4,9 @@ import SwiftData
 /// Where a book is on the reader's shelf.
 nonisolated enum ReadingStatus: String, Codable, CaseIterable, Sendable {
     case reading, toRead, read, stopped
+    /// Owned, but the reader hasn't said where it belongs yet (Add › Scan a bookshelf, Kaja 30 Nov).
+    /// Only in Library › All; stats, goals, widgets and Astrid's suggestions leave these books alone.
+    case unsorted
 }
 
 nonisolated extension ReadingStatus {
@@ -16,6 +19,7 @@ nonisolated extension ReadingStatus {
         case .toRead: String(localized: "Want to read")
         case .read: String(localized: "Finished")
         case .stopped: String(localized: "Didn’t finish")
+        case .unsorted: String(localized: "Not sorted yet")
         }
     }
 
@@ -30,6 +34,7 @@ nonisolated extension ReadingStatus {
         case .toRead: "qs.heart"
         case .read: "qs.check"
         case .stopped: "qs.moon"
+        case .unsorted: "qs.library"
         }
     }
 }

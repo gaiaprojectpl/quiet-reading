@@ -119,6 +119,7 @@ struct ExploreAuthorView: View {
                 ForEach(books) { b in
                     Button { openBook = b } label: { ResultRow(book: b, shelfLabel: shelfLabel(b)) }
                         .buttonStyle(.plain)
+                        .exploreAddMenu(b)
                 }
             }
         }

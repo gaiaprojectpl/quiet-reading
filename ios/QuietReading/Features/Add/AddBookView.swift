@@ -19,6 +19,8 @@ struct AddBookView: View {
                           subtitle: "Read on your phone, nothing uploaded") { choose(.cover) }
                 QsListRow(icon: "qs.barcode", title: "Scan the barcode") { choose(.barcode) }
                 QsListRow(icon: "qs.search", title: "Search by title or author") { choose(.type) }
+                QsListRow(icon: "qs.scan", title: "Scan a bookshelf",
+                          subtitle: "Many books from one photo") { choose(.shelf) }
             }
         }
         .padding(.horizontal, Space.s20)

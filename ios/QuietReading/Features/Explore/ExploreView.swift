@@ -223,6 +223,7 @@ struct ExploreView: View {
                     ForEach(shelf.books) { b in
                         NavigationLink(value: b) { CoverTile(book: b, width: Self.tile) }
                             .buttonStyle(QsPressStyle())
+                            .exploreAddMenu(b)
                     }
                 }
             }
@@ -414,6 +415,7 @@ struct ExploreView: View {
                 ForEach(results) { b in
                     NavigationLink(value: b) { ResultRow(book: b, shelfLabel: shelfLabel(b)) }
                         .buttonStyle(.plain)
+                        .exploreAddMenu(b)
                         .onAppear { if b.id == results.last?.id { Task { await loadMore() } } }
                 }
                 if loadingMore { ProgressView().padding(Space.s16) }

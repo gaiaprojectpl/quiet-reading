@@ -216,7 +216,8 @@ struct ExploreBookView: View {
 /// Puts an Explore book on the shelf (saved straight away; the cover downloads in the background).
 enum ExploreAdder {
     nonisolated static func key(title: String, author: String) -> String {
-        let t = title.lowercased().filter { $0.isLetter || $0.isNumber }
+        // "Pride & Prejudice" and "Pride and Prejudice" are the same book.
+        let t = title.lowercased().replacingOccurrences(of: "&", with: "and").filter { $0.isLetter || $0.isNumber }
         let a = (author.components(separatedBy: ",").first ?? author).lowercased().filter { $0.isLetter }
         return "\(t)|\(a)"
     }
@@ -225,8 +226,12 @@ enum ExploreAdder {
         let book = Book(title: b.title, author: b.author, isbn: b.isbn, pageCount: b.pages, status: status, source: .manual)
         context.insert(book)
         try? context.save()
-        let title = status == .reading ? String(localized: "Added to Reading now") : String(localized: "Added to Want to read")
-        let where_ = status == .reading ? String(localized: "It’s on Home now.") : String(localized: "Find it in Library › Want to read.")
+        let title: String, where_: String
+        switch status {
+        case .reading: (title, where_) = (String(localized: "Added to Reading now"), String(localized: "It’s on Home now."))
+        case .read: (title, where_) = (String(localized: "Added to Finished"), String(localized: "Find it in Library › Finished."))
+        default: (title, where_) = (String(localized: "Added to Want to read"), String(localized: "Find it in Library › Want to read."))
+        }
         notifications.show(title, message: where_, actionTitle: String(localized: "Undo")) {
             context.delete(book)
             try? context.save()
@@ -249,4 +254,39 @@ enum ExploreAdder {
             try? context.save()
         }
     }
+}
+
+/// Long press on a book in Explore (Kaja, 30 Nov): put it on a shelf without opening it.
+/// Books already on the reader's shelf say so instead.
+struct ExploreAddMenu: ViewModifier {
+    let book: ExploreBook
+    @Environment(\.modelContext) private var context
+    @Environment(NotificationCenterModel.self) private var notifications
+    @Query private var shelf: [Book]
+
+    func body(content: Content) -> some View {
+        let key = ExploreAdder.key(title: book.title, author: book.author)
+        let mine = shelf.first { ExploreAdder.key(title: $0.title, author: $0.author) == key }
+        content.contextMenu {
+            if let mine {
+                Text("On your shelf: \(mine.status.shelfName)")
+            } else {
+                Section("Add to shelf") {
+                    Button { ExploreAdder.add(book, status: .toRead, context: context, notifications: notifications) } label: {
+                        Label("Want to read", image: ReadingStatus.toRead.icon)
+                    }
+                    Button { ExploreAdder.add(book, status: .reading, context: context, notifications: notifications) } label: {
+                        Label("I’m reading it", image: ReadingStatus.reading.icon)
+                    }
+                    Button { ExploreAdder.add(book, status: .read, context: context, notifications: notifications) } label: {
+                        Label("I’ve read it", image: ReadingStatus.read.icon)
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func exploreAddMenu(_ book: ExploreBook) -> some View { modifier(ExploreAddMenu(book: book)) }
 }

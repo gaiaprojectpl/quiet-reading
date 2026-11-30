@@ -124,6 +124,8 @@ final class WidgetRouter {
     var showSettings = false
     /// Duo open: a book tapped in Astrid's chat opens on the left page.
     var openBookInPlace: Book?
+    /// After a bookshelf scan: open Library › All, where the new books wait to be sorted.
+    var openLibraryAll = false
 
     func handle(_ url: URL) {
         guard url.scheme == "quietreading" else { return }

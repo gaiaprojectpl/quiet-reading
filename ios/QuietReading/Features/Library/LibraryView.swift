@@ -6,12 +6,14 @@ import SwiftData
 struct LibraryView: View {
     var onAddBook: () -> Void = {}
     var onImport: () -> Void = {}
-    /// Opens a specific shelf (e.g. Home › Up next › See all → Want to read).
+    /// Opens a specific shelf (e.g. Home › Up next › See all → Want to read). `.unsorted` opens All.
     var requestedShelf: Binding<ReadingStatus?> = .constant(nil)
 
     @Environment(\.theme) private var theme
     @Environment(\.duoLayout) private var duo
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.modelContext) private var context
+    @Environment(NotificationCenterModel.self) private var notifications
     @Query private var books: [Book]
 
     @State private var shelf: ReadingStatus = .reading
@@ -145,6 +147,9 @@ struct LibraryView: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.s8) {
+                    // All: every book you own, including ones not sorted onto a shelf yet (Kaja, 30 Nov).
+                    QsChip(title: "\(String(localized: "All")) \(books.count)", isSelected: shelf == .unsorted) { shelf = .unsorted }
+                        .id(ReadingStatus.unsorted)
                     ForEach(ReadingStatus.shelves, id: \.self) { s in
                         QsChip(title: "\(s.shelfName) \(count(s))", isSelected: shelf == s) { shelf = s }
                             .id(s)
@@ -175,8 +180,17 @@ struct LibraryView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s12, alignment: .top), count: 3),
                       alignment: .leading, spacing: Space.s16) {
                 ForEach(visible) { book in
-                    Button { open(book) } label: { LibraryTile(book: book) }
+                    Button { open(book) } label: { LibraryTile(book: book, showsShelf: shelf == .unsorted) }
                         .buttonStyle(QsPressStyle())
+                        // Long press: move it to another shelf without opening it.
+                        .contextMenu {
+                            Section("Move to shelf") {
+                                ForEach(ReadingStatus.shelves.filter { $0 != book.status }, id: \.self) { s in
+                                    Button { move(book, to: s) } label: { Label(s.shelfName, image: s.icon) }
+                                }
+                            }
+                            Button { open(book) } label: { Label("Open book", image: "qs.book") }
+                        }
                 }
             }
             .transition(.opacity)
@@ -228,11 +242,21 @@ struct LibraryView: View {
 
     // MARK: Data
 
-    private func count(_ s: ReadingStatus) -> Int { books.filter { $0.status == s }.count }
+    private func count(_ s: ReadingStatus) -> Int { s == .unsorted ? books.count : books.filter { $0.status == s }.count }
+
+    private func move(_ book: Book, to s: ReadingStatus) {
+        let undo = book.move(to: s)
+        try? context.save()
+        notifications.show(String(localized: "Moved to \(s.shelfName)"), message: String(localized: "“\(book.title)” is on its new shelf."),
+                           kind: .info, actionTitle: String(localized: "Undo")) { [context] in
+            undo()
+            try? context.save()
+        }
+    }
 
     private var visibleBooks: [Book] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return filter.apply(to: books.filter { $0.status == shelf })
+        return filter.apply(to: shelf == .unsorted ? books : books.filter { $0.status == shelf })
             .filter { q.isEmpty || $0.title.lowercased().contains(q) || $0.author.lowercased().contains(q) }
     }
 
@@ -253,6 +277,8 @@ struct LibraryView: View {
 /// Figma: Books › Book grid cell. Cover, title, then progress (reading) or ★ rating.
 private struct LibraryTile: View {
     let book: Book
+    /// In All: books not sorted onto a shelf yet get a small "Not sorted yet" tag.
+    var showsShelf = false
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -263,7 +289,12 @@ private struct LibraryTile: View {
                 .foregroundStyle(theme.palette.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-            if book.status == .reading, let progress = book.progress, book.currentPage > 0 {
+            if showsShelf && book.status == .unsorted {
+                Text("Not sorted yet")
+                    .font(.caption2.weight(.medium)).foregroundStyle(theme.palette.accentInk)
+                    .padding(.horizontal, Space.s8).padding(.vertical, Space.s2)
+                    .background(theme.palette.soft, in: Capsule())
+            } else if book.status == .reading, let progress = book.progress, book.currentPage > 0 {
                 QsProgressBar(value: progress, size: .s)
             } else if let stars = book.stars ?? book.rating.map(Double.init) {
                 Text("★ \(stars.formatted())")
@@ -272,8 +303,9 @@ private struct LibraryTile: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(book.title), \(book.author)"))
+        .accessibilityLabel(Text(showsShelf && book.status == .unsorted ? "\(book.title), \(book.author), not sorted yet" : "\(book.title), \(book.author)"))
         .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Touch and hold to move it to a shelf")
     }
 }
 
@@ -289,6 +321,7 @@ private struct EmptyShelf: View {
         case .toRead: "Books you’d like to read one day land here."
         case .read: "Finished books gather here, one by one."
         case .stopped: "Books you stop reading land here. No judgement, just a quiet shelf."
+        case .unsorted: "Every book you own shows up here."
         }
     }
 
@@ -402,7 +435,7 @@ private struct SortFilterSheet: View {
         return base + used.subtracting(base).sorted()
     }
 
-    private var resultCount: Int { draft.apply(to: books.filter { $0.status == shelf }).count }
+    private var resultCount: Int { draft.apply(to: shelf == .unsorted ? books : books.filter { $0.status == shelf }).count }
 
     var body: some View {
         ScrollView {

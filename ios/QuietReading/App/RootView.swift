@@ -212,9 +212,17 @@ private struct MainTabs: View {
         }
         .fullScreenCover(isPresented: $showImport) { ImportLibraryView().duoCover() }
         .fullScreenCover(item: $addFlow) { item in
-            AddFlow(mode: item.mode)
-                .modifier(QsNotificationHost())
-                .duoCover()
+            Group {
+                if item.mode == .shelf { ShelfScanFlow() } else { AddFlow(mode: item.mode) }
+            }
+            .modifier(QsNotificationHost())
+            .duoCover()
+        }
+        .onChange(of: router.openLibraryAll) { _, on in
+            guard on else { return }
+            router.openLibraryAll = false
+            libraryShelf = .unsorted   // Library › All
+            tab = .library
         }
         #if DEBUG
         // Test builds only: `-qsOpen library` or `-qsOpen add` opens a tab or the Add sheet.
@@ -228,6 +236,7 @@ private struct MainTabs: View {
             case "add": showAdd = true
             case "addtype": addFlow = AddFlowItem(mode: .type)
             case "addcover": addFlow = AddFlowItem(mode: .cover)
+            case "addshelf": addFlow = AddFlowItem(mode: .shelf)
             case "plus": plus.showPaywall = true
             case "companion": companion.isOpen = true
             case "preview": plus.previewTheme = .clayCream
