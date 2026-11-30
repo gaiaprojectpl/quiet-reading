@@ -554,6 +554,12 @@ struct CompanionChatView: View {
     }
 
     private func ask(_ text: String) {
+        // "Would you like to add it to your Want to read?" → "Yes please": add it, no new search.
+        if companion.phase == .idle, CompanionConversation.classify(text) == .yes, let (pick, m) = companion.pendingAdd {
+            add(pick, from: m)
+            companion.confirmAdd(text.trimmingCharacters(in: .whitespacesAndNewlines), title: pick.title)
+            return
+        }
         companion.send(text, books: books, goal: goal)
     }
 

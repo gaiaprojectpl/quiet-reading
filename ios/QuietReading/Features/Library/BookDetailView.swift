@@ -546,8 +546,10 @@ struct BookDetailView: View {
 
     private var infoCard: some View {
         QsListCard {
-            QsListRow(icon: "qs.calendar", title: "Started",
-                      subtitle: LocalizedStringKey(book.startedDate.formatted(.dateTime.day().month(.wide))))
+            if let started = book.startedDateIfKnown {
+                QsListRow(icon: "qs.calendar", title: "Started",
+                          subtitle: LocalizedStringKey(started.formatted(.dateTime.day().month(.wide))))
+            }
             if book.status == .read, let finished = book.dateFinished {
                 QsListRow(icon: "qs.check", title: "Finished", subtitle: LocalizedStringKey(finishedLine(finished)))
             }

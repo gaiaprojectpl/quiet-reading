@@ -170,7 +170,7 @@ struct ExploreView: View {
         enum SeeAll: Equatable { case genre(ExploreGenre, recent: Bool), recent }
         let id: String
         let title: String
-        let seeAll: SeeAll?
+        var seeAll: SeeAll?
         var books: [ExploreBook] = []
         var state: LoadState = .loading
     }
@@ -294,15 +294,13 @@ struct ExploreView: View {
         guard force || shelves.isEmpty else { return }
         let keys = shelfKeys
         let recent = shelf.filter { $0.status != .toRead }.max { $0.lastUpdated < $1.lastUpdated }
-        let found: (genres: [ExploreGenre], year: Int?) = if let recent { await ExploreCatalog.genres(title: recent.title, author: recent.author) } else { ([], nil) }
-        let recentGenre = found.genres.first { $0 != .classics && $0 != .nonFiction }
-        // A classic (before 1950) leads to more classics of that kind, not this year's bestsellers.
-        let becauseGenres: Set<ExploreGenre> = recentGenre.map { (found.year ?? 2000) < 1950 ? [$0, .classics] : [$0] } ?? []
-        let newIn: [ExploreGenre] = Array([ExploreGenre.fantasy, .romance, .mystery, .scienceFiction, .literary].filter { g in g != recentGenre }.prefix(3))
+        let newIn: [ExploreGenre] = [.fantasy, .romance, .mystery, .scienceFiction]
 
+        // Every shelf shows its skeleton straight away; "Because you read" works out its genre while the others load
+        // (looking it up first left the page blank for up to a minute when Open Library was slow).
         var plan: [BrowseShelf] = [BrowseShelf(id: "trending", title: String(localized: "Trending this week"), seeAll: nil)]
-        if let recent, let g = recentGenre {
-            plan.append(BrowseShelf(id: "because", title: String(localized: "Because you read \(recent.title)"), seeAll: .genre(g, recent: false)))
+        if let recent {
+            plan.append(BrowseShelf(id: "because", title: String(localized: "Because you read \(recent.title)"), seeAll: nil))
         }
         plan.append(BrowseShelf(id: "popular", title: String(localized: "Popular lately"), seeAll: .recent))
         plan += newIn.map { BrowseShelf(id: "new-\($0.rawValue)", title: String(localized: "New in \($0.title.lowercased())"), seeAll: .genre($0, recent: true)) }
@@ -313,27 +311,36 @@ struct ExploreView: View {
         let slow = Task { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled, browseState == .loading { browseState = .slow } }
         defer { slow.cancel() }
         let reading = recent.map { ExploreAdder.key(title: $0.title, author: $0.author) }
-        await withTaskGroup(of: (String, Result<[ExploreBook], Error>).self) { group in
+        let recentTitle = recent?.title, recentAuthor = recent?.author
+        await withTaskGroup(of: (String, Result<[ExploreBook], Error>, ExploreGenre?).self) { group in
             for (i, s) in plan.enumerated() {
                 group.addTask {
                     try? await Task.sleep(for: .milliseconds(250 * i))
                     do {
+                        var genre: ExploreGenre?
                         let books: [ExploreBook]
                         switch s.id {
                         case "trending": books = try await ExploreCatalog.trending(excluding: keys)
                         case "popular": books = try await ExploreCatalog.shelf(ExploreFilters(), since: 2015, excluding: keys)
-                        case "because": books = try await ExploreCatalog.shelf(ExploreFilters(genres: becauseGenres), excluding: keys.union([reading].compactMap { $0 }))
+                        case "because":
+                            let found = await ExploreCatalog.genres(title: recentTitle ?? "", author: recentAuthor ?? "")
+                            guard let g = found.genres.first(where: { $0 != .classics && $0 != .nonFiction }) else { return (s.id, .success([]), nil) }
+                            genre = g
+                            // A classic (before 1950) leads to more classics of that kind, not this year's bestsellers.
+                            let genres: Set<ExploreGenre> = (found.year ?? 2000) < 1950 ? [g, .classics] : [g]
+                            books = try await ExploreCatalog.shelf(ExploreFilters(genres: genres), excluding: keys.union([reading].compactMap { $0 }))
                         case "classics": books = try await ExploreCatalog.shelf(ExploreFilters(genres: [.classics]), excluding: keys)
                         default:
                             let g = ExploreGenre(rawValue: String(s.id.dropFirst(4))) ?? .fantasy
                             books = try await ExploreCatalog.shelf(ExploreFilters(genres: [g]), since: 2015, excluding: keys)
                         }
-                        return (s.id, .success(books))
-                    } catch { return (s.id, .failure(error)) }
+                        return (s.id, .success(books), genre)
+                    } catch { return (s.id, .failure(error), nil) }
                 }
             }
-            for await (id, result) in group {
+            for await (id, result, genre) in group {
                 guard let i = shelves.firstIndex(where: { $0.id == id }) else { continue }
+                if let genre { shelves[i].seeAll = .genre(genre, recent: false) }
                 switch result {
                 case .success(let books):
                     shelves[i].books = books

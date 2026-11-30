@@ -110,7 +110,10 @@ struct EditBookView: View {
     private func loadCovers() async {
         let results = await BookSearch.search("\(book.title) \(book.author)")
         let key = book.title.lowercased().filter(\.isLetter).prefix(10)
-        covers = Array(results.filter { $0.coverURL != nil && $0.title.lowercased().filter(\.isLetter).hasPrefix(key) }.prefix(8))
+        covers = Array(results.filter {
+            $0.coverURL != nil && $0.title.lowercased().filter(\.isLetter).hasPrefix(key)
+                && !BookSearch.isStudyGuide(title: $0.title, author: $0.author, of: book.author)
+        }.prefix(8))
         loadingCovers = false
     }
 

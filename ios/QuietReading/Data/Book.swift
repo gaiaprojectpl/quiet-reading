@@ -157,6 +157,13 @@ final class Book {
         sessions.map(\.date).min() ?? dateAdded
     }
 
+    /// The start date only when it makes sense: an imported book is added long after it was finished,
+    /// so "Started 28 November" next to "Finished 2 October" is hidden instead of shown wrong.
+    var startedDateIfKnown: Date? {
+        guard let finished = dateFinished else { return startedDate }
+        return startedDate <= finished ? startedDate : nil
+    }
+
     var sourceLabel: String {
         switch BookSource(rawValue: sourceRaw) ?? .manual {
         case .goodreads: String(localized: "Goodreads")

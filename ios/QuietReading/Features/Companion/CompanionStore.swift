@@ -33,6 +33,8 @@ struct CompanionMessage: Identifiable, Codable, Equatable {
     var offersBooks: Bool? = nil
     /// Astrid asked her one question before suggesting ("cosy, or a bit more adventure?").
     var askedPreference: Bool? = nil
+    /// Astrid asked "Would you like to add it to your Want to read?" about her one card: a typed yes adds it.
+    var offersAdd: Bool? = nil
 }
 
 /// A real book suggested inside an answer (Chat book card). Always from the catalogue.
@@ -91,6 +93,20 @@ final class CompanionStore {
         guard !question.isEmpty, phase == .idle else { return }
         messages.append(CompanionMessage(role: .me, text: question))
         run(question, books: books, goal: goal)
+    }
+
+    /// The card a typed "yes" would add: Astrid's last answer asked to add its one open card.
+    var pendingAdd: (CompanionPick, CompanionMessage)? {
+        guard let last = messages.last, last.role == .companion, last.offersAdd == true,
+              last.picks.count == 1, let pick = last.picks.first, pick.state == .open else { return nil }
+        return (pick, last)
+    }
+
+    /// "Yes" to adding her one card: the reader's words, then a short thank-you (the view saves the book).
+    func confirmAdd(_ text: String, title: String) {
+        messages.append(CompanionMessage(role: .me, text: text))
+        messages.append(CompanionMessage(role: .companion, text: String(localized: "Lovely choice. *\(title)* is waiting on your Want to read list.")))
+        save()
     }
 
     /// "Not sent · Tap to try again".

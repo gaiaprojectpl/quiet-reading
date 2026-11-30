@@ -15,6 +15,19 @@ nonisolated struct BookCandidate: Identifiable, Hashable, Sendable {
 /// Finds books online: Google Books first (editions, languages, covers), Open Library as a fallback.
 /// Runs without an API key (fine for personal use; a key or a small server comes before release).
 nonisolated enum BookSearch {
+    /// Study guides and summaries about a book (SparkNotes, CliffsNotes, York Notes…), not the book itself.
+    static func isStudyGuide(title: String, author: String, of bookAuthor: String? = nil) -> Bool {
+        let t = (title + " " + author).lowercased()
+        let words = ["sparknotes", "spark notes", "cliffsnotes", "cliffs notes", "york notes", "study guide", "summary of", "summary & analysis",
+                     "summary and analysis", "analysis of", "a guide to", "notes on", "teacher's guide", "reader's guide", "literature guide",
+                     "bookrags", "gradesaver", "shmoop", "litcharts", "quicklet", "maxnotes", "barron's book notes", "monarch notes", "workbook"]
+        if words.contains(where: { t.contains($0) }) { return true }
+        // A different author entirely (the guide's writer), when we know who wrote the book.
+        if let bookAuthor, let surname = bookAuthor.components(separatedBy: ",").first?.split(separator: " ").last?.lowercased(),
+           surname.count > 2, !author.isEmpty, !author.lowercased().contains(surname) { return true }
+        return false
+    }
+
     static func search(_ query: String) async -> [BookCandidate] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return [] }

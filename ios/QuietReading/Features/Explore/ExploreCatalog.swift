@@ -19,6 +19,8 @@ nonisolated struct ExploreBook: Identifiable, Hashable, Sendable {
     let subjects: [String]
     /// Open Library author keys ("OL23919A"), same order as the names.
     var authorKeys: [String] = []
+    /// Whether Open Library has an English edition (nil = it doesn't say).
+    var englishEdition: Bool? = nil
 
     /// The first author, as a page to open.
     var firstAuthor: ExploreAuthor? {
@@ -98,9 +100,9 @@ nonisolated enum ExploreGenre: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .fantasy: "subject:fantasy"
         case .romance: "subject:romance"
-        case .mystery: "subject:mystery"
+        case .mystery: "(subject:mystery -subject:fantasy)"
         case .thriller: "subject:thriller"
-        case .scienceFiction: "subject_key:science_fiction"
+        case .scienceFiction: "(subject_key:science_fiction -subject:fantasy -subject:horror)"
         case .literary: "subject:\"literary fiction\""
         case .historical: "subject_key:historical_fiction"
         case .cosyMystery: "subject:\"cozy mysteries\""
@@ -200,7 +202,8 @@ nonisolated enum ExploreError: Error, Sendable { case offline, failed }
 nonisolated enum ExploreCatalog {
     struct Page: Sendable { let books: [ExploreBook]; let total: Int }
 
-    private static let fields = "key,title,author_name,author_key,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject"
+    /// `editions` = the best English edition (with `lang=en`): its title replaces an original-language work title.
+    private static let fields = "key,title,author_name,author_key,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject,editions,editions.title,editions.language,editions.cover_i"
 
     /// One page of results (20). `text` can be a title, author or ISBN.
     static func search(text: String, filters: ExploreFilters, sort: ExploreSort, page: Int = 1, limit: Int = 20) async throws -> Page {
@@ -296,6 +299,11 @@ nonisolated enum ExploreCatalog {
         var seen = keys
         return books.filter { b in
             !b.title.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value > 0x024F }
+                && b.englishEdition != false      // shelves show books an English reader can get
+                // A modern book still listed under its original-language title ("Cadáver exquisito"): Open Library
+                // often has no English edition title for it, so it stays out of the shelves (search still finds it).
+                && !((b.year ?? 0) >= 1950 && b.title.lowercased().contains { "áàâãäåçéèêëíìîïñóòôõöúùûüýÿøæœ".contains($0) })
+                && !BookSearch.isStudyGuide(title: b.title, author: b.author)
                 && b.coverID != nil
                 && seen.insert(ExploreAdder.key(title: b.title, author: b.author)).inserted
         }.prefix(count).map { $0 }
@@ -335,7 +343,9 @@ nonisolated enum ExploreCatalog {
     /// "Book 2 of The Expanse": the series from Wikidata (by the Open Library work), nil when it isn't in one.
     static func seriesLine(for book: ExploreBook) async -> String? {
         let olid = book.id.components(separatedBy: "/").last ?? book.id
-        guard let s = await WorkIndex.series(for: [olid])[olid] else { return nil }
+        var found = await WorkIndex.series(for: [olid])[olid]
+        if found == nil { found = await WorkIndex.series(title: book.title, author: book.author) }
+        guard let s = found else { return nil }
         guard let n = s.number else { return String(localized: "Part of \(s.name)") }
         return String(localized: "Book \(n.formatted(.number.precision(.fractionLength(0...1)))) of \(s.name)")
     }
@@ -367,19 +377,28 @@ nonisolated enum ExploreCatalog {
     // MARK: Helpers
 
     private static func book(_ doc: [String: Any]) -> ExploreBook? {
-        guard let key = doc["key"] as? String, let title = doc["title"] as? String else { return nil }
+        guard let key = doc["key"] as? String, var title = doc["title"] as? String else { return nil }
         let isbns = (doc["isbn"] as? [String]) ?? []
+        // "La sombra del viento" → "The Shadow of the Wind": the English edition's title, when there is one.
+        let edition = ((doc["editions"] as? [String: Any])?["docs"] as? [[String: Any]])?.first
+        let languages = (edition?["language"] as? [String]) ?? []
+        var cover = doc["cover_i"] as? Int
+        if languages.contains("eng"), let english = edition?["title"] as? String, !english.isEmpty {
+            title = english
+            if let c = edition?["cover_i"] as? Int { cover = c }   // the English cover with the English title
+        }
         return ExploreBook(
             id: key, title: title,
             author: ((doc["author_name"] as? [String]) ?? []).prefix(2).map(latinName).joined(separator: ", "),
             year: doc["first_publish_year"] as? Int,
             pages: doc["number_of_pages_median"] as? Int,
-            coverID: doc["cover_i"] as? Int,
+            coverID: cover,
             isbn: isbns.first { $0.hasPrefix("978") } ?? isbns.first,
             rating: doc["ratings_average"] as? Double,
             ratingsCount: doc["ratings_count"] as? Int,
             subjects: Array(((doc["subject"] as? [String]) ?? []).prefix(40)),
-            authorKeys: Array(((doc["author_key"] as? [String]) ?? []).prefix(2)))
+            authorKeys: Array(((doc["author_key"] as? [String]) ?? []).prefix(2)),
+            englishEdition: languages.isEmpty ? nil : languages.contains("eng"))
     }
 
     /// "孙武 (Sun Tzu)" → "Sun Tzu": the app is English, so prefer the Latin form when there is one.

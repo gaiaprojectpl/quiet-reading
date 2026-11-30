@@ -64,6 +64,30 @@ nonisolated enum WorkIndex {
         return out
     }
 
+    /// Fallback when Wikidata links the series to another Open Library record of the same book
+    /// (The Fellowship of the Ring): find the book by its English title and the author's surname.
+    static func series(title: String, author: String) async -> Series? {
+        let clean = title.replacingOccurrences(of: "\"", with: "").replacingOccurrences(of: "\\", with: "")
+        guard let surname = author.components(separatedBy: ",").first?.split(separator: " ").last?.lowercased()
+            .replacingOccurrences(of: "\"", with: ""), !clean.isEmpty else { return nil }
+        let query = """
+        SELECT ?series ?seriesLabel ?ord WHERE {
+          ?book rdfs:label "\(clean)"@en; wdt:P50 ?a. ?a rdfs:label ?an.
+          FILTER(LANG(?an) = "en" && CONTAINS(LCASE(?an), "\(surname)"))
+          ?book p:P179 ?st. ?st ps:P179 ?series.
+          OPTIONAL { ?st pq:P1545 ?ord. }
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+        } LIMIT 6
+        """
+        var best: Series?
+        for row in await sparql(query) {
+            guard let item = row["series"], let name = row["seriesLabel"] else { continue }
+            let s = Series(id: item.components(separatedBy: "/").last ?? item, name: name, number: row["ord"].flatMap(Double.init))
+            if best?.number == nil || s.number != nil { best = s }
+        }
+        return best
+    }
+
     /// Every numbered book in a series, in order (English titles).
     static func members(of seriesID: String) async -> [Member] {
         let query = """
@@ -182,6 +206,12 @@ enum SeriesGuide {
 @MainActor
 enum WorkBackfill {
     static func run(context: ModelContext) async {
+        // Once: books checked before the title + author fallback existed get one more look for a series.
+        if !UserDefaults.standard.bool(forKey: "seriesFallbackV1") {
+            for b in (try? context.fetch(FetchDescriptor<Book>())) ?? [] where b.seriesID == nil { b.identityChecked = nil }
+            try? context.save()
+            UserDefaults.standard.set(true, forKey: "seriesFallbackV1")
+        }
         let books = ((try? context.fetch(FetchDescriptor<Book>())) ?? []).filter { $0.identityChecked == nil }.prefix(25)
         guard !books.isEmpty else { return }
         for b in books {
@@ -189,7 +219,9 @@ enum WorkBackfill {
         }
         let series = await WorkIndex.series(for: books.compactMap(\.workKey))
         for b in books {
-            if let key = b.workKey, let s = series[key] { b.seriesID = s.id; b.seriesName = s.name; b.seriesNumber = s.number }
+            var s = b.workKey.flatMap { series[$0] }
+            if s == nil { s = await WorkIndex.series(title: b.title, author: b.author) }   // other record of the same book
+            if let s { b.seriesID = s.id; b.seriesName = s.name; b.seriesNumber = s.number }
             b.identityChecked = .now
         }
         try? context.save()
