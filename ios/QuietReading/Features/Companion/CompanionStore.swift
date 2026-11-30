@@ -125,6 +125,14 @@ final class CompanionStore {
                 let lastAstrid = messages.dropLast().last { $0.role == .companion }
                 if intent == .no, lastAstrid?.offersBooks == true { declinedOffer = true }
                 let alreadyAsked = lastAstrid?.askedPreference == true
+                // v0.4 · "Is it good?": what readers say, from catalogue data only (never her own opinion).
+                if case .opinion(let named) = intent,
+                   let title = named ?? CompanionStore.bookInTalk(question: question, last: lastAstrid?.text, context: context) {
+                    append(await AstridReaders.answer(title: title, context: context))
+                    phase = .idle
+                    save()
+                    return
+                }
                 if !(intent == .vagueRequest && alreadyAsked),
                    let local = CompanionConversation.reply(to: intent, context: context,
                                                            includeNotes: UserDefaults.standard.bool(forKey: CompanionKeys.includeNotes),
@@ -329,6 +337,8 @@ nonisolated struct CompanionContext: Sendable {
     let wantToReadKeys: Set<String>
     /// "on page 120 of 340" for the book being read now (spoiler line).
     let currentPageLine: String?
+    /// The page they're on in the Reading now book (nil before they start).
+    let currentPage: Int?
     /// Same rule as `excludedKeys`, by Open Library work (catches other editions and translations).
     let excludedWorkKeys: Set<String>
     /// The next unread book in series the reader is reading or finished (from the series cache).
@@ -337,6 +347,8 @@ nonisolated struct CompanionContext: Sendable {
     /// Series id → book numbers the reader read, is reading or put down (to keep series order).
     let readInSeries: [String: Set<Double>]
     let liked: [String]
+    /// This year's finished books with the highest ratings ("How is my reading year going?").
+    let topThisYear: [String]
     /// First name, only with "Include my profile" on.
     let firstName: String?
     /// "About me" from the profile, only with "Include my profile" on.
@@ -359,6 +371,11 @@ nonisolated struct CompanionContext: Sendable {
         wantToRead = books.filter { $0.status == .toRead }.prefix(10).map(line)
         notes = includeNotes ? books.flatMap { $0.sessions.compactMap(\.note) }.suffix(10).map { String($0.prefix(160)) } : []
         self.notForMe = notForMe
+        let thisYear = Calendar.current.component(.year, from: .now)
+        topThisYear = stats.finished.filter { $0.dateFinished.map { Calendar.current.component(.year, from: $0) == thisYear } ?? false }
+            .filter { ($0.stars ?? 0) >= 4 }
+            .sorted { ($0.stars ?? 0, $0.dateFinished ?? .distantPast) > ($1.stars ?? 0, $1.dateFinished ?? .distantPast) }
+            .prefix(2).map(\.title)
         let g = stats.goal(goal, year: stats.currentYear)
         finishedThisYear = g.done
         self.goal = goal
@@ -383,6 +400,7 @@ nonisolated struct CompanionContext: Sendable {
             }
         }
         seriesNext = nexts
+        currentPage = readingBooks.first.flatMap { $0.currentPage > 0 ? $0.currentPage : nil }
         currentPageLine = readingBooks.first.map { b in
             b.currentPage > 0 ? "on page \(b.currentPage)" + (b.pageCount.map { " of \($0)" } ?? "") : "just starting"
         }

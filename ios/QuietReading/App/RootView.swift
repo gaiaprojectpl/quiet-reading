@@ -109,6 +109,7 @@ struct RootView: View {
         .task {
             let n = UserDefaults.standard.integer(forKey: "qsAstridEval")
             if n > 0 { await AstridEval.run(limit: n) }
+            if UserDefaults.standard.bool(forKey: "qsAstridTests") { await AstridApprovedTests.run() }
         }
         #endif
         .tint(resolvedTheme.palette.accentInk)

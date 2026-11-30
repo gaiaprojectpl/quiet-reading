@@ -26,12 +26,19 @@ enum AstridPicker {
                 "any ideas", "something cosy", "something cozy", "something short", "something funny", "something light",
                 "something new", "a short", "a cosy", "a cozy", "for my holiday", "for the holiday", "more like these",
                 "something different", "something shorter", "more adventure", "more like", "give me", "i want a book",
-                "i'd like a book", "read next", "plan reads"].contains { l.contains($0) }
+                "i'd like a book", "read next", "plan reads", "reread", "re-read", "read again", "something less", "something lighter"].contains { l.contains($0) }
+            // "Something romantic and gentle." / "Not for me, something less sad please."
+            || l.hasPrefix("something ") || l.contains(", something ") || l.contains(". something ")
     }
 
     static func request(from question: String, previous: Request?) -> Request {
         let l = question.lowercased()
         var tags = AstridLibrary.tags(in: l)
+        // "less sad", "less dark", "lighter": the opposite feeling, not the word itself.
+        if l.contains("less sad") || l.contains("less dark") || l.contains("less heavy") || l.contains("lighter") {
+            tags.subtract(["moving", "dark", "tense"])
+            tags.formUnion(["hopeful", "funny"])
+        }
         var like: String?
         if let r = l.range(of: "like ") {
             var rest = String(question[question.index(question.startIndex, offsetBy: l.distance(from: l.startIndex, to: r.upperBound))...])
@@ -77,6 +84,23 @@ enum AstridPicker {
             .union(request.likeTitle.map { [CompanionContext.key($0)] } ?? [])
         let taste = taste(c)
         let wantsTags = request.tags.subtracting(["quick"])
+        // T18 · a reread, only because they asked: one favourite they finished (4★ and up), said out loud.
+        let rereadScores: [(CompanionContext.Line, Double)] = c.finished.filter { ($0.stars ?? 0) >= 4 && !c.notForMe.contains($0.title) }.map { l in
+            let shelfTags = AstridLibrary.entry(titled: l.title)?.tags ?? []
+            return (l, (l.stars ?? 0) + Double(shelfTags.intersection(wantsTags.union(["cosy", "hopeful"])).count))
+        }
+        if rereads, let fav = rereadScores.max(by: { $0.1 < $1.1 })?.0, let stars = fav.stars {
+            let hit = await OnDeviceCompanionLookup.verify("\(fav.title) by \(fav.author)")
+            let s = stars.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(stars))" : String(format: "%.1f", stars)
+            let pick = CompanionPick(id: hit?.id ?? "shelf:\(CompanionContext.key(fav.title))", title: fav.title, author: fav.author,
+                                     pageCount: hit?.pageCount ?? fav.pages, isbn: hit?.isbn, coverURL: hit?.coverURL,
+                                     reason: String(localized: "Reread · you gave it \(s) stars."))
+            var m = CompanionMessage(role: .companion,
+                                     text: String(localized: "*\(fav.title)*, a reread, since you gave it \(s) stars. Would you like a new book with the same feeling too?"),
+                                     picks: [pick])
+            m.offersBooks = true
+            return (m, request)
+        }
         // "Something like X" where X isn't on Astrid's shelf: the model knows more books, let it try.
         if request.likeTitle != nil && wantsTags.isEmpty { return nil }
 
@@ -103,6 +127,8 @@ enum AstridPicker {
         if ["series", "sequel", "next in", "what next", "continue"].contains(where: { l.contains($0) }) {
             seriesPicks = Array(c.seriesNext.filter { !$0.onShelf }.prefix(2))
         }
+        // T16 · "next in a series": only the next unread book of each series, nothing else.
+        if !seriesPicks.isEmpty && ["series", "sequel", "next in"].contains(where: { l.contains($0) }) { picks = [] }
         guard !picks.isEmpty || !seriesPicks.isEmpty else { return nil }
 
         // Catalogue check (cover, pages, ISBN, work) in parallel; editions/translations of read books are dropped,

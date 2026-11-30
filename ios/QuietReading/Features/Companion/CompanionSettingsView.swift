@@ -13,6 +13,7 @@ struct CompanionSettingsView: View {
     @Environment(\.duoLayout) private var duo
     @State private var confirmDelete = false
     @State private var showSees = false
+    @State private var showRemembers = false
 
     var body: some View {
         PinnedBackScroll(backTitle: "Back") {
@@ -35,6 +36,7 @@ struct CompanionSettingsView: View {
                 }
                 QsListCard {
                     QsListRow(icon: "qs.info", title: "What Astrid sees") { showSees = true }
+                    QsListRow(icon: "qs.book", title: "Books you said weren’t for you") { showRemembers = true }
                     Menu {
                         Picker("Chat history", selection: $historyDays) {
                             Text("Keep for 30 days").tag(30)
@@ -66,6 +68,7 @@ struct CompanionSettingsView: View {
             Text("Your chats with Astrid are removed from this phone. Your books stay as they are.")
         }
         .sheet(isPresented: $showSees) { WhatItSeesSheet() }
+        .sheet(isPresented: $showRemembers) { NotForMeSheet() }
         .onChange(of: historyDays) { _, days in if days == 0 { companion.deleteHistory() } }
     }
 
@@ -145,5 +148,49 @@ private struct WhatItSeesSheet: View {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(theme.palette.ink)
             ForEach(items, id: \.self) { Text("• \($0)").font(.subheadline).foregroundStyle(theme.palette.ink) }
         }
+    }
+}
+
+/// Persona v0.4 · "Do you remember our chats?" → "You can see and clear that in Settings › Astrid."
+/// Astrid's memory is reading-only: the books the reader turned down (plus shelves and ratings, which live in the library).
+private struct NotForMeSheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(CompanionStore.self) private var companion
+    @State private var titles: [String] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s12) {
+            Text("Books you said weren’t for you").font(theme.headline(22, relativeTo: .title2)).foregroundStyle(theme.palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Astrid won’t suggest these again. She doesn’t keep anything else from your chats.")
+                .font(.subheadline).foregroundStyle(theme.palette.ink2)
+            if titles.isEmpty {
+                Text("Nothing here yet.").font(.subheadline).foregroundStyle(theme.palette.ink2).padding(.vertical, Space.s8)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(titles, id: \.self) { t in
+                            HStack {
+                                Text(t).font(.body).foregroundStyle(theme.palette.ink)
+                                Spacer()
+                                Button("Forget") { companion.notForMe.removeAll { $0 == t }; titles = Array(Set(companion.notForMe)).sorted() }
+                                    .font(.subheadline.weight(.medium)).foregroundStyle(theme.palette.accentInk)
+                                    .frame(minHeight: Size.touchIos)
+                                    .accessibilityLabel("Forget \(t)")
+                            }
+                            Divider().overlay(theme.palette.line)
+                        }
+                    }
+                }
+                Button("Forget all") { companion.notForMe = []; titles = [] }
+                    .buttonStyle(QsButtonStyle(priority: .outline, size: .small))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Space.s24)
+        .background(theme.palette.surface.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+        .presentationCornerRadius(theme.radii.sheet)
+        .onAppear { titles = Array(Set(companion.notForMe)).sorted() }
     }
 }
