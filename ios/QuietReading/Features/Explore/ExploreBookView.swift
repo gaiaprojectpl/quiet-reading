@@ -7,6 +7,8 @@ struct ExploreBookView: View {
     let book: ExploreBook
     /// Where back goes: "Explore", or the author's name when opened from their page.
     var backTitle: String = String(localized: "Explore")
+    /// Opened from Astrid: why she suggested it.
+    var astridReason: String? = nil
     @Environment(\.theme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
@@ -18,7 +20,8 @@ struct ExploreBookView: View {
     @State private var expanded = false
     @State private var openShelfBook: Book?
     @State private var openAuthor: ExploreAuthor?
-    @State private var seriesLine: String?
+    @State private var series: WorkIndex.Series?
+    @State private var openSeries: WorkIndex.Series?
 
     /// The same book already on the reader's shelf (title + author, or ISBN).
     private var onShelf: Book? {
@@ -36,11 +39,20 @@ struct ExploreBookView: View {
                     .foregroundStyle(theme.palette.ink)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                // Series, quietly under the title: "Book 2 of The Expanse".
-                if let seriesLine {
-                    Text(seriesLine).font(.subheadline).foregroundStyle(theme.palette.ink2)
-                        .multilineTextAlignment(.center)
-                        .transition(.opacity)
+                // Series, quietly under the title: "Book 2 of The Expanse". Tap for every book in it.
+                if let series {
+                    Button { openSeries = series } label: {
+                        HStack(spacing: Space.s4) {
+                            Text(ExploreCatalog.seriesLine(series)).font(.subheadline).foregroundStyle(theme.palette.accentInk)
+                                .multilineTextAlignment(.center)
+                            Image("qs.chevron").resizable().frame(width: Size.iconS, height: Size.iconS)
+                                .foregroundStyle(theme.palette.accentInk).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: Size.touchIos)
+                    }
+                    .buttonStyle(QsPressStyle())
+                    .accessibilityHint("Shows every book in the series")
+                    .transition(.opacity)
                 }
                 if let author = book.firstAuthor {
                     // Tap the author to see their other books.
@@ -60,6 +72,7 @@ struct ExploreBookView: View {
                 }
                 if let rating = book.rating, let n = book.ratingsCount, n > 0 { ratingRow(rating, n) }
                 facts
+                if let astridReason, !astridReason.isEmpty { astridCard(astridReason) }
                 aboutSection
             }
             .padding(.horizontal, Space.s20)
@@ -82,11 +95,30 @@ struct ExploreBookView: View {
             aboutLoaded = true
         }
         .task {
-            let line = await ExploreCatalog.seriesLine(for: book)
-            withAnimation(.easeOut(duration: Motion.base)) { seriesLine = line }
+            let s = await ExploreCatalog.series(for: book)
+            withAnimation(.easeOut(duration: Motion.base)) { series = s }
         }
+        .navigationDestination(item: $openSeries) { SeriesView(series: $0, author: book.author.components(separatedBy: ", ").first ?? book.author, backTitle: book.title) }
         .navigationDestination(item: $openShelfBook) { BookDetailView(book: $0) }
         .navigationDestination(item: $openAuthor) { ExploreAuthorView(author: $0) }
+    }
+
+    /// Opened from Astrid's chat: why she picked it (same card as before, now on the full book page).
+    private func astridCard(_ reason: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            HStack(spacing: Space.s4) {
+                Image("qs.sparkles").resizable().frame(width: 12, height: 12)
+                Text("Suggested by Astrid · AI")
+            }
+            .font(.caption.weight(.medium)).foregroundStyle(theme.palette.aiInk)
+            .padding(.horizontal, Space.s8).padding(.vertical, Space.s4)
+            .background(theme.palette.aiSoft, in: Capsule())
+            Text(reason).font(.subheadline).foregroundStyle(theme.palette.ink)
+        }
+        .padding(Space.s16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.palette.soft2, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private func ratingRow(_ rating: Double, _ count: Int) -> some View {

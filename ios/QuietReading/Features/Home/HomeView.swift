@@ -244,6 +244,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: Space.s16) {
             upNextHeader
             ForEach(upNext) { book in
+                NavigationLink(value: book) {
                 HStack(spacing: Space.s16) {
                     BookCover(source: .data(book.coverData), title: book.title, width: Space.s40)
                     VStack(alignment: .leading, spacing: Space.s2) {
@@ -255,8 +256,15 @@ struct HomeView: View {
                             .foregroundStyle(theme.palette.ink2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    Image("qs.chevron").resizable().frame(width: Size.iconS, height: Size.iconS)
+                        .foregroundStyle(theme.palette.ink2).accessibilityHidden(true)
                 }
+                .frame(minHeight: Size.touchIos)
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens the book")
+                }
+                .buttonStyle(QsPressStyle())
             }
         }
         .padding(.horizontal, Space.s20)

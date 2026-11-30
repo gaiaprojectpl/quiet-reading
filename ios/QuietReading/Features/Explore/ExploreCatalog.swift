@@ -142,17 +142,48 @@ nonisolated enum ExploreGenre: String, CaseIterable, Identifiable, Sendable {
 nonisolated struct ExploreFilters: Equatable, Sendable {
     enum Length: String, CaseIterable, Sendable { case any, under300, over300 }
     enum Published: String, CaseIterable, Sendable { case any, before1900, from1900, since2000 }
-    enum Language: String, CaseIterable, Sendable { case english, any }
+    /// Where typed words are looked for (Kaja, 30 Nov): everywhere, only titles, or only authors.
+    enum SearchIn: String, CaseIterable, Sendable { case everything, title, author }
+    /// Book languages (Open Library codes). The phone's own language comes first and is the default.
+    enum Language: String, CaseIterable, Sendable {
+        case english = "eng", polish = "pol", german = "ger", french = "fre", spanish = "spa", italian = "ita",
+             portuguese = "por", dutch = "dut", swedish = "swe", danish = "dan", norwegian = "nor", czech = "cze",
+             ukrainian = "ukr", japanese = "jpn", any = "any"
+
+        var title: String {
+            if self == .any { return String(localized: "Any language") }
+            let two = ["eng": "en", "pol": "pl", "ger": "de", "fre": "fr", "spa": "es", "ita": "it", "por": "pt", "dut": "nl",
+                       "swe": "sv", "dan": "da", "nor": "nb", "cze": "cs", "ukr": "uk", "jpn": "ja"][rawValue] ?? "en"
+            return Locale(identifier: "en").localizedString(forLanguageCode: two)?.capitalized ?? rawValue
+        }
+        /// Two-letter code Open Library uses to pick the edition (`lang=`).
+        var twoLetter: String {
+            ["pol": "pl", "ger": "de", "fre": "fr", "spa": "es", "ita": "it", "por": "pt", "dut": "nl", "swe": "sv",
+             "dan": "da", "nor": "no", "cze": "cs", "ukr": "uk", "jpn": "ja"][rawValue] ?? "en"
+        }
+        /// The phone's language when Explore knows it, otherwise English.
+        static var device: Language {
+            let code = Locale.current.language.languageCode?.identifier ?? "en"
+            return allCases.first { $0 != .any && ($0.twoLetter == code || (code == "nb" && $0 == .norwegian)) } ?? .english
+        }
+        /// Chips order: the phone's language, English, then the rest, then Any.
+        static var ordered: [Language] {
+            let d = device
+            return [d] + (d == .english ? [] : [.english]) + allCases.filter { $0 != d && $0 != .english && $0 != .any } + [.any]
+        }
+    }
 
     var genres: Set<ExploreGenre> = []
     var length: Length = .any
     var published: Published = .any
     var author: String? = nil
-    var language: Language = .english
+    var language: Language = .device
+    var searchIn: SearchIn = .everything
 
-    /// How many filters the reader chose (language English is the default, not a filter).
+    /// How many filters the reader chose (the phone's language is the default, not a filter).
     var count: Int {
-        genres.count + (length == .any ? 0 : 1) + (published == .any ? 0 : 1) + (author == nil ? 0 : 1) + (language == .english ? 0 : 1)
+        genres.count + (length == .any ? 0 : 1) + (published == .any ? 0 : 1) + (author == nil ? 0 : 1)
+            + (language == .device ? 0 : 1) + (searchIn == .everything ? 0 : 1)
     }
     var isEmpty: Bool { count == 0 }
 
@@ -170,7 +201,7 @@ nonisolated struct ExploreFilters: Equatable, Sendable {
         case .since2000: q.append("first_publish_year:[2000 TO *]")
         }
         if let author { q.append("author:\"\(author.replacingOccurrences(of: "\"", with: ""))\"") }
-        if language == .english { q.append("language:eng") }
+        if language != .any { q.append("language:\(language.rawValue)") }
         return q
     }
 }
@@ -212,7 +243,14 @@ nonisolated enum ExploreCatalog {
         let digits = t.filter(\.isNumber)
         if !t.isEmpty {
             if (digits.count == 10 || digits.count == 13), digits.count >= t.count - 4 { clauses.insert("isbn:\(digits)", at: 0) }
-            else { clauses.insert("(\(t.replacingOccurrences(of: ":", with: " ")))", at: 0) }
+            else {
+                let words = t.replacingOccurrences(of: ":", with: " ")
+                switch filters.searchIn {
+                case .everything: clauses.insert("(\(words))", at: 0)
+                case .title: clauses.insert("title:(\(words))", at: 0)
+                case .author: clauses.insert("author:(\(words))", at: 0)
+                }
+            }
         }
         if clauses.isEmpty { clauses = ["subject:fiction"] }
         // Browsing stays calm: very explicit dark romance and erotica only show up when searched for by name.
@@ -225,7 +263,7 @@ nonisolated enum ExploreCatalog {
             .init(name: "fields", value: fields),
             .init(name: "limit", value: String(limit)),
             .init(name: "page", value: String(page)),
-            .init(name: "lang", value: "en"),
+            .init(name: "lang", value: filters.language.twoLetter),
         ]
         let data = try await get(c.url!)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -340,14 +378,27 @@ nonisolated enum ExploreCatalog {
             photoID: (json["photos"] as? [Int])?.first { $0 > 0 })
     }
 
-    /// "Book 2 of The Expanse": the series from Wikidata (by the Open Library work), nil when it isn't in one.
-    static func seriesLine(for book: ExploreBook) async -> String? {
+    /// The book's series from Wikidata (by the Open Library work, else by title + author), nil when it isn't in one.
+    static func series(for book: ExploreBook) async -> WorkIndex.Series? {
         let olid = book.id.components(separatedBy: "/").last ?? book.id
-        var found = await WorkIndex.series(for: [olid])[olid]
-        if found == nil { found = await WorkIndex.series(title: book.title, author: book.author) }
-        guard let s = found else { return nil }
+        if let s = await WorkIndex.series(for: [olid])[olid] { return s }
+        return await WorkIndex.series(title: book.title, author: book.author)
+    }
+
+    /// "Book 2 of The Expanse" / "Part of Discworld".
+    static func seriesLine(_ s: WorkIndex.Series) -> String {
         guard let n = s.number else { return String(localized: "Part of \(s.name)") }
         return String(localized: "Book \(n.formatted(.number.precision(.fractionLength(0...1)))) of \(s.name)")
+    }
+
+    /// The catalogue book for a title + author (Astrid's picks, books in a series), best English match first.
+    static func find(title: String, author: String) async -> ExploreBook? {
+        let surname = author.components(separatedBy: ",").first?.split(separator: " ").last.map(String.init) ?? ""
+        guard let books = try? await search(text: "\(title) \(surname)", filters: ExploreFilters(language: .any), sort: .bestMatch, limit: 5).books
+        else { return nil }
+        let want = ExploreAdder.key(title: title, author: author)
+        return books.first { ExploreAdder.key(title: $0.title, author: $0.author) == want }
+            ?? books.first { $0.title.lowercased().filter(\.isLetter).hasPrefix(title.lowercased().filter(\.isLetter).prefix(10)) }
     }
 
     /// Just the number of matches (the filter sheet's "Show 24 books").

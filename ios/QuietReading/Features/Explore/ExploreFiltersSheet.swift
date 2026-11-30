@@ -28,6 +28,11 @@ struct ExploreFiltersSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s20) {
+                    group("Search in") {
+                        QsSegmented(options: [(ExploreFilters.SearchIn.everything, String(localized: "Everything")),
+                                              (.title, String(localized: "Title")), (.author, String(localized: "Author"))],
+                                    selection: $draft.searchIn)
+                    }
                     group("Genre") {
                         FlowLayout {
                             ForEach(ExploreGenre.allCases) { g in
@@ -78,9 +83,11 @@ struct ExploreFiltersSheet: View {
                             .strokeBorder(theme.palette.lineStrong, lineWidth: Size.stroke))
                     }
                     group("Language") {
-                        QsSegmented(options: [(ExploreFilters.Language.english, String(localized: "English")),
-                                              (.any, String(localized: "All languages"))],
-                                    selection: $draft.language)
+                        FlowLayout {
+                            ForEach(ExploreFilters.Language.ordered, id: \.self) { l in
+                                QsChip(title: l.title, isSelected: draft.language == l) { draft.language = l }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, Space.s20)

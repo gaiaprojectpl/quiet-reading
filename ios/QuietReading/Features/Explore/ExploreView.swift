@@ -108,7 +108,8 @@ struct ExploreView: View {
 
     private var searchRow: some View {
         HStack(spacing: Space.s8) {
-            QsSearchField(prompt: "Title, author or ISBN", text: $text, focus: $searchFocused)
+            QsSearchField(prompt: filters.searchIn == .title ? "Title" : filters.searchIn == .author ? "Author" : "Title, author or ISBN",
+                          text: $text, focus: $searchFocused)
             Button { showFilters = true } label: {
                 Image("qs.filter").resizable()
                     .frame(width: Size.iconL, height: Size.iconL)
@@ -159,7 +160,12 @@ struct ExploreView: View {
         case .since2000: chips.append((String(localized: "2000 and later"), { filters.published = .any }))
         }
         if let a = filters.author { chips.append((a, { filters.author = nil })) }
-        if filters.language == .any { chips.append((String(localized: "All languages"), { filters.language = .english })) }
+        if filters.language != .device { chips.append((filters.language.title, { filters.language = .device })) }
+        switch filters.searchIn {
+        case .everything: break
+        case .title: chips.append((String(localized: "Titles only"), { filters.searchIn = .everything }))
+        case .author: chips.append((String(localized: "Authors only"), { filters.searchIn = .everything }))
+        }
         return chips
     }
 
@@ -224,9 +230,16 @@ struct ExploreView: View {
             .padding(.horizontal, -Space.s20)
             .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
         } else {
-            HStack(spacing: Space.s16) { ForEach(0..<4, id: \.self) { _ in CoverSkeleton(width: Self.tile) } }
-                .frame(maxWidth: .infinity, alignment: .leading).clipped()
-                .accessibilityElement().accessibilityLabel("Loading books")
+            // Same frame as the loaded row: a plain HStack of four tiles is wider than the phone and pushed
+            // the whole page sideways for the first moments (Kaja, 30 Nov).
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.s16) { ForEach(0..<4, id: \.self) { _ in CoverSkeleton(width: Self.tile) } }
+            }
+            .scrollDisabled(true)
+            .contentMargins(.horizontal, Space.s20, for: .scrollContent)
+            .padding(.horizontal, -Space.s20)
+            .clipShape(Rectangle())
+            .accessibilityElement().accessibilityLabel("Loading books")
         }
     }
 

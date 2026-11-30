@@ -349,12 +349,12 @@ struct QuoteEditor: View {
                         QsSegmented(options: [(true, String(localized: "Write")), (false, String(localized: "Type"))], selection: $writing)
                     }
                     if writing {
-                        labeled("Quote") {
-                            HandwritingPad(canvas: $canvas, hasInk: $hasInk).frame(height: 260)
-                        }
+                        HandwritingPad(canvas: $canvas, hasInk: $hasInk).frame(height: 260)
+                            .accessibilityLabel("Quote")
                     } else {
-                    labeled("Quote") {
+                    Group {
                         TextField("Quote", text: $text, axis: .vertical)
+                            .accessibilityLabel("Quote")
                             .font(theme.headline(17, relativeTo: .body))
                             .lineLimit(2...8)
                             .focused($focus)

@@ -143,6 +143,7 @@ struct CompanionChatView: View {
     @State private var draft = ""
     @State private var openBook: Book?
     @State private var openPick: PickPreview?
+    @State private var lastOpenedPick: PickPreview?
     @State private var showSettings = false
     @State private var confirmDelete = false
     @FocusState private var focused: Bool
@@ -177,8 +178,9 @@ struct CompanionChatView: View {
         .background(theme.palette.bg.ignoresSafeArea())
         .modifier(QsNotificationHost())
         .sheet(item: $openBook) { book in NavigationStack { BookDetailView(book: book) } }
-        .sheet(item: $openPick) { p in
-            PickDetailSheet(pick: p.pick) { add(p.pick, from: p.message) }
+        .sheet(item: $openPick, onDismiss: syncOpenedPick) { p in
+            // The same book page as Explore (Kaja, 30 Nov), with Astrid's reason on it.
+            NavigationStack { AstridBookPage(pick: p.pick) { add(p.pick, from: p.message) } }
         }
         .sheet(isPresented: $showSettings) { NavigationStack { CompanionSettingsView() } }
         .alert("Delete chat history?", isPresented: $confirmDelete) {
@@ -282,6 +284,15 @@ struct CompanionChatView: View {
 
     /// Duo open like a book: the book opens on the left page and the chat stays on the right.
     /// Elsewhere it opens as a sheet over the chat.
+    /// Added from the book page: the chat card shows "In Want to read" too.
+    private func syncOpenedPick() {
+        guard let p = lastOpenedPick else { return }
+        let key = ExploreAdder.key(title: p.pick.title, author: p.pick.author)
+        if books.contains(where: { ExploreAdder.key(title: $0.title, author: $0.author) == key }) {
+            companion.setPick(p.pick, in: p.message, state: .added)
+        }
+    }
+
     private func show(_ book: Book) {
         if duo.mode == .book { router.openBookInPlace = book } else { openBook = book }
     }
@@ -373,7 +384,7 @@ struct CompanionChatView: View {
                                  shelfCover: shelfBook(pick)?.coverData,
                                  onOpenBook: { if let b = shelfBook(pick) { show(b) } },
                                  onOpen: {
-                                     if let b = shelfBook(pick) { show(b) } else { openPick = PickPreview(pick: pick, message: m) }
+                                     if let b = shelfBook(pick) { show(b) } else { let preview = PickPreview(pick: pick, message: m); lastOpenedPick = preview; openPick = preview }
                                  },
                                  onAdd: { add(pick, from: m) },
                                  onUndo: { undo(pick, from: m) },
@@ -874,6 +885,39 @@ struct RemoteCover: View {
         .frame(width: width, height: width * 1.5)
         .clipShape(RoundedRectangle(cornerRadius: theme.radii.cover, style: .continuous))
         .shadow(color: theme.palette.scrim.opacity(0.16), radius: 4, x: 0, y: 3)
+    }
+}
+
+/// Tap a pick: the Explore book page for it (cover, series, author, about, Add), with Astrid's reason.
+/// Falls back to the small pick sheet when the catalogue can't find the book.
+struct AstridBookPage: View {
+    let pick: CompanionPick
+    let onAdd: () -> Void
+    @Environment(\.theme) private var theme
+    @State private var book: ExploreBook?
+    @State private var searched = false
+
+    var body: some View {
+        Group {
+            if let book {
+                ExploreBookView(book: book, backTitle: String(localized: "Astrid"), astridReason: pick.reason)
+            } else if searched {
+                PickDetailSheet(pick: pick, onAdd: onAdd)
+            } else {
+                VStack(spacing: Space.s16) {
+                    CoverSkeleton(width: Size.coverL - Space.s16)
+                    RowSkeleton()
+                }
+                .padding(Space.s24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(theme.palette.bg.ignoresSafeArea())
+                .accessibilityElement().accessibilityLabel("Opening the book")
+            }
+        }
+        .task {
+            book = await ExploreCatalog.find(title: pick.title, author: pick.author)
+            searched = true
+        }
     }
 }
 

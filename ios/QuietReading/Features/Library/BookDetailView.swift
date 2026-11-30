@@ -30,6 +30,7 @@ struct BookDetailView: View {
     /// Series (Wikidata): the next unread book, once the series is loaded.
     @Query private var library: [Book]
     @State private var seriesNext: SeriesGuide.Next?
+    @State private var openSeries: WorkIndex.Series?
     @State private var openNext: Book?
     @State private var removeAfterSheet = false
     @State private var confirmRemove = false
@@ -40,6 +41,8 @@ struct BookDetailView: View {
     @State private var marginNotes = false
     @State private var quoteSource: QuoteSource?
     @State private var pendingQuoteSource: QuoteSource?
+    /// iPhone Duo open: typing or writing a quote / note opens on its own page, the book on the other (Kaja, 30 Nov).
+    @State private var duoEditor: DuoEditor?
     @State private var coverMenu = false
     @State private var takingCover = false
     @State private var pickingCover = false
@@ -155,9 +158,13 @@ struct BookDetailView: View {
             }
             Button("Keep it", role: .cancel) { deletingQuote = nil }
         } message: { Text("This can’t be undone.") }
+        .navigationDestination(item: $openSeries) { SeriesView(series: $0, author: book.author.components(separatedBy: ", ").first ?? book.author, backTitle: book.title) }
         .navigationDestination(item: $openNext) { BookDetailView(book: $0) }
         .sheet(isPresented: $addingQuote, onDismiss: {
-            if let s = pendingQuoteSource { pendingQuoteSource = nil; quoteSource = s }
+            if let s = pendingQuoteSource {
+                pendingQuoteSource = nil
+                if s == .typed && duo.mode == .book { duoEditor = .quote } else { quoteSource = s }
+            }
         }) {
             AddQuoteSheet(onChoose: { pendingQuoteSource = $0 })
         }
@@ -171,7 +178,9 @@ struct BookDetailView: View {
                 .presentationDetents([.large])
                 .presentationCornerRadius(theme.radii.sheet)
         }
-        .sheet(isPresented: $addingNote) { NoteComposer(book: book) }
+        .sheet(isPresented: Binding(get: { addingNote && duo.mode != .book }, set: { addingNote = $0 })) { NoteComposer(book: book) }
+        .onChange(of: addingNote) { _, on in if on && duo.mode == .book { addingNote = false; duoEditor = .note } }
+        .fullScreenCover(item: $duoEditor) { DuoEditorSplit(book: book, editor: $0).duoCover().modifier(QsNotificationHost()) }
         .fullScreenCover(isPresented: $marginNotes) { MarginNotesView(book: book).duoCover().modifier(QsNotificationHost()) }
         // Cover photo: take one of the book in your hands, or pick one from Photos.
         .confirmationDialog(book.coverData == nil ? "Add a cover" : "Change the cover", isPresented: $coverMenu, titleVisibility: .visible) {
@@ -206,6 +215,8 @@ struct BookDetailView: View {
                 if which == "editquote" { tab = .quotes; editingQuote = quotes.first }
                 if which == "editnote" { tab = .notes; editingNote = notes.first }
                 if which == "notes" { tab = .notes }
+            case "duonote": if duo.mode == .book { duoEditor = .note } else { addingNote = true }
+            case "duoquote": tab = .quotes; if duo.mode == .book { duoEditor = .quote } else { quoteSource = .typed }
             case "moods": editingMoods = true
             case "margin": marginNotes = true
             case "quotes": tab = .quotes
@@ -558,7 +569,12 @@ struct BookDetailView: View {
                 editingMoods = true
             }
             if let series = SeriesGuide.label(book) {
-                QsListRow(icon: "qs.library", title: "Series", subtitle: LocalizedStringKey(series))
+                // Tap for every book in the series, in order.
+                QsListRow(icon: "qs.library", title: "Series", subtitle: LocalizedStringKey(series)) {
+                    if let id = book.seriesID, let name = book.seriesName {
+                        openSeries = WorkIndex.Series(id: id, name: name, number: book.seriesNumber)
+                    }
+                }
             }
             if let next = seriesNext, book.status != .toRead {
                 QsListRow(icon: "qs.bookmark", title: "Next in the series",
@@ -785,5 +801,50 @@ extension Book {
             guard let self else { return }
             (self.status, self.dateFinished, self.currentPage, self.lastUpdated) = previous
         }
+    }
+}
+
+/// What opens on its own page when the Duo is open like a book.
+enum DuoEditor: Identifiable { case note, quote; var id: Self { self } }
+
+/// iPhone Duo open like a book: the writing field on one page, the book's page on the other, so the
+/// reader can look at their notes and quotes while writing. Right-handed: field on the left page, book
+/// on the right; Reading hand › Left swaps them (Profile & Settings).
+struct DuoEditorSplit: View {
+    let book: Book
+    let editor: DuoEditor
+    @Environment(\.theme) private var theme
+    @Environment(\.duoLayout) private var duo
+    @AppStorage(ProfileKeys.leftHanded) private var leftHanded = false
+
+    var body: some View {
+        HStack(spacing: duo.fold.width) {
+            if leftHanded {
+                bookPage.frame(width: duo.fold.minX)
+                field
+            } else {
+                field.frame(width: duo.fold.minX)
+                bookPage
+            }
+        }
+        .background(theme.palette.bg.ignoresSafeArea())
+    }
+
+    private var field: some View {
+        Group {
+            switch editor {
+            case .note: NoteComposer(book: book)
+            case .quote: QuoteFlow(book: book, source: .typed).padding(.top, Space.s16)
+            }
+        }
+        .background(theme.palette.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Space.s20, style: .continuous))
+        .shadow(color: theme.palette.scrim.opacity(0.08), radius: 12, x: leftHanded ? -2 : 2, y: 0)
+        .transition(.move(edge: leftHanded ? .trailing : .leading))
+    }
+
+    private var bookPage: some View {
+        NavigationStack { BookDetailView(book: book, showsBack: false) }
+            .allowsHitTesting(true)
     }
 }
