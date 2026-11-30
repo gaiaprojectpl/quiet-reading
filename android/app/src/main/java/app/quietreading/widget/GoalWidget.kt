@@ -36,6 +36,11 @@ class GoalWidget : GlanceAppWidget() {
         val p = if (style != null && s.isPlus) WPalette.style(style.palette, style.family) else WPalette.theme(s.theme.colors())
         provideContent { GoalContent(s, p) }
     }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val s = Widgets.sample()
+        provideContent { GoalContent(s, WPalette.theme(s.theme.colors())) }
+    }
 }
 
 class GoalReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = GoalWidget() }

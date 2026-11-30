@@ -51,6 +51,7 @@ import app.quietreading.feature.book.bookGraph
 import app.quietreading.feature.home.homeGraph
 import app.quietreading.feature.explore.exploreGraph
 import app.quietreading.widget.WidgetRefresher
+import app.quietreading.widget.Widgets
 import app.quietreading.feature.plus.PlusAccess
 import app.quietreading.feature.plus.PlusPreview
 import app.quietreading.feature.plus.PlusPreviewBar
@@ -105,6 +106,8 @@ fun QuietReadingApp(link: String? = null, onLinkHandled: () -> Unit = {}) {
         }
     }
     WidgetRefresher()
+    // Widget picker previews (Android 15+): drawn once per app version from sample books.
+    LaunchedEffect(Unit) { runCatching { Widgets.publishPreviews(context) } }
     // Covers fill in by themselves: at launch and whenever books arrive (import, add).
     LaunchedEffect(Unit) {
         app.library.books.map { b -> b.count() }.distinctUntilChanged().collectLatest {

@@ -82,8 +82,12 @@ class StyledReadingWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val s = Widgets.snapshot(context)
-        val styleName = Widgets.styleFor(context, id) ?: "Blush"
+        show(Widgets.snapshot(context), Widgets.styleFor(context, id) ?: "Blush")
+    }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) = show(Widgets.sample(), "Blush")
+
+    private suspend fun show(s: WidgetSnapshot, styleName: String): Nothing {
         val style = WidgetStyleId.entries.firstOrNull { it.name == styleName }
         val p = style?.let { WPalette.style(it.palette, it.family) } ?: WPalette.coverTone(s.current?.coverTone, s.theme.colors().accent)
         provideContent {
@@ -197,6 +201,11 @@ class ThisWeekWidget : GlanceAppWidget() {
             if (!s.isPlus) PlusLocked(s.theme) else WidgetRoot(p, "quietreading://stats") { ThisWeek(s, p) }
         }
     }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val p = WPalette.style(WidgetStyleId.Graphite.palette, "modern")
+        provideContent { WidgetRoot(p, null) { ThisWeek(Widgets.sample(), p) } }
+    }
 }
 
 class ThisWeekReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = ThisWeekWidget() }
@@ -246,6 +255,10 @@ class QuoteWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val s = Widgets.snapshot(context)
         provideContent { if (!s.isPlus) PlusLocked(s.theme) else QuoteContent(s) }
+    }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { QuoteContent(Widgets.sample()) }
     }
 }
 
@@ -315,8 +328,11 @@ fun nookShelf(spines: List<Int>, wood: Color, w: Int = 700, h: Int = 420): andro
 class BookNookWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(LARGE))
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val s = Widgets.snapshot(context)
+    override suspend fun provideGlance(context: Context, id: GlanceId) = show(Widgets.snapshot(context))
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) = show(Widgets.sample())
+
+    private suspend fun show(s: WidgetSnapshot): Nothing {
         val p = WPalette.theme(s.theme.colors())
         val wood = Color(0xFFB07A55)
         provideContent {

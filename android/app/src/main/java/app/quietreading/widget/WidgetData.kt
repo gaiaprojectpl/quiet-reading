@@ -64,6 +64,44 @@ data class WidgetSnapshot(
 private val SPINE_DEFAULTS = listOf(0xFF8C6A5D, 0xFF5E7A6B, 0xFF7B6E8F, 0xFFA0785A, 0xFF4F6577, 0xFF8E5B5B).map { it.toInt() }
 
 object Widgets {
+    /**
+     * What the widget picker shows (Android 15+ generated previews): real books, a reader part-way through the year.
+     * Same picks as the iOS widget gallery placeholders.
+     */
+    fun sample(): WidgetSnapshot {
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+        return WidgetSnapshot(
+            current = WidgetBook(0, "The House in the Cerulean Sea", "TJ Klune", 142, 394, 378, null, 0xFF4F6577.toInt()),
+            upNext = listOf(
+                WidgetBook(0, "Piranesi", "Susanna Clarke", 0, null, null, null, null),
+                WidgetBook(0, "Legends & Lattes", "Travis Baldree", 0, null, null, null, null),
+            ),
+            quotes = listOf(WidgetQuote("Isn’t it nice to think that tomorrow is a new day with no mistakes in it yet?", "Anne of Green Gables", null)),
+            goal = 24,
+            finishedThisYear = 9,
+            year = LocalDate.now().year,
+            theme = ThemeId.PeachSage,
+            isPlus = true,
+            weekPages = listOf(24, 0, 31, 18, 42, 0, 12),
+            weekDays = (0L..6L).map { monday.plusDays(it) },
+            finishedTotal = 9,
+            spines = List(9) { SPINE_DEFAULTS[it % SPINE_DEFAULTS.size] },
+        )
+    }
+
+    /** Ask the launcher to draw the picker previews from [sample] (Android 15+). Rate-limited, so once per app version. */
+    suspend fun publishPreviews(context: Context) {
+        if (Build.VERSION.SDK_INT < 35) return
+        val prefs = context.getSharedPreferences("widget_styles", Context.MODE_PRIVATE)
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        if (prefs.getLong("previews_version", -1) == version) return
+        val manager = GlanceAppWidgetManager(context)
+        val receivers = listOf(ReadingNowReceiver::class, GoalReceiver::class, StyledReadingReceiver::class,
+            ThisWeekReceiver::class, QuoteReceiver::class, BookNookReceiver::class)
+        val ok = receivers.all { runCatching { manager.setWidgetPreviews(it) }.getOrNull() == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }
+        if (ok) prefs.edit().putLong("previews_version", version).apply()
+    }
+
     suspend fun snapshot(context: Context): WidgetSnapshot {
         val env = (context.applicationContext as QuietReadingApplication).env
         val books = env.library.books.first()

@@ -53,6 +53,10 @@ class ReadingNowWidget : GlanceAppWidget() {
         val snapshot = Widgets.snapshot(context)
         provideContent { ReadingNowContent(snapshot) }
     }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent { ReadingNowContent(Widgets.sample()) }
+    }
 }
 
 class ReadingNowReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget = ReadingNowWidget() }
