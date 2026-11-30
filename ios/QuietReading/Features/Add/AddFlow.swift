@@ -362,7 +362,7 @@ struct TypeSearchView: View {
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s8)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
-            .background(theme.palette.bg)
+            .background(theme.palette.bgEnd)
         }
         .background(theme.backdrop.ignoresSafeArea())
         // Offline, keep the keyboard closed so the calm message is readable.

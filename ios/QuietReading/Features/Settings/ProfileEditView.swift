@@ -5,6 +5,8 @@ import AVFoundation
 
 /// Flow 4 › Edit profile: photo, display name, account name, about me, show my name on widgets.
 struct ProfileEditView: View {
+    /// Opened by tapping the avatar: go straight to the photo choices.
+    var startWithPhoto = false
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(NotificationCenterModel.self) private var notifications
@@ -56,15 +58,20 @@ struct ProfileEditView: View {
                     Color.clear.frame(width: 80, height: 1)
                 }
                 VStack(spacing: Space.s8) {
-                    ZStack(alignment: .bottomTrailing) {
-                        AvatarView(image: photo, name: name, size: 96)
-                        Image("qs.camera").resizable().frame(width: Size.iconS, height: Size.iconS)
-                            .foregroundStyle(theme.palette.onAccent)
-                            .frame(width: 28, height: 28)
-                            .background(theme.palette.accent, in: Circle())
-                            .overlay(Circle().strokeBorder(theme.palette.bg, lineWidth: 2))
-                            .accessibilityHidden(true)
+                    // The photo itself is the button (Kaja, 30 Nov: "make the avatar amendable").
+                    Button { photoMenu = true } label: {
+                        ZStack(alignment: .bottomTrailing) {
+                            AvatarView(image: photo, name: name, size: 96)
+                            Image("qs.camera").resizable().frame(width: Size.iconS, height: Size.iconS)
+                                .foregroundStyle(theme.palette.onAccent)
+                                .frame(width: 28, height: 28)
+                                .background(theme.palette.accent, in: Circle())
+                                .overlay(Circle().strokeBorder(theme.palette.bg, lineWidth: 2))
+                                .accessibilityHidden(true)
+                        }
                     }
+                    .buttonStyle(QsPressStyle())
+                    .accessibilityLabel(photo == nil ? "Add a profile photo" : "Change profile photo")
                     Button("Change photo") { photoMenu = true }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(theme.palette.accentInk)
@@ -135,6 +142,7 @@ struct ProfileEditView: View {
             name = savedName; handle = savedHandle; about = savedAbout; showOnWidgets = savedShowOnWidgets
             genres = Set(ReadingTaste.genreList); favourites = savedFavourites; avoid = savedAvoid; worlds = savedWorlds
             photo = Avatar.load(); originalPhoto = photo
+            if startWithPhoto { photoMenu = true }
         }
     }
 

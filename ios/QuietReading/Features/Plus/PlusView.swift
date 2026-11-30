@@ -212,7 +212,7 @@ struct PlusView: View {
         .padding(.horizontal, Space.s20)
         .padding(.top, Space.s12)
         .padding(.bottom, QsLayout.actionsAboveBottomLine)
-        .background(theme.palette.bg)
+        .background(theme.palette.bgEnd)
         .animation(.easeOut(duration: Motion.base), value: plus.store)
     }
 

@@ -237,6 +237,7 @@ private struct MainTabs: View {
             case "addtype": addFlow = AddFlowItem(mode: .type)
             case "addcover": addFlow = AddFlowItem(mode: .cover)
             case "addshelf": addFlow = AddFlowItem(mode: .shelf)
+            case "import": showImport = true
             case "plus": plus.showPaywall = true
             case "companion": companion.isOpen = true
             case "preview": plus.previewTheme = .morningPages

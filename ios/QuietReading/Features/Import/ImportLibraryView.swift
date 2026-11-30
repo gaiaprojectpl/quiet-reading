@@ -10,7 +10,9 @@ struct ImportLibraryView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(ImportSession.self) private var session
-    @State private var showPicker = true
+    @State private var showPicker = false   // three ways in now, so the reader chooses (Kaja, 30 Nov)
+    @AppStorage(ProfileKeys.lastImport) private var lastImport = 0.0
+    @AppStorage(ProfileKeys.lastImportSource) private var lastImportSource = ""
     @State private var started = false
     @State private var showError = false
     @State private var showLink = false
@@ -21,7 +23,7 @@ struct ImportLibraryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s16) {
             HStack { QsBackButton(title: "Cancel", action: { dismiss() }); Spacer() }
-            Text("Importing your library")
+            Text(started ? "Importing your library" : "Import library")
                 .font(theme.headline(30, relativeTo: .title))
                 .foregroundStyle(theme.palette.ink)
                 .accessibilityAddTraits(.isHeader)
@@ -40,9 +42,20 @@ struct ImportLibraryView: View {
                     .font(.subheadline)
                     .foregroundStyle(theme.palette.ink2)
             } else {
-                Text("Choose the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or My Clippings.txt from your Kindle. Or use your Goodreads profile link, or sign in to Amazon to copy your Kindle highlights.")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.palette.ink2)
+                VStack(alignment: .leading, spacing: Space.s12) {
+                    Text("Select the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or the My Clippings.txt file from your Kindle.")
+                    Text("You can also paste your Goodreads profile link or sign in to Amazon to import your Kindle highlights.")
+                    Text("This is a one-time sync. Later changes in Goodreads, StoryGraph, or Kindle won’t update here automatically.")
+                }
+                .font(.subheadline)
+                .foregroundStyle(theme.palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                if lastImport > 0 {
+                    QsListCard {
+                        QsListRow(icon: "qs.file", title: LocalizedStringKey(lastImportSource),
+                                  subtitle: LocalizedStringKey(String(localized: "Imported \(Date(timeIntervalSince1970: lastImport).formatted(date: .abbreviated, time: .shortened)) · import again any time, nothing doubles")))
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
@@ -54,17 +67,17 @@ struct ImportLibraryView: View {
                     Button("Keep using the app") { dismiss() }
                         .buttonStyle(QsButtonStyle(priority: .secondary))
                 } else {
-                    Button("Choose a file") { showPicker = true }
+                    Button("Choose file") { showPicker = true }
                         .buttonStyle(QsButtonStyle(priority: .primary))
-                    Button("Use my Goodreads profile link") { showLink = true }
-                        .buttonStyle(QsButtonStyle(priority: .text))
-                    Button("Kindle highlights from Amazon") { showKindle = true }
-                        .buttonStyle(QsButtonStyle(priority: .text))
+                    Button("Sync Goodreads profile") { showLink = true }
+                        .buttonStyle(QsButtonStyle(priority: .secondary))
+                    Button("Sync with Kindle") { showKindle = true }
+                        .buttonStyle(QsButtonStyle(priority: .secondary))
                 }
             }
             .padding(.horizontal, Space.s20)
             .padding(.bottom, QsLayout.actionsAboveBottomLine)
-            .background(theme.palette.bg)
+            .background(theme.palette.bgEnd)
         }
         .background(theme.backdrop.ignoresSafeArea())
         .sheet(isPresented: $showLink) { GoodreadsLinkSheet(onStarted: { started = true }) }

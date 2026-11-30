@@ -37,7 +37,7 @@ struct SettingsView: View {
     @State private var exportFiles: ExportFiles?
     struct ExportFiles: Identifiable { let id = UUID(); let urls: [URL] }
 
-    enum Page: Hashable { case profile, theme, icon, sources, companion }
+    enum Page: Hashable { case profile, profilePhoto, theme, icon, sources, companion }
 
     private var finishedThisYear: Int {
         let year = Calendar.current.component(.year, from: .now)
@@ -62,7 +62,6 @@ struct SettingsView: View {
                         reminderRow
                         recapRow
                         readingHandRow
-                        QsListRow(icon: "qs.link", title: "Sources", subtitle: LocalizedStringKey(sourcesLine)) { path.append(.sources) }
                         QsListRow(icon: "qs.sparkles", title: "Astrid · reading companion",
                                   subtitle: UserDefaults.standard.bool(forKey: CompanionKeys.enabled) ? "On · stays on your iPhone" : "Off") { path.append(.companion) }
                     }
@@ -73,6 +72,8 @@ struct SettingsView: View {
                         }
                     }
                     section("Your data") {
+                        // Kaja, 30 Nov: Sources → Import library, under Your data. Opens the import screen directly.
+                        QsListRow(icon: "qs.link", title: "Import library", subtitle: LocalizedStringKey(sourcesLine), action: onImport)
                         // Files are written once, on tap (rebuilding them on every redraw made the share sheet jump).
                         Button { exportFiles = ExportFiles(urls: DataExport.files(books: books)) } label: {
                             QsListRowLabel(icon: "qs.file", title: "Export my data", subtitle: "Books and quotes as CSV files")
@@ -104,6 +105,7 @@ struct SettingsView: View {
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .profile: ProfileEditView()
+                case .profilePhoto: ProfileEditView(startWithPhoto: true)
                 case .theme: ThemePickerView()
                 case .icon: AppIconView()
                 case .sources: SourcesView(onImport: onImport)
@@ -154,11 +156,19 @@ struct SettingsView: View {
     /// Figma 273:1394 · Profile summary: photo, name, handle, one line of reading facts, Edit profile.
     private var profileCard: some View {
         VStack(spacing: Space.s4) {
-            Button { path.append(.profile) } label: {
-                AvatarView(image: avatar, name: name, size: 88, initials: true)
+            Button { path.append(.profilePhoto) } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    AvatarView(image: avatar, name: name, size: 88, initials: true)
+                    Image("qs.camera").resizable().frame(width: Size.iconS, height: Size.iconS)
+                        .foregroundStyle(theme.palette.onAccent)
+                        .frame(width: 28, height: 28)
+                        .background(theme.palette.accent, in: Circle())
+                        .overlay(Circle().strokeBorder(theme.palette.bg, lineWidth: 2))
+                        .accessibilityHidden(true)
+                }
             }
             .buttonStyle(QsPressStyle())
-            .accessibilityLabel("Edit profile photo")
+            .accessibilityLabel(avatar == nil ? "Add a profile photo" : "Change profile photo")
             .padding(.bottom, Space.s8)
             Text(name.isEmpty ? String(localized: "Add your name") : name)
                 .font(theme.headline(26, relativeTo: .title))

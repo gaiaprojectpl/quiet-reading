@@ -100,13 +100,13 @@ struct BookDetailView: View {
                     .padding(.horizontal, Space.s20)
                     .padding(.top, Space.s12)
                     .padding(.bottom, QsLayout.actionsAboveBottomLine)
-                    .background(theme.palette.bg)
+                    .background(theme.palette.bgEnd)
             } else if pinActions, hasActions {
                 actions
                     .padding(.horizontal, Space.s20)
                     .padding(.top, Space.s12)
                     .padding(.bottom, QsLayout.actionsAboveBottomLine)
-                    .background(theme.palette.bg)
+                    .background(theme.palette.bgEnd)
             }
         }
         .background(theme.backdrop.ignoresSafeArea())
