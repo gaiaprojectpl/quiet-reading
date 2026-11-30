@@ -191,6 +191,8 @@ struct CompanionChatView: View {
         }
         .onAppear {
             returning = !companion.messages.isEmpty
+            // First chat: a few gentle questions about what they like (skippable, asked once).
+            if companion.isEnabled { companion.startGettingToKnow() }
             companion.refreshAvailability()
             if let prompt = companion.pendingPrompt {
                 companion.pendingPrompt = nil
@@ -308,7 +310,9 @@ struct CompanionChatView: View {
         if returning, let current {
             text = String(localized: "Welcome back. How is *\(current.title)* going?")
         } else {
-            text = String(localized: "Hello, I’m Astrid, your reading companion. I’m an AI, and I can only see your shelves, ratings and finish tags. I’d love to help you find your next good story. Where shall we start?")
+            text = companion.tasteStep != nil
+                ? String(localized: "Hello, I’m Astrid, your reading companion. I’m an AI, and I can only see your shelves, ratings and finish tags. I’d love to help you find your next good story.")
+                : String(localized: "Hello, I’m Astrid, your reading companion. I’m an AI, and I can only see your shelves, ratings and finish tags. I’d love to help you find your next good story. Where shall we start?")
         }
         return CompanionMessageRow(text: text, linkable: { t in books.contains { CompanionContext.key($0.title) == CompanionContext.key(t) } })
     }

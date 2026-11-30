@@ -65,6 +65,11 @@ enum AstridPicker {
     /// The reader's taste: tags of books they rated 4+ (their finish moods + the shelf's tags for that book).
     private static func taste(_ c: CompanionContext) -> [String: Int] {
         var t: [String: Int] = [:]
+        // Profile › Your reading taste counts like two favourite books per genre.
+        let genreTags: [ExploreGenre: [String]] = [.fantasy: ["fantasy"], .romance: ["romance"], .mystery: ["mystery"], .cosyMystery: ["mystery", "cosy"],
+            .thriller: ["tense", "mystery"], .scienceFiction: ["scifi"], .literary: ["literary"], .historical: ["historical"], .classics: ["classic"],
+            .memoir: ["nonfiction"], .nonFiction: ["nonfiction"], .horror: ["dark"], .youngAdult: ["adventure"]]
+        for g in ReadingTaste.genreList { for tag in genreTags[g] ?? [] { t[tag, default: 0] += 2 } }
         for line in c.finished where (line.stars ?? 4) >= 4 {
             for m in line.moods { for tag in AstridLibrary.moodTags[m.lowercased()] ?? [] { t[tag, default: 0] += 1 } }
             for tag in AstridLibrary.entry(titled: line.title)?.tags ?? [] { t[tag, default: 0] += 1 }
@@ -106,7 +111,15 @@ enum AstridPicker {
 
         // Score the shelf: the request counts most, then the reader's taste. Short = under ~300 pages.
         var scored: [(AstridLibrary.Entry, Double)] = []
-        for e in AstridLibrary.all where !exclude.contains(CompanionContext.key(e.title)) {
+        // "Not for you" from the profile: books with those feelings are left out.
+        let avoidText = (ReadingTaste.text(ReadingTaste.avoid) ?? "").lowercased()
+        var avoid = Set<String>()
+        if ["sad", "tragic", "cry", "grief"].contains(where: avoidText.contains) { avoid.insert("moving") }
+        if ["horror", "dark", "violent", "scary", "gore"].contains(where: avoidText.contains) { avoid.formUnion(["dark", "tense"]) }
+        if avoidText.contains("romance") || avoidText.contains("love stor") { avoid.insert("romance") }
+        if ["sci-fi", "science fiction", "space"].contains(where: avoidText.contains) { avoid.insert("scifi") }
+        if avoidText.contains("fantasy") { avoid.insert("fantasy") }
+        for e in AstridLibrary.all where !exclude.contains(CompanionContext.key(e.title)) && e.tags.isDisjoint(with: avoid) {
             if request.short && !e.short { continue }
             let req = Double(e.tags.intersection(wantsTags).count)
             if !wantsTags.isEmpty && req == 0 { continue }

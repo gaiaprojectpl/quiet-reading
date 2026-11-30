@@ -117,6 +117,9 @@ nonisolated enum ExploreGenre: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Words that point to this genre in free text (Astrid's "what do you enjoy?").
+    var matchWordsPublic: [String] { matchWords }
+
     fileprivate var matchWords: [String] {
         switch self {
         case .fantasy: ["fantasy"]
@@ -492,7 +495,7 @@ nonisolated enum ExploreCatalog {
     }
 
     private static func fetch(_ url: URL) async throws -> Data {
-        var request = URLRequest(url: url, timeoutInterval: 30)
+        var request = GoogleBooksKey.signed(URLRequest(url: url, timeoutInterval: 30))
         request.setValue("QuietReading/0.1 (iOS)", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

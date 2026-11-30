@@ -92,7 +92,85 @@ final class CompanionStore {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, phase == .idle else { return }
         messages.append(CompanionMessage(role: .me, text: question))
+        if tasteStep != nil { answerTaste(question); return }
         run(question, books: books, goal: goal)
+    }
+
+    // MARK: Getting to know you (Kaja, 30 Nov)
+
+    /// Astrid's short "getting to know you" in the first chat: 0 = may I ask?, 1 genres, 2 books & authors,
+    /// 3 not for you, 4 places & films. nil = not running. Every answer goes to Profile › Your reading taste.
+    var tasteStep: Int? {
+        didSet { UserDefaults.standard.set(tasteStep ?? -1, forKey: "tasteStep") }
+    }
+
+    /// First chat, nothing known yet: ask once, gently, and let the reader skip.
+    func startGettingToKnow() {
+        let d = UserDefaults.standard
+        guard messages.isEmpty, !d.bool(forKey: ReadingTaste.asked), ReadingTaste.isEmpty else { return }
+        d.set(true, forKey: ReadingTaste.asked)
+        tasteStep = 0
+        messages.append(CompanionMessage(role: .companion,
+            text: String(localized: "Before we start, may I ask a few quick things about what you like to read? It helps me find books you’ll love. You can skip any of it and add it later in your profile."),
+            followUps: [String(localized: "Yes, ask me"), String(localized: "Skip for now")]))
+        save()
+    }
+
+    private func answerTaste(_ answer: String) {
+        let l = answer.lowercased()
+        let skipped = ["skip", "not now", "no thanks", "no thank you", "maybe later", "pass", "next"].contains { l.contains($0) }
+            || CompanionConversation.classify(answer) == .no
+        let d = UserDefaults.standard
+        let step = tasteStep ?? 0
+        if step == 0 && skipped {
+            tasteStep = nil
+            reply(String(localized: "Of course. You can tell me any time, or add it in your profile. Where shall we start?"))
+            return
+        }
+        if !skipped {
+            switch step {
+            case 1:
+                let found = ReadingTaste.genres(in: answer)
+                if !found.isEmpty { ReadingTaste.save(genres: found) }
+                // Words that aren't genres ("books that make me cry") still help: keep them with favourites.
+                if found.isEmpty { d.set(answer, forKey: ReadingTaste.favourites) }
+            case 2: d.set([ReadingTaste.text(ReadingTaste.favourites), answer].compactMap { $0 }.joined(separator: "; "), forKey: ReadingTaste.favourites)
+            case 3: d.set(answer, forKey: ReadingTaste.avoid)
+            case 4: d.set(answer, forKey: ReadingTaste.worlds)
+            default: break
+            }
+        }
+        let next = step + 1
+        let skip = String(localized: "Skip")
+        switch next {
+        case 1:
+            tasteStep = 1
+            reply(String(localized: "Lovely. Which kinds of books do you enjoy most?"),
+                  follow: [String(localized: "Fantasy"), String(localized: "Literary"), String(localized: "Mystery"), skip])
+        case 2:
+            tasteStep = 2
+            reply(String(localized: "Are there books or authors you’ve loved? A few names are plenty."), follow: [skip])
+        case 3:
+            tasteStep = 3
+            reply(String(localized: "Is there anything you’d rather not read?"),
+                  follow: [String(localized: "No sad endings"), String(localized: "No horror"), skip])
+        case 4:
+            tasteStep = 4
+            reply(String(localized: "Last one, just for fun: places you’d love to visit, or films and series you love? I can find books set there, or with the same feeling."),
+                  follow: [skip])
+        default:
+            tasteStep = nil
+            var m = CompanionMessage(role: .companion,
+                text: String(localized: "Thank you. I’ve saved this in your profile, where you can change it any time. Shall I find your next book?"))
+            m.offersBooks = true
+            append(m)
+            save()
+        }
+    }
+
+    private func reply(_ text: String, follow: [String] = []) {
+        append(CompanionMessage(role: .companion, text: text, followUps: follow))
+        save()
     }
 
     /// The card a typed "yes" would add: Astrid's last answer asked to add its one open card.
@@ -365,6 +443,8 @@ nonisolated struct CompanionContext: Sendable {
     let liked: [String]
     /// This year's finished books with the highest ratings ("How is my reading year going?").
     let topThisYear: [String]
+    /// Profile › Your reading taste (genres, favourites, not for you, places and films), when filled in.
+    let taste: String?
     /// First name, only with "Include my profile" on.
     let firstName: String?
     /// "About me" from the profile, only with "Include my profile" on.
@@ -372,6 +452,7 @@ nonisolated struct CompanionContext: Sendable {
 
     @MainActor init(books: [Book], goal: Int, includeNotes: Bool, includeProfile: Bool = false, notForMe: [String], liked: [String] = []) {
         self.liked = liked
+        taste = ReadingTaste.summary
         let d = UserDefaults.standard
         let first = d.string(forKey: ProfileKeys.name)?.split(separator: " ").first.map(String.init)
         firstName = includeProfile ? first.flatMap { $0.isEmpty ? nil : $0 } : nil

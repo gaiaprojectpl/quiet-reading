@@ -20,6 +20,42 @@ nonisolated enum ProfileKeys {
     static let leftHanded = "writingHandLeft"
 }
 
+/// What the reader likes, in their own words (Profile › Your reading taste, or Astrid's first chat).
+/// Kept on this phone; Astrid uses it to suggest better books. Every part is optional.
+nonisolated enum ReadingTaste {
+    static let genres = "tasteGenres"        // ExploreGenre raw values, comma-separated
+    static let favourites = "tasteFavourites" // books and authors they love
+    static let avoid = "tasteAvoid"          // what they'd rather not read
+    static let worlds = "tasteWorlds"        // places they'd love to visit, films and series they love
+    /// Astrid has asked once (answered or skipped), so she doesn't ask again.
+    static let asked = "tasteAsked"
+
+    private static var d: UserDefaults { .standard }
+    static var genreList: [ExploreGenre] {
+        (d.string(forKey: genres) ?? "").split(separator: ",").compactMap { ExploreGenre(rawValue: String($0)) }
+    }
+    static func text(_ key: String) -> String? { d.string(forKey: key).flatMap { $0.isEmpty ? nil : $0 } }
+    static var isEmpty: Bool { genreList.isEmpty && text(favourites) == nil && text(avoid) == nil && text(worlds) == nil }
+
+    /// One short paragraph for Astrid's instructions.
+    static var summary: String? {
+        var parts: [String] = []
+        if !genreList.isEmpty { parts.append("Genres they enjoy: " + genreList.map { $0.title.lowercased() }.joined(separator: ", ") + ".") }
+        if let f = text(favourites) { parts.append("Books and authors they love: \(f).") }
+        if let a = text(avoid) { parts.append("They'd rather not read: \(a). Never suggest books like that.") }
+        if let w = text(worlds) { parts.append("Places, films and series they love: \(w). Books set there or with that feeling may suit them.") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// Genres named in free text ("I love fantasy and cosy mysteries").
+    static func genres(in text: String) -> [ExploreGenre] {
+        let l = text.lowercased()
+        return ExploreGenre.allCases.filter { g in l.contains(g.title.lowercased()) || g.matchWordsPublic.contains { l.contains($0) } }
+    }
+
+    static func save(genres g: [ExploreGenre]) { d.set(g.map(\.rawValue).joined(separator: ","), forKey: genres) }
+}
+
 /// Profile photo stored as a small JPEG in Application Support.
 enum Avatar {
     private static var url: URL {

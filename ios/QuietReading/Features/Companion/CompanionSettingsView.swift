@@ -120,7 +120,8 @@ private struct WhatItSeesSheet: View {
             group("It can see", [String(localized: "Titles, authors, ratings and moods of your books"),
                                  String(localized: "Your shelves, reading progress and goal")]
                   + (includeNotes ? [String(localized: "Your reading notes (you turned this on)")] : [])
-                  + (includeProfile ? [String(localized: "Your first name and “About me” (you turned this on)")] : []))
+                  + (includeProfile ? [String(localized: "Your first name and “About me” (you turned this on)")] : [])
+                  + (ReadingTaste.isEmpty ? [] : [String(localized: "Your reading taste from your profile (genres, favourites, not for you, places and films)")]))
             group("It never sees", [includeProfile ? String(localized: "Your email, photo or location")
                                                    : String(localized: "Your name, email, photo or location")]
                   + (includeNotes ? [] : [String(localized: "Your notes")]))

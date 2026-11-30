@@ -13,6 +13,14 @@ struct ProfileEditView: View {
     @AppStorage(ProfileKeys.name) private var savedName = ""
     @AppStorage(ProfileKeys.handle) private var savedHandle = ""
     @AppStorage(ProfileKeys.about) private var savedAbout = ""
+    @AppStorage(ReadingTaste.genres) private var savedGenres = ""
+    @AppStorage(ReadingTaste.favourites) private var savedFavourites = ""
+    @AppStorage(ReadingTaste.avoid) private var savedAvoid = ""
+    @AppStorage(ReadingTaste.worlds) private var savedWorlds = ""
+    @State private var genres: Set<ExploreGenre> = []
+    @State private var favourites = ""
+    @State private var avoid = ""
+    @State private var worlds = ""
     @AppStorage(ProfileKeys.showOnWidgets) private var savedShowOnWidgets = false
 
     @State private var name = ""
@@ -33,6 +41,7 @@ struct ProfileEditView: View {
 
     private var hasChanges: Bool {
         name != savedName || handle != savedHandle || about != savedAbout || showOnWidgets != savedShowOnWidgets || photo !== originalPhoto
+            || genres != Set(ReadingTaste.genreList) || favourites != savedFavourites || avoid != savedAvoid || worlds != savedWorlds
     }
 
     var body: some View {
@@ -72,6 +81,7 @@ struct ProfileEditView: View {
                 field("About me", text: $about)
                 Toggle("Show my name on widgets", isOn: $showOnWidgets)
                     .font(.body).foregroundStyle(theme.palette.ink).tint(theme.palette.accent)
+                tasteSection
             }
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s8)
@@ -123,7 +133,50 @@ struct ProfileEditView: View {
         }
         .onAppear {
             name = savedName; handle = savedHandle; about = savedAbout; showOnWidgets = savedShowOnWidgets
+            genres = Set(ReadingTaste.genreList); favourites = savedFavourites; avoid = savedAvoid; worlds = savedWorlds
             photo = Avatar.load(); originalPhoto = photo
+        }
+    }
+
+    /// Your reading taste (Kaja, 30 Nov): likes, dislikes and the worlds you love, so Astrid suggests better books.
+    private var tasteSection: some View {
+        VStack(alignment: .leading, spacing: Space.s16) {
+            VStack(alignment: .leading, spacing: Space.s4) {
+                Text("Your reading taste").font(theme.headline(22, relativeTo: .title2)).foregroundStyle(theme.palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Optional. Astrid uses this to suggest books you’ll love. It stays on your phone.")
+                    .font(.footnote).foregroundStyle(theme.palette.ink2)
+            }
+            .padding(.top, Space.s16)
+            VStack(alignment: .leading, spacing: Space.s8) {
+                Text("Genres you enjoy").font(.footnote.weight(.medium)).foregroundStyle(theme.palette.ink2)
+                FlowLayout {
+                    ForEach(ExploreGenre.allCases) { g in
+                        QsChip(title: g.title, isSelected: genres.contains(g)) {
+                            if genres.contains(g) { genres.remove(g) } else { genres.insert(g) }
+                        }
+                    }
+                }
+            }
+            longField("Books and authors you love", prompt: "Piranesi, Jane Austen…", text: $favourites)
+            longField("Not for you", prompt: "Sad endings, horror…", text: $avoid)
+            longField("Places, films and series you love", prompt: "Japan, Pride & Prejudice (1995)…", text: $worlds)
+        }
+        .padding(.bottom, Space.s24)
+    }
+
+    private func longField(_ label: LocalizedStringKey, prompt: LocalizedStringKey, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.palette.ink2)
+            TextField(prompt, text: text, axis: .vertical)
+                .lineLimit(1...4)
+                .font(.body)
+                .padding(.horizontal, Space.s16).padding(.vertical, Space.s8)
+                .frame(minHeight: Size.field)
+                .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: theme.radii.field, style: .continuous)
+                    .strokeBorder(theme.palette.lineStrong, lineWidth: Size.stroke))
+                .accessibilityLabel(Text(label))
         }
     }
 
@@ -150,6 +203,10 @@ struct ProfileEditView: View {
         savedHandle = handle.trimmingCharacters(in: .whitespaces).lowercased()
         savedAbout = about.trimmingCharacters(in: .whitespaces)
         savedShowOnWidgets = showOnWidgets
+        ReadingTaste.save(genres: ExploreGenre.allCases.filter(genres.contains))
+        savedFavourites = favourites.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedAvoid = avoid.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedWorlds = worlds.trimmingCharacters(in: .whitespacesAndNewlines)
         if photo !== originalPhoto { Avatar.save(photo) }
         dismiss()   // saving is silent
     }

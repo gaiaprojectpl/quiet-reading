@@ -68,6 +68,9 @@ nonisolated enum BookSearch {
 
     // MARK: Google Books
 
+    /// Google Books search for other features (Add › Scan a bookshelf).
+    static func google(_ text: String) async -> [BookCandidate] { await googleBooks("q=\(encode(text))") }
+
     private static func googleBooks(_ query: String) async -> [BookCandidate] {
         let fields = "items(id,volumeInfo(title,subtitle,authors,pageCount,language,printType,industryIdentifiers,imageLinks/thumbnail))"
         guard let url = URL(string: "https://www.googleapis.com/books/v1/volumes?\(query)&maxResults=12&printType=books&fields=\(fields)"),
@@ -132,7 +135,7 @@ nonisolated enum BookSearch {
     }
 
     private static func get(_ url: URL) async -> Data? {
-        var request = URLRequest(url: url, timeoutInterval: 12)
+        var request = GoogleBooksKey.signed(URLRequest(url: url, timeoutInterval: 12))
         request.setValue("QuietReading/0.1 (iOS)", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
@@ -142,5 +145,28 @@ nonisolated enum BookSearch {
     static func download(_ url: URL) async -> Data? {
         guard let data = await get(url), data.count > 1_000 else { return nil }
         return data
+    }
+}
+
+/// The Google Books key (Secrets.env → tools/make_secrets.py → Secrets.plist, never in git). Locked in Google Cloud
+/// to this iOS app and the Books API, so it's safe in the app. Without it Google Books still answers, but the
+/// shared free allowance for apps without a key is usually used up.
+nonisolated enum GoogleBooksKey {
+    static let value: String? = {
+        guard let url = Bundle.main.url(forResource: "Secrets", withExtension: "plist"),
+              let data = try? Data(contentsOf: url),
+              let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String] else { return nil }
+        return dict["GoogleBooksKey"].flatMap { $0.isEmpty ? nil : $0 }
+    }()
+
+    /// Adds the key and the app's bundle ID (the key's iOS restriction checks it) to Google Books requests.
+    static func signed(_ request: URLRequest) -> URLRequest {
+        guard let key = value, let url = request.url, url.host?.contains("googleapis.com") == true,
+              var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return request }
+        c.queryItems = (c.queryItems ?? []) + [URLQueryItem(name: "key", value: key)]
+        var r = request
+        r.url = c.url
+        r.setValue(Bundle.main.bundleIdentifier ?? "app.quietreading", forHTTPHeaderField: "X-Ios-Bundle-Identifier")
+        return r
     }
 }
