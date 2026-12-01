@@ -14,7 +14,6 @@ struct QuietReadingWidgetsBundle: WidgetBundle {
         StyledReadingWidget()
         ThisWeekWidget()
         QuoteWidget()
-        BookNookWidget()
         ReadingLiveActivity()
     }
 }
@@ -31,7 +30,7 @@ struct SnapshotProvider: TimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: .now, snapshot: .preview) }
 
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-        completion(SnapshotEntry(date: .now, snapshot: context.isPreview ? (WidgetSnapshot.load() ?? .preview) : (WidgetSnapshot.load() ?? .preview)))
+        completion(SnapshotEntry(date: .now, snapshot: context.isPreview ? .gallery() : (WidgetSnapshot.load() ?? .preview)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
@@ -65,6 +64,28 @@ struct ThemedWidget<Content: View>: View {
 }
 
 // MARK: - Shared pieces
+
+/// Figma › Widgets Final › Plus tag. Only in the widget gallery, on Plus widgets shown to readers without Plus.
+struct PlusTag: View {
+    @Environment(\.theme) private var theme
+    var body: some View {
+        HStack(spacing: Space.s4) {
+            Image(systemName: "crown.fill").font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
+            Text("Plus").font(.caption2.weight(.semibold))
+        }
+        .foregroundStyle(theme.palette.onInverse)
+        .padding(.horizontal, Space.s8).padding(.vertical, Space.s4)
+        .background(theme.palette.inverse, in: Capsule())
+        .accessibilityLabel(Text("Plus widget"))
+    }
+}
+
+extension View {
+    /// Adds the gallery "Plus" tag in the top corner when `show` is true.
+    func plusTag(_ show: Bool?) -> some View {
+        overlay(alignment: .topTrailing) { if show == true { PlusTag() } }
+    }
+}
 
 /// Small cover from the App Group, or a soft placeholder with the title's initials.
 struct WidgetCover: View {

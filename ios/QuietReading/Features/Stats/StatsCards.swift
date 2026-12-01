@@ -493,11 +493,9 @@ struct ShelfCard: View {
                     .padding(.horizontal, Space.s8)
                 }
                 .frame(height: shelfHeight)
-                // Wooden plank. No "wood" token in Figma yet, so it uses the warm theme roles.
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(LinearGradient(colors: [theme.palette.tintStrong, theme.palette.warning],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(height: Space.s8)
+                // A quiet line under the spines (the wooden plank is retired, Figma › Widgets).
+                Rectangle().fill(theme.palette.lineStrong)
+                    .frame(height: Size.stroke)
                     .accessibilityHidden(true)
             }
         }

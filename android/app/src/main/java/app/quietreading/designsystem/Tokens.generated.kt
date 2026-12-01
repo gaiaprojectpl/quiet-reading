@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 
 enum class ThemeId(val displayName: String, val requiresPlus: Boolean) {
     Lamplight("Lamplight", false),
-    MorningPages("Morning Pages", true),
+    MorningPages("Morning Pages", false),
     SeaGlass("Sea Glass", true),
     StoneInk("Stone & Ink", true),
     Night("Night", false),

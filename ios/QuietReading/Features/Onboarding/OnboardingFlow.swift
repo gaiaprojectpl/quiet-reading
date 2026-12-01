@@ -162,75 +162,194 @@ struct OnboardingTitle: View {
     }
 }
 
-// MARK: - Step 1 · Landing
+// MARK: - Step 1 · Intro (onboarding v2, Figma › Flow 0 › iOS · ONBOARDING v2, 387:14373)
 
+/// Five short pages before the reader starts: the widget, the bookshelf scan, rating,
+/// stats & stamps, and Astrid. Skip jumps to the last page; the last page starts the app.
 struct LandingView: View {
     let onGetStarted: () -> Void
     let onHaveAccount: () -> Void
+    @State private var index = 0
     @Environment(\.theme) private var theme
-
     @Environment(\.duoLayout) private var duo
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    struct Page: Identifiable {
+        let id: Int
+        let image: String
+        let title: LocalizedStringKey
+        let body: LocalizedStringKey
+        /// What the illustration shows, for VoiceOver.
+        let picture: LocalizedStringKey
+    }
+
+    static let pages: [Page] = [
+        Page(id: 0, image: "onboarding.widget", title: "Your book, right on your home screen",
+             body: "Update your page from the widget, without opening the app.",
+             picture: "A reading widget with Anne of Green Gables and an Update button."),
+        Page(id: 1, image: "onboarding.shelf", title: "Add your whole bookshelf in one photo",
+             body: "Point the camera at the spines, check the list, and add every book with one tap.",
+             picture: "The camera pointed at a full bookshelf."),
+        Page(id: 2, image: "onboarding.rate", title: "Rate it, and remember how it felt",
+             body: "Half stars, moods and a note when you finish. Your thoughts stay with the book.",
+             picture: "A finished book with four and a half stars and the moods Cozy and Slow."),
+        Page(id: 3, image: "onboarding.stats", title: "Calm stats and stamps to collect",
+             body: "See your reading year and collect stamps as you go. No streaks, rest days are fine.",
+             picture: "A yearly goal ring at 18 of 30 books and four reading stamps."),
+        Page(id: 4, image: "onboarding.astrid", title: "Meet Astrid, your reading companion",
+             body: "Ask for your next book and she tells you why she picked it. Astrid is an AI and works on iPhones with Apple Intelligence.",
+             picture: "A chat where Astrid suggests a cosy book with a reason."),
+    ]
+
+    private var isLast: Bool { index == Self.pages.count - 1 }
+
+    private func go(to i: Int) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: Motion.base)) { index = i }
+    }
 
     var body: some View {
-        if duo.mode == .book {
-            bookLayout
-        } else {
-            singleLayout
+        Group {
+            if duo.mode == .book { bookLayout } else { singleLayout }
+        }
+        .background(theme.backdrop.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .sensoryFeedback(.selection, trigger: index)
+        #if DEBUG
+        // Test builds: open a page directly, e.g. `-qsIntroPage 4`.
+        .task { if let p = UserDefaults.standard.string(forKey: "qsIntroPage").flatMap(Int.init) { index = p } }
+        #endif
+    }
+
+    // MARK: iPhone
+
+    private var singleLayout: some View {
+        VStack(spacing: 0) {
+            topBar.padding(.horizontal, Space.s20).padding(.top, Space.s8)
+            TabView(selection: $index) {
+                ForEach(Self.pages) { page in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Space.s16) {
+                            illustration(page)
+                            words(page)
+                        }
+                        .padding(.horizontal, Space.s20)
+                        .padding(.top, Space.s16)
+                        .padding(.bottom, Space.s24)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .tag(page.id)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Space.s16) {
+                PageDots(count: Self.pages.count, index: index)
+                VStack(spacing: Space.s12) { actions }
+            }
+            .padding(.horizontal, Space.s20)
+            .padding(.top, Space.s12)
+            .padding(.bottom, QsLayout.actionsAboveBottomLine)
+            .background(theme.palette.bgEnd)
         }
     }
 
-    /// Duo open (Figma Flow 6b › Onboarding): illustration on the left page, words and buttons on the right.
+    // MARK: iPhone Duo, open: the picture on the left page, the words and buttons on the right
+
     private var bookLayout: some View {
-        HStack(spacing: duo.fold.width) {
-            DuoIllustrationPage()
+        let page = Self.pages[index]
+        return HStack(spacing: duo.fold.width) {
+            illustration(page)
+                .padding(Space.s20)
                 .frame(width: duo.fold.minX)
+                .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: Space.s16) {
-                QsLogo()
+                topBar
                 Spacer(minLength: Space.s16)
-                Text("Your reading life, quietly on your home screen.")
-                    .font(theme.headline(30, relativeTo: .title))
-                    .foregroundStyle(theme.palette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Add a book with one photo. Update in one tap. No streaks, no noise.")
-                    .font(.body)
-                    .foregroundStyle(theme.palette.ink2)
+                words(page)
+                PageDots(count: Self.pages.count, index: index).frame(maxWidth: .infinity)
                 Spacer(minLength: Space.s16)
-                actions
+                VStack(spacing: Space.s12) { actions }
             }
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s20)
             .padding(.bottom, duo.actionsBottom)
         }
-        .background(theme.backdrop.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
+        .gesture(DragGesture(minimumDistance: 30).onEnded { v in
+            if v.translation.width < -40, !isLast { go(to: index + 1) }
+            if v.translation.width > 40, index > 0 { go(to: index - 1) }
+        })
+    }
+
+    // MARK: Pieces
+
+    private var topBar: some View {
+        HStack {
+            QsLogo()
+            Spacer()
+            if !isLast {
+                Button("Skip") { go(to: Self.pages.count - 1) }
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(theme.palette.accentInk)
+                    .frame(minWidth: Size.touchIos, minHeight: Size.touchIos)
+            }
+        }
+        .frame(minHeight: Size.touchIos)
+    }
+
+    private func illustration(_ page: Page) -> some View {
+        Image(page.image)
+            .resizable()
+            .aspectRatio(351.0 / 340.0, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(Text(page.picture))
+    }
+
+    private func words(_ page: Page) -> some View {
+        VStack(alignment: .leading, spacing: Space.s12) {
+            Text(page.title)
+                .font(theme.headline(30, relativeTo: .title))
+                .foregroundStyle(theme.palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(page.body)
+                .font(.body)
+                .foregroundStyle(theme.palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var actions: some View {
-        Button("Get started", action: onGetStarted)
-            .buttonStyle(QsButtonStyle(priority: .primary))
-        Button("I already have an account", action: onHaveAccount)
-            .buttonStyle(QsButtonStyle(priority: .secondary))
-        Text("Free to use · Plus themes are optional")
-            .font(.footnote)
-            .foregroundStyle(theme.palette.ink2)
-            .frame(maxWidth: .infinity)
-    }
-
-    private var singleLayout: some View {
-        OnboardingPage(spacing: Space.s16, showsBack: false) {
-            QsLogo()
-            CoverFan()
-            Text("Your reading life, quietly on your home screen.")
-                .font(theme.headline(30, relativeTo: .title))
-                .foregroundStyle(theme.palette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text("Add a book with one photo. Update in one tap. No streaks, no noise.")
-                .font(.body)
-                .foregroundStyle(theme.palette.ink2)
-        } actions: {
-            actions
+        if isLast {
+            Button("Get started", action: onGetStarted)
+                .buttonStyle(QsButtonStyle(priority: .primary))
+            Button("I already have an account", action: onHaveAccount)
+                .buttonStyle(QsButtonStyle(priority: .secondary))
+        } else {
+            Button("Next") { go(to: index + 1) }
+                .buttonStyle(QsButtonStyle(priority: .primary))
         }
-        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// Page dots (Figma › Onboarding v2): the current page is a short accent bar, the others lineStrong dots.
+struct PageDots: View {
+    let count: Int
+    let index: Int
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: Space.s8) {
+            ForEach(0..<count, id: \.self) { i in
+                Capsule()
+                    .fill(i == index ? theme.palette.accent : theme.palette.lineStrong)
+                    .frame(width: i == index ? Space.s20 + Space.s2 : Space.s8, height: Space.s8)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Page \(index + 1) of \(count)"))
     }
 }
 

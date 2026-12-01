@@ -72,7 +72,7 @@ struct StyledProvider<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvi
     func placeholder(in context: Context) -> StyledEntry<Intent> { StyledEntry(date: .now, snapshot: .preview, configuration: Intent()) }
 
     func snapshot(for configuration: Intent, in context: Context) async -> StyledEntry<Intent> {
-        StyledEntry(date: .now, snapshot: WidgetSnapshot.load() ?? .preview, configuration: configuration)
+        StyledEntry(date: .now, snapshot: context.isPreview ? .gallery() : (WidgetSnapshot.load() ?? .preview), configuration: configuration)
     }
 
     func timeline(for configuration: Intent, in context: Context) async -> Timeline<StyledEntry<Intent>> {
@@ -215,6 +215,7 @@ private struct StyledReadingView: View {
             PlusLocked(snapshot: entry.snapshot)
         } else if let book = entry.snapshot.current {
             content(book)
+                .plusTag(entry.snapshot.plusPreview)
                 .containerBackground(for: .widget) { StyledBackground(palette: palette) }
                 .widgetURL(WidgetLink.book(book.id))
         } else {
@@ -366,6 +367,7 @@ private struct ThisWeekView: View {
             PlusLocked(snapshot: snapshot)
         } else {
             content
+                .plusTag(snapshot.plusPreview)
                 .containerBackground(for: .widget) { StyledBackground(palette: p) }
                 .widgetURL(WidgetLink.stats)
         }
@@ -440,7 +442,7 @@ private struct QuoteView: View {
         if !snapshot.isPlus {
             PlusLocked(snapshot: snapshot)
         } else {
-            ThemedWidget(snapshot: snapshot) { QuoteContent(snapshot: snapshot) }
+            ThemedWidget(snapshot: snapshot) { QuoteContent(snapshot: snapshot).plusTag(snapshot.plusPreview) }
         }
     }
 }

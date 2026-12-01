@@ -422,8 +422,8 @@ fun ShelfCard(books: List<Book>, year: Int, onOpen: (Book) -> Unit) {
                     }
                 }
             }
-            // Wooden plank. No "wood" token in Figma yet, so it uses the warm theme roles.
-            Box(Modifier.fillMaxWidth().height(QsSpace.s8).clip(RoundedCornerShape(2.dp)).background(Brush.verticalGradient(listOf(c.tintStrong, c.warning))))
+            // A quiet line under the spines (the wooden plank is retired, Figma › Widgets).
+            Box(Modifier.fillMaxWidth().height(QsSize.stroke).background(c.lineStrong))
         }
     }
 }
@@ -593,49 +593,3 @@ private fun DayList(stats: ReadingStats, date: LocalDate) {
     }
 }
 
-/**
- * Figma › Gamification/Book nook (Plus): a decoration for your book nook widget every 5 books.
- * Purely cosmetic, nothing to lose. Collected ones are filled; the next ones are dashed outlines.
- */
-@Composable
-fun BookNookCard(finished: Int) {
-    val c = QsTheme.colors
-    val decorations = listOf(
-        Triple("Candle", R.drawable.ic_qs_flame, 5), Triple("Cat", R.drawable.ic_qs_heart, 10),
-        Triple("Fairy lights", R.drawable.ic_qs_sparkles, 15), Triple("Moon lamp", R.drawable.ic_qs_moon, 20),
-    )
-    QsCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Book nook decorations", style = QsType.subheadline.semibold(), color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
-            Row(
-                Modifier.background(c.soft, RoundedCornerShape(QsSpace.s12)).padding(horizontal = QsSpace.s8, vertical = QsSpace.s4),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4),
-            ) {
-                QsIcon(R.drawable.ic_qs_crown, tint = c.ink, size = QsSpace.s12)
-                Text("Plus", style = QsType.caption2.semibold(), color = c.ink)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
-            decorations.forEach { (name, icon, at) ->
-                val has = finished >= at
-                Column(
-                    Modifier.weight(1f).clearAndSetSemantics { contentDescription = name; stateDescription = if (has) "Collected" else "At $at books" },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s8),
-                ) {
-                    val ring = if (has) c.accent else c.line
-                    Box(
-                        Modifier.size(QsSpace.s48 + QsSpace.s12).background(if (has) c.soft else Color.Transparent, CircleShape)
-                            .drawBehind {
-                                val w = 1.5.dp.toPx()
-                                drawCircle(ring, radius = size.minDimension / 2 - w / 2,
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) { QsIcon(icon, tint = if (has) c.ink else c.ink2, size = QsSize.iconL + QsSpace.s2) }
-                    Text(name, style = QsType.caption2.semibold(), color = if (has) c.ink else c.ink2, textAlign = TextAlign.Center)
-                }
-            }
-        }
-        Text("Unlock a decoration for your book nook widget every 5 books. Purely cosmetic, nothing to lose.", style = QsType.footnote, color = c.ink2)
-    }
-}

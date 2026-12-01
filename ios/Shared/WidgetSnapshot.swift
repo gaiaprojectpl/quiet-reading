@@ -52,6 +52,8 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     var theme: ThemeID = .lamplight
     var forceHighContrast = false
     var isPlus = false
+    /// Widget gallery only: show Plus widgets as they really look, with a small "Plus" tag, to readers without Plus.
+    var plusPreview: Bool? = nil
     var weekPages: [Int] = []
     /// All finished books (book nook decorations) and the latest spines' colours (RRGGBB, newest first).
     var finishedTotal: Int? = nil
@@ -124,25 +126,13 @@ struct UpdateBookIntent: AppIntent {
     }
 }
 
-/// Book nook (Plus, Figma › Gamification/Book nook): a decoration for every 5 finished books.
-/// "Purely cosmetic, nothing to lose." Shown in Stats and drawn in the Book nook widget.
-nonisolated enum BookNook {
-    struct Decoration: Sendable, Identifiable {
-        let id: String
-        let name: String
-        /// App icon (Tabler) and the system symbol the widget uses.
-        let icon: String
-        let symbol: String
-        let at: Int
+
+extension WidgetSnapshot {
+    /// What the widget gallery shows. Readers without Plus still see the real Plus widgets, tagged "Plus".
+    static func gallery() -> WidgetSnapshot {
+        var s = load() ?? .preview
+        if s.current == nil { s = .preview; s.isPlus = false }
+        if !s.isPlus { s.isPlus = true; s.plusPreview = true }
+        return s
     }
-
-    static let decorations: [Decoration] = [
-        .init(id: "candle", name: String(localized: "Candle"), icon: "qs.flame", symbol: "flame", at: 5),
-        .init(id: "cat", name: String(localized: "Cat"), icon: "qs.heart", symbol: "cat", at: 10),
-        .init(id: "lights", name: String(localized: "Fairy lights"), icon: "qs.sparkles", symbol: "sparkles", at: 15),
-        .init(id: "lamp", name: String(localized: "Moon lamp"), icon: "qs.moon", symbol: "moon.stars", at: 20),
-    ]
-
-    static func unlocked(finished: Int) -> [Decoration] { decorations.filter { finished >= $0.at } }
-    static func next(finished: Int) -> Decoration? { decorations.first { finished < $0.at } }
 }

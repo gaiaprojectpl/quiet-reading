@@ -6,8 +6,6 @@
     <string name="widget_goal_description">Books finished this year. Goals are optional and never shame.</string>
     <string name="widget_reading_plus_name">Reading now · Plus</string>
     <string name="widget_reading_plus_description">Soft and Colourful styles. Large shows what\'s up next.</string>
-    <string name="widget_book_nook_name">Book nook · Plus</string>
-    <string name="widget_book_nook_description">Your finished books on a shelf, and a decoration every 5 books.</string>
     <string name="widget_this_week_name">This week · Plus</string>
     <string name="widget_this_week_description">Pages you read each day this week, and your book.</string>
     <string name="widget_quote_name">Quote · Plus</string>

@@ -97,7 +97,7 @@ object Widgets {
         if (prefs.getLong("previews_version", -1) == version) return
         val manager = GlanceAppWidgetManager(context)
         val receivers = listOf(ReadingNowReceiver::class, GoalReceiver::class, StyledReadingReceiver::class,
-            ThisWeekReceiver::class, QuoteReceiver::class, BookNookReceiver::class)
+            ThisWeekReceiver::class, QuoteReceiver::class)
         val ok = receivers.all { runCatching { manager.setWidgetPreviews(it) }.getOrNull() == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS }
         if (ok) prefs.edit().putLong("previews_version", version).apply()
     }
@@ -179,7 +179,6 @@ object Widgets {
         StyledReadingWidget().updateAll(context)
         ThisWeekWidget().updateAll(context)
         QuoteWidget().updateAll(context)
-        BookNookWidget().updateAll(context)
     }
 
     // Per-widget style (Plus): chosen when the widget is added, changeable by editing the widget.

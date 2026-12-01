@@ -502,7 +502,7 @@ enum AppIconChoice: String, CaseIterable {
         }
     }
     var preview: String { "icon.preview.\(rawValue)" }
-    var requiresPlus: Bool { self != .lamplight }
+    var requiresPlus: Bool { self == .seaGlass || self == .stoneInk }
 }
 
 struct AppIconView: View {

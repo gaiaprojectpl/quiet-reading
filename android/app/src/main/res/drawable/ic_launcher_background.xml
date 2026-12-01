@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon, background: brand sage (same as the iOS app icon). -->
+<!-- Launcher icon, background: Lamplight navy with the same gentle top-to-bottom light as the iOS app icon
+     (+16% towards white at the top, brand navy in the middle, -10% towards black at the bottom). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z" android:fillColor="@color/qs_brand_accent" />
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="54" android:startY="0" android:endX="54" android:endY="108">
+                <item android:offset="0" android:color="#FF4F6783" />
+                <item android:offset="0.5" android:color="@color/qs_brand_accent" />
+                <item android:offset="1" android:color="#FF294360" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

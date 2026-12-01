@@ -25,7 +25,7 @@ nonisolated public enum ThemeID: String, CaseIterable, Codable, Sendable {
     public var requiresPlus: Bool {
         switch self {
         case .lamplight: false
-        case .morningPages: true
+        case .morningPages: false
         case .seaGlass: true
         case .stoneInk: true
         case .night: false
