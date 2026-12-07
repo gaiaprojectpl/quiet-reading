@@ -185,7 +185,7 @@ struct LandingView: View {
 
     static let pages: [Page] = [
         Page(id: 0, image: "onboarding.widget", title: "Your bookshelf, right on your home screen",
-             body: "A calm widget shows the book you’re reading. Update your page with one tap.",
+             body: "A widget shows the book you’re reading. Update your page with one tap.",
              picture: "A reading widget with A Court of Thorns and Roses, and The Way of Kings, Dungeon Crawler Carl and The Women up next."),
         Page(id: 1, image: "onboarding.shelf", title: "Photograph your shelf, add it all at once",
              body: "Point the camera at the spines, check the list, and add every book to your library in one go.",

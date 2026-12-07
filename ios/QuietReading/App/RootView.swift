@@ -11,6 +11,7 @@ nonisolated enum OnboardingStorage {
 struct RootView: View {
     @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .lamplight
     @AppStorage(OnboardingStorage.key) private var onboardingDone = false
+    @AppStorage(ProfileKeys.appIcon) private var appIcon = "lamplight"
     @AppStorage(ThemeStorage.forceHighContrast) private var forceHighContrast = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -96,7 +97,18 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NotificationTaps.opened)) { note in
             if let url = note.object as? URL { router.handle(url) }
         }
-        .onChange(of: scenePhase, initial: true) { _, phase in if phase == .active { router.checkPendingUpdate() } }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            router.checkPendingUpdate()
+            // Plus v2: the first time the app opens after the free week, say so once (5.2 › Trial ended).
+            if plus.checkTrialEnded(), onboardingDone { plus.showPaywall = true }
+            // A Plus app icon goes back to Lamplight when Plus is paused (themes and widgets follow on their own).
+            if !plus.isUnlocked, AppIconChoice(stored: appIcon).requiresPlus {
+                UIApplication.shared.setAlternateIconName(nil) { error in
+                    if error == nil { Task { @MainActor in appIcon = AppIconChoice.lamplight.rawValue } }
+                }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .qsWidgetUpdate)) { _ in router.checkPendingUpdate() }
 .fullScreenCover(isPresented: Bindable(plus).showPaywall) { PlusView().duoCover() }
         .environment(importSession)
@@ -131,10 +143,21 @@ private struct MainTabs: View {
     @State private var libraryShelf: ReadingStatus?
     @State private var showAdd = false
     @State private var showImport = false
+    /// The "N days of Plus left" bar, closed for this session.
+    @State private var trialBarHidden = false
     @State private var pendingAdd: AddMode?
     @State private var addFlow: AddFlowItem?
 
     struct AddFlowItem: Identifiable { let id = UUID(); let mode: AddMode }
+
+    /// Days left when the "Plus trial · N days left" bar should show on Home (last 2 days of the free week).
+    private var trialBarDays: Int? {
+        guard tab == .home, !router.showSettings, !trialBarHidden, !plus.isPurchased,
+              case .active(let days, _) = plus.trial, days <= 2 else { return nil }
+        return days
+    }
+    /// A bar above the navigation (theme preview or trial) lifts Astrid's button so they don't overlap.
+    private var bottomBarShowing: Bool { (plus.previewTheme != nil && !plus.isUnlocked) || trialBarDays != nil }
 
     var body: some View {
         Group {
@@ -160,6 +183,10 @@ private struct MainTabs: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if plus.previewTheme != nil && !plus.isUnlocked {
                 PreviewBar().transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let days = trialBarDays {
+                // 5.2 › 2 days left: a small bar on Home, never a pop-up.
+                TrialBar(daysLeft: days, onClose: { trialBarHidden = true })
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: Motion.base), value: plus.previewTheme)
@@ -181,7 +208,8 @@ private struct MainTabs: View {
         .onChange(of: router.updateCurrent) { _, on in if on { tab = .home } }
         .onChange(of: router.finishCurrent) { _, on in if on { tab = .home } }
         .onChange(of: router.openYear) { _, on in if on { tab = .stats } }
-        .modifier(Navigation(duo: duo, tab: $tab, onAdd: { showAdd = true }, showAI: !companion.isOpen && !companion.buttonHidden))
+        .modifier(Navigation(duo: duo, tab: $tab, onAdd: { showAdd = true }, showAI: !companion.isOpen && !companion.buttonHidden,
+                             aiLift: bottomBarShowing ? Size.touchIos + Space.s16 : 0))
         // Flow 12 · Reading companion: full screen on iPhone (and Duo closed / upright / tabletop),
         // the right-hand page when the Duo is open like a book.
         .fullScreenCover(isPresented: Binding(get: { companion.isOpen && duo.mode != .book },
@@ -260,6 +288,8 @@ private struct MainTabs: View {
         @Binding var tab: AppTab
         let onAdd: () -> Void
         var showAI = true
+        /// Extra room under Astrid's button when a bar sits above the navigation.
+        var aiLift: CGFloat = 0
 
         func body(content: Content) -> some View {
             if duo.usesRail {
@@ -291,7 +321,8 @@ private struct MainTabs: View {
                             if showAI {
                                 CompanionButton()
                                     .padding(.trailing, Space.s20)
-                                    .padding(.bottom, Space.s16)
+                                    .padding(.bottom, Space.s16 + aiLift)
+                                    .animation(.easeOut(duration: Motion.base), value: aiLift)
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
@@ -299,6 +330,46 @@ private struct MainTabs: View {
                 }
             }
         }
+    }
+}
+
+/// 5.2 › 2 days left: "Plus trial · 2 days left · Keep Plus", just above the navigation.
+private struct TrialBar: View {
+    let daysLeft: Int
+    let onClose: () -> Void
+    @Environment(\.theme) private var theme
+    @Environment(PlusAccess.self) private var plus
+
+    var body: some View {
+        HStack(spacing: Space.s8) {
+            Text(daysLeft == 1 ? "Plus trial · last day" : "Plus trial · \(daysLeft) days left")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.palette.onInverse)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Keep Plus") { plus.showPaywall = true }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.palette.onAccent)
+                .padding(.horizontal, Space.s12)
+                .frame(minHeight: Size.buttonSmall - Space.s8)
+                .background(theme.palette.accent, in: RoundedRectangle(cornerRadius: theme.radii.btn, style: .continuous))
+                .frame(minHeight: Size.touchIos)
+                .contentShape(Rectangle())
+                .buttonStyle(QsPressStyle())
+            Button(action: onClose) {
+                Image("qs.close").resizable().frame(width: Size.iconS, height: Size.iconS)
+                    .foregroundStyle(theme.palette.onInverse)
+                    .frame(width: Size.touchIos, height: Size.touchIos)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Hide")
+        }
+        .padding(.leading, Space.s16)
+        .padding(.trailing, Space.s4)
+        .background(theme.palette.inverse, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+        .padding(.horizontal, Space.s12)
+        .padding(.bottom, Space.s8)
+        .accessibilityElement(children: .contain)
     }
 }
 

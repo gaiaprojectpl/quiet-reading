@@ -9,11 +9,13 @@ struct CompanionButton: View {
     var size: CGFloat = 56
     @Environment(\.theme) private var theme
     @Environment(CompanionStore.self) private var companion
+    @Environment(PlusAccess.self) private var plus
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glow = false
 
     var body: some View {
-        Button { companion.isOpen = true } label: {
+        // Astrid is part of Plus (and of the free week). Without it, the button opens the Plus screen.
+        Button { if plus.isUnlocked { companion.isOpen = true } else { plus.showPaywall = true } } label: {
             Image("qs.sparkles").resizable()
                 .frame(width: Size.iconL, height: Size.iconL)
                 .foregroundStyle(theme.palette.onAi)

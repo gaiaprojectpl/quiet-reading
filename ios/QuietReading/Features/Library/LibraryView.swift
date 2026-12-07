@@ -58,7 +58,7 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.s16) {
                 ScreenHeader(title: "Library") { topIcons; QsProfileButton() }
-                if searching { searchField }
+                if searching { searchField } else { InlineAddBook(books: books, onAddByPhoto: onAddBook) }
                 shelfChips
                 content
                     .gentleAnimation(shelf)

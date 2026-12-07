@@ -363,7 +363,7 @@ struct BookDetailView: View {
                     .frame(maxWidth: .infinity, minHeight: Size.touchIos)
             }
             .buttonStyle(QsPressStyle())
-            .accessibilityHint("A calm timer. It shows on the Lock Screen and fills in your reading time when you stop.")
+            .accessibilityHint("A reading timer. It shows on the Lock Screen and fills in your reading time when you stop.")
         }
     }
 

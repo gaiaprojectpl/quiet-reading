@@ -4,28 +4,31 @@ How to turn a Figma node into native code in this repo. Read with `CLAUDE.md` (p
 
 Figma files: **playground** `Tq6PW3rvfMxncJfpmyjKoz` (default for MCP) and **quiet-reading** `F2BQfzE22CMwMkI4gZXZNe` (private master, MCP rate-limited). They're copies with the same node IDs. Use the one Kaja links, otherwise playground (see CLAUDE.md). Components and variables are on the page 🧱 Components (`46:8`); mockups are on 🎇 Mockups (`1:301`).
 
-Where things are on 🎇 Mockups (all in Peach & Sage, inside `32:27 Flows`). Each flow is split into an iOS frame and an Android frame. Open the iOS frame when building iOS (checked 27 Nov 2026):
+Where things are on 🎇 Mockups (reorganised 7 Dec 2026, Lamplight theme). The page has two "Read me" frames at the top (Overview `26:2`, Button placement rules `110:14182`), then one frame per platform: **iOS `449:14796`** and **Android `449:14838`**. Inside each, flows are grouped into numbered section rows. Open the iOS flow when building iOS:
 
 | Flow | iOS | Android |
 |---|---|---|
-| 0 Onboarding & account | `109:14162` | `109:14163` |
-| 1 First launch & import | `109:14168` | `109:14169` |
-| 2 Add a book by photo | `109:14174` | `109:14175` |
-| 3 Update progress & finish | `109:14180` | `109:14181` |
-| 4 Settings & profile | `109:14186` | `109:14187` |
-| 5 Plus themes & payment | `109:14216` | `109:14217` |
-| 6 iPhone Duo & foldables | `109:14222` | `109:14223` |
-| 6b Duo: every screen adapts | `109:14228` | `109:14229` |
-| 7 Library & book details | `109:14192` | `109:14193` |
-| 8 Stats & year in books | `109:14198` | `109:14199` |
-| 8b Charts & gamification | `109:14204` | `109:14205` |
-| 9 Add a quote | `109:14210` | `109:14211` |
-| 10 Empty, loading & offline | `109:14241` | `109:14242` |
-| 11 Splash animation | `153:14821` | `153:15017` |
-| 12 Explore (find books you don't know yet) | `268:13166` | – |
-| Widget ideas | `109:14235` | `109:14236` |
+| 1.1 Splash animation | `153:14821` | `153:15017` |
+| 1.2 Onboarding & account | `109:14162` | `109:14163` |
+| 1.3 First launch & import | `109:14168` | `109:14169` |
+| 2.1 Add a book by photo | `109:14174` | `109:14175` |
+| 2.2 Update progress & finish | `109:14180` | `109:14181` |
+| 2.3 Library & book details (incl. v2 inline add) | `109:14192` | `109:14193` |
+| 2.4 Add a quote | `109:14210` | `109:14211` |
+| 3.1 Explore | `268:13166` | `268:14525` |
+| 3.2 Astrid, your reading companion (AI) | `234:12513` | `255:13467` |
+| 4.1 Stats & year in books | `109:14198` | `109:14199` |
+| 4.2 Charts & stamps | `109:14204` | `109:14205` |
+| 5.1 Profile & settings | `109:14186` | `109:14187` |
+| 5.2 Plus themes & payment (incl. v2 7-day trial) | `109:14216` | `109:14217` |
+| 6.1 Widgets | `109:14235` | `109:14236` |
+| 7.1 iPhone Duo & foldables | `109:14222` | `109:14223` |
+| 7.2 Every screen adapts to posture | `109:14228` | `109:14229` |
+| 8.1 Empty, loading & offline states | `109:14241` | `109:14242` |
 
-If a node isn't found, Kaja has probably moved it: run `get_metadata` on `32:27` (not on the whole page) to find the new ID, then update this table.
+Older names (before 7 Dec): Flow 0→1.2, 1→1.3, 2→2.1, 3→2.2, 4→5.1, 5→5.2, 6→7.1, 6b→7.2, 7→2.3, 8→4.1, 8b→4.2 (Charts & stamps), 9→2.4, 10→8.1, 11→1.1, 12 Astrid→3.2, 13 Explore→3.1, Widget ideas→6.1. Node IDs did not change.
+
+If a node isn't found, Kaja has probably moved it: run `get_metadata` on the iOS frame `449:14796` (not on the whole page) to find the new ID, then update this table.
 
 Theme previews (F/C/D/E): `57:5791`. **Ignore the "Earlier static screens" frames (`28:2`–`31:2`)**: they are marked outdated. The page is very large, so don't run `get_metadata` on `1:301`. Go straight to a flow node.
 
@@ -121,7 +124,7 @@ Variables: colours in "App themes" (`c/…`, one mode per theme) now alias "Pale
 | Button: Priority = Primary / Secondary (accent border, no fill) / Outline (neutral border) / Text / Destructive · Large 48 / Small 40 | `Button("…"){}.buttonStyle(QsButtonStyle(priority: .secondary, size: .small))` – `DesignSystem/Components/QsButtonStyle.swift` | `QsButton("…", onClick, kind = QsButtonKind.Primary)` – `designsystem/components/QsButton.kt` |
 | Empty state | `EmptyStateView(systemImage:title:message:)` | `EmptyState(icon, title, message)` |
 | Screen shell (bg, margins, serif large title) | `ScreenScaffold(title:) { … }` (20 pt sides; system nav bar hidden, title is `ScreenTitle`) | `Screen(title) { … }` (16 dp sides) |
-| Nav bar: Home · Explore · Add · Library · Stats (Settings = profile photo on Home, since Flow 12 · Explore) | `QsTabBar` (custom, matches Figma: soft/soft2/tintStrong pills, Add = accent circle that opens the Add **sheet**, never a tab) used in `App/RootView.swift` | `MainActivity.kt` (`NavigationBar`) |
+| Nav bar: Home · Explore · Add · Library · Stats (Settings = profile photo on Home, since 3.1 · Explore) | `QsTabBar` (custom, matches Figma: soft/soft2/tintStrong pills, Add = accent circle that opens the Add **sheet**, never a tab) used in `App/RootView.swift` | `MainActivity.kt` (`NavigationBar`) |
 | Book cover (2:3, cover radius, shadow, placeholder) | `BookCover(source: .data(book.coverData) / .asset("cover.…"), width:)` | – |
 | Progress bar (M 8 pt / S 4 pt) | `QsProgressBar(value:, size: .m / .s)` | – |
 | Back button (iOS: chevron + "Back", 44 pt) | `QsBackButton()`. Onboarding hides the system nav bar and shows this; the edge swipe still works | – |

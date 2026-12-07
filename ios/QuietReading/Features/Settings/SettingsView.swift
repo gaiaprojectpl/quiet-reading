@@ -27,6 +27,16 @@ struct SettingsView: View {
     @AppStorage(OnboardingStorage.key) private var onboardingDone = true
 
     @State private var path: [Page] = []
+
+    /// Plus v2: bought, inside the free week, after it, or not tried yet.
+    private var plusSubtitle: LocalizedStringKey {
+        if plus.isPurchased { return "Thank you. Everything is unlocked." }
+        switch plus.trial {
+        case .notStarted: return "Try everything free for 7 days"
+        case .active(let days, _): return days == 1 ? "Free week · last day" : "Free week · \(days) days left"
+        case .ended: return "Paused · keep it with one payment"
+        }
+    }
     @State private var editingGoal = false
     @State private var editingReminder = false
     @State private var confirmDelete = false
@@ -67,7 +77,7 @@ struct SettingsView: View {
                     }
                     section("Quiet Reading Plus") {
                         QsListRow(icon: "qs.crown", title: "Quiet Reading Plus",
-                                  subtitle: plus.isUnlocked ? "Thank you. Everything is unlocked." : "Three more themes and icons, one payment") {
+                                  subtitle: plusSubtitle) {
                             plus.showPaywall = true
                         }
                     }

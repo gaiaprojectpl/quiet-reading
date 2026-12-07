@@ -176,18 +176,52 @@ enum DataExport {
     }
 }
 
-/// Plus (one-time purchase, StoreKit 2). Plus themes, icons and the paywall check it.
+/// Plus (one-time purchase, StoreKit 2): one price, $9.99 once, for everything (Kaja, 7 Dec 2026).
+/// Everyone gets 7 free days first: no card, nothing renews. After the trial the free app keeps working
+/// and Plus features pause until bought. Astrid, Plus themes and icons, big widgets and Patterns check it.
 /// The price always comes from the App Store (`displayPrice`), never from the app.
 @Observable
 final class PlusAccess {
     static let productID = "app.quietreading.plus"
+    static let trialDays = 7
 
     enum StoreState: Equatable { case loading, ready(price: String), unavailable }
     enum PurchaseResult { case unlocked, cancelled, pending, failed }
     enum RestoreResult { case restored, nothing, failed }
+    enum Trial: Equatable { case notStarted, active(daysLeft: Int, ends: Date), ended }
 
+    /// Bought (or restored). Stored under the old key so earlier purchases carry over.
+    var isPurchased: Bool {
+        didSet {
+            UserDefaults.standard.set(isPurchased, forKey: "plusUnlocked")
+            if isPurchased { cancelTrialReminders() }
+        }
+    }
+    /// When the 7 free days started (nil = not yet). One trial per phone.
+    private(set) var trialStart: Date? {
+        didSet { UserDefaults.standard.set(trialStart, forKey: "plusTrialStart") }
+    }
+    /// Refreshed when the app comes back to the front, so the trial ends on time.
+    var now = Date.now
+
+    /// Plus features are on: bought, or inside the free week.
     var isUnlocked: Bool {
-        didSet { UserDefaults.standard.set(isUnlocked, forKey: "plusUnlocked") }
+        if isPurchased { return true }
+        if case .active = trial { return true }
+        return false
+    }
+
+    var trial: Trial {
+        guard let trialStart else { return .notStarted }
+        let ends = trialStart.addingTimeInterval(TimeInterval(Self.trialDays) * 86_400)
+        guard now < ends else { return .ended }
+        let days = Int((ends.timeIntervalSince(now) / 86_400).rounded(.up))
+        return .active(daysLeft: max(1, days), ends: ends)
+    }
+
+    /// "Your free week has ended" shows once, the first time the app opens after it ends.
+    var trialEndedSeen: Bool {
+        didSet { UserDefaults.standard.set(trialEndedSeen, forKey: "plusTrialEndedSeen") }
     }
     /// Set to show the Plus screen from anywhere (theme, icon, widgets).
     var showPaywall = false
@@ -200,12 +234,22 @@ final class PlusAccess {
     private var updates: Task<Void, Never>?
 
     init() {
-        isUnlocked = UserDefaults.standard.bool(forKey: "plusUnlocked")
+        isPurchased = UserDefaults.standard.bool(forKey: "plusUnlocked")
+        trialStart = UserDefaults.standard.object(forKey: "plusTrialStart") as? Date
+        trialEndedSeen = UserDefaults.standard.bool(forKey: "plusTrialEndedSeen")
         #if DEBUG
         // Test builds: `-qsPlus YES|NO` sets Plus and keeps it for later launches (so widgets match).
         if UserDefaults.standard.object(forKey: "qsPlus") != nil {
-            isUnlocked = UserDefaults.standard.bool(forKey: "qsPlus")
-            UserDefaults.standard.set(isUnlocked, forKey: "plusUnlocked")
+            isPurchased = UserDefaults.standard.bool(forKey: "qsPlus")
+            UserDefaults.standard.set(isPurchased, forKey: "plusUnlocked")
+        }
+        // `-qsTrial none | new | day6 | ended` sets the free week (day6 = 2 days left).
+        switch UserDefaults.standard.string(forKey: "qsTrial") {
+        case "none": trialStart = nil; trialEndedSeen = false
+        case "new": trialStart = .now; trialEndedSeen = false
+        case "day6": trialStart = .now.addingTimeInterval(-5.2 * 86_400); trialEndedSeen = false
+        case "ended": trialStart = .now.addingTimeInterval(-8 * 86_400); trialEndedSeen = false
+        default: break
         }
         #endif
         // Purchases approved later (Ask to Buy), refunds and purchases on another device.
@@ -221,7 +265,7 @@ final class PlusAccess {
         #if DEBUG
         if let stub = Self.stub {
             try? await Task.sleep(for: .milliseconds(400))
-            store = stub == "none" ? .unavailable : .ready(price: "$4.99")
+            store = stub == "none" ? .unavailable : .ready(price: "$9.99")
             return
         }
         #endif
@@ -246,7 +290,7 @@ final class PlusAccess {
             switch stub {
             case "fail": return .failed
             case "pending": return .pending
-            default: isUnlocked = true; return .unlocked
+            default: isPurchased = true; return .unlocked
             }
         }
         #endif
@@ -256,7 +300,7 @@ final class PlusAccess {
             case .success(let verification):
                 guard case .verified(let transaction) = verification else { return .failed }
                 await transaction.finish()
-                isUnlocked = true
+                isPurchased = true
                 return .unlocked
             case .pending: return .pending
             case .userCancelled: return .cancelled
@@ -273,27 +317,65 @@ final class PlusAccess {
         #if DEBUG
         if let stub = Self.stub {
             try? await Task.sleep(for: .seconds(1))
-            if stub == "restore" { isUnlocked = true; return .restored }
+            if stub == "restore" { isPurchased = true; return .restored }
             return .nothing
         }
         #endif
         do { try await AppStore.sync() } catch { return .failed }
         await refreshEntitlement()
-        return isUnlocked ? .restored : .nothing
+        return isPurchased ? .restored : .nothing
     }
 
     private func refreshEntitlement() async {
         for await result in StoreKit.Transaction.currentEntitlements {
             if case .verified(let t) = result, t.productID == Self.productID, t.revocationDate == nil {
-                isUnlocked = true
+                isPurchased = true
             }
         }
     }
 
     private func apply(_ result: VerificationResult<StoreKit.Transaction>) {
         guard case .verified(let t) = result, t.productID == Self.productID else { return }
-        isUnlocked = t.revocationDate == nil
+        isPurchased = t.revocationDate == nil
         Task { await t.finish() }
+    }
+
+    // MARK: Free week
+
+    /// Starts the 7 free days (no store, no card, works offline) and schedules two reminders:
+    /// 2 days before the end, and when it ends. Notifications are delivered quietly if the reader
+    /// hasn't allowed them yet (provisional).
+    func startTrial() {
+        guard trialStart == nil else { return }
+        now = .now
+        trialStart = now
+        let center = UNUserNotificationCenter.current()
+        Task {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .provisional])
+            let soon = UNMutableNotificationContent()
+            soon.title = String(localized: "2 days of Plus left")
+            soon.body = String(localized: "Keep Astrid, Sea Glass, Stone & Ink and big widgets with one $9.99 payment, or carry on with the free app.")
+            let end = UNMutableNotificationContent()
+            end.title = String(localized: "Your free week has ended")
+            end.body = String(localized: "Your books, notes and stats are safe. Plus features are paused until you keep Plus.")
+            for (id, content, day) in [("plus.trial.soon", soon, 5.0), ("plus.trial.end", end, Double(Self.trialDays))] {
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: day * 86_400, repeats: false)
+                try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            }
+        }
+    }
+
+    /// Called when the app comes to the front. Returns true the first time after the free week ended.
+    func checkTrialEnded() -> Bool {
+        now = .now
+        guard !isPurchased, trial == .ended, !trialEndedSeen else { return false }
+        trialEndedSeen = true
+        return true
+    }
+
+    /// After buying, the reminders aren't needed.
+    func cancelTrialReminders() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["plus.trial.soon", "plus.trial.end"])
     }
 
     /// Test builds only: `-qsStore ready | none | fail | pending | restore` fakes the App Store.

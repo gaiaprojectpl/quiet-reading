@@ -46,7 +46,7 @@ Always build after changes and fix errors before reporting done. Take simulator/
 ## Tech decisions
 - iOS: Swift 6, SwiftUI, min iOS 18, iPhone only. Target uses **MainActor default isolation** → shared/background/widget types must be `nonisolated` (generated tokens already are). WidgetKit + App Intents (interactive widgets), ActivityKit (Live Activity), SwiftData in an App Group (`group.app.quietreading`) so widgets read the same data. StoreKit 2. VisionKit/Vision for cover + page text (on-device).
 - Android: Kotlin, Jetpack Compose + Material 3, min API 26. Glance widgets, Room + DataStore, Play Billing, CameraX + ML Kit (on-device).
-- Payments via RevenueCat later (one-time **Plus $4.99**, no subscription, no Family Sharing). Until then StoreKit testing config / stubs.
+- Payments via RevenueCat later (one price: **Plus $9.99 once** for everything, 7 free days first with no card, no subscription, no Family Sharing — decided 7 Dec 2026). Until then StoreKit testing config / stubs.
 - Book data: Hardcover GraphQL (token in Secrets.env as HARDCOVER_TOKEN; personal token – don't ship it in the app binary for release), Open Library, Google Books (optional key). Import: Goodreads CSV + public shelf RSS, StoryGraph CSV, Kindle My Clippings.txt.
 - Accounts are in scope (Apple, Google, email; "Not now" must keep the app fully usable – App Store 5.1.1). **Backend not chosen yet** (Supabase vs Firebase) – build local-first, add accounts/sync after core works. Need in-app account deletion + data export (GDPR).
 - No Kotlin Multiplatform. No social feed, no ads, no streak pressure.
@@ -64,7 +64,7 @@ Always build after changes and fix errors before reporting done. Take simulator/
 - Compliance: an in-app consent screen before the first chat (App Store 5.1.2(i)), a GDPR data processing agreement, and chat text deleted after 30 days.
 - Source of truth: `docs/astrid-persona.md` (voice guide and draft system prompt) and `docs/ai-companion.md` (plan, rules, costs, Figma links).
 - Figma (playground file Tq6PW3rvfMxncJfpmyjKoz):
-  - Mockups: page "🎇 Mockups", Flow 12 · Reading companion (AI)
+  - Mockups: page "🎇 Mockups", 3.2 · Astrid, your reading companion (AI) (was Flow 12)
   - Components: page "🧱 Components", group C · Reading companion
   - Research: page "🤖 AI companion"
 - Open decisions:

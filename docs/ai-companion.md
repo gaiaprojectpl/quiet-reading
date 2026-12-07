@@ -81,13 +81,13 @@ The model returns a small Markdown subset. The app renders it natively: SwiftUI 
 ## Cost
 - About $0.005–0.015 per cloud answer on Claude Haiku 4.5, and less on the Flash-Lite class.
 - About $400 a month for 5,000 active users asking 8 times a month.
-- The one-time $4.99 Plus can't fund unlimited cloud chat.
+- The one-time $9.99 Plus can't fund unlimited cloud chat.
 - **To decide:** unlimited on-device chat plus a monthly cloud cap (20 in the mockups), or a small AI subscription later.
 
 ## Figma (playground file)
 - **Research:** page 🤖 AI companion → https://www.figma.com/design/Tq6PW3rvfMxncJfpmyjKoz?node-id=213-2
 - **Components:** C · Reading companion → https://www.figma.com/design/Tq6PW3rvfMxncJfpmyjKoz?node-id=230-1481
-- **Mockups:** Flow 12 · Reading companion (AI), with iOS, edge cases, formatting rules and iPhone Duo → https://www.figma.com/design/Tq6PW3rvfMxncJfpmyjKoz?node-id=234-12513
+- **Mockups:** 3.2 · Astrid, your reading companion (AI) (was Flow 12), with iOS, edge cases, formatting rules and iPhone Duo → https://www.figma.com/design/Tq6PW3rvfMxncJfpmyjKoz?node-id=234-12513
 
 The new components are:
 
@@ -104,8 +104,8 @@ The new components are:
 - [x] Research, market and costs
 - [x] UX exploration (🤖 AI companion page)
 - [x] Components (C · Reading companion)
-- [x] Flow 12 mockups for iOS and iPhone Duo
-- [ ] Flow 12 mockups for Android
+- [x] 3.2 Astrid mockups for iOS and iPhone Duo
+- [ ] 3.2 Astrid mockups for Android
 - [ ] Companion in the coded prototype
 - [ ] Backend proxy and consent (Phase 7, together with accounts)
 - [ ] On-device and cloud implementation on iOS and Android

@@ -396,7 +396,7 @@ Before launch, do a quick trademark and App Store check for "Astrid" in the Book
 - **If `enough_data` is false,** Astrid uses the "not enough reader data" line.
 
 ## To update next
-- **Figma:** add a "Who are you?" answer and a book-talk example to Flow 12. The **Chat book card needs an "On Want to read" state** (badge, plus "Open book" instead of "Add to Want to read").
+- **Figma:** add a "Who are you?" answer and a book-talk example to 3.2 Astrid. The **Chat book card needs an "On Want to read" state** (badge, plus "Open book" instead of "Add to Want to read").
 - **Docs:** plan, `ai-companion-ux-exploration.md`, and repo `docs/ai-companion.md`. The repo doc needs the tool contract (a `status` field and excluded work IDs) and the post-answer validation.
 - **Evaluation set:** 20 prompts where the best match is a book the reader has read, so Astrid must never show it. Plus 20 conversation prompts:
   - greetings and identity questions, where she must not recommend books or mention stats

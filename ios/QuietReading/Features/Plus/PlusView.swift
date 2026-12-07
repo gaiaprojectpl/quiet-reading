@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Flow 5 › Paywall: "Make it yours". One payment, no subscription.
-/// The price comes from the App Store; the buy button only shows once the store has answered.
+/// 🎇 Mockups › 5.2 Plus themes & payment (7 Dec 2026): one price, $9.99 once, 7 free days first.
+/// Three faces: before the trial ("Start 7 free days"), during it ("Keep Plus") and after it
+/// ("Your free week has ended"). The price comes from the App Store; buying needs the store, the trial doesn't.
 /// Edge states: payment failed, nothing to restore, Ask to Buy, offline, store not answering.
 struct PlusView: View {
     @Environment(\.theme) private var theme
@@ -12,12 +13,14 @@ struct PlusView: View {
     @Environment(Connectivity.self) private var connectivity
     @AppStorage(ThemeStorage.key) private var chosenTheme: ThemeID = .lamplight
 
-    @State private var pick: ThemeID = .morningPages
+    @State private var pick: ThemeID = .seaGlass
+    /// Only switch theme on start/buy if the reader actually tapped one.
+    @State private var pickedByReader = false
     @State private var nothingToRestore = false
     @State private var showPrivacy = false
 
+    // Lamplight and Morning Pages are free; these two come with Plus.
     private let themes: [(ThemeID, String)] = [
-        (.morningPages, String(localized: "Morning Pages")),
         (.seaGlass, String(localized: "Sea Glass")),
         (.stoneInk, String(localized: "Stone & Ink")),
     ]
@@ -26,7 +29,7 @@ struct PlusView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.s20) {
                 header
-                if plus.store == .unavailable {
+                if plus.store == .unavailable && plus.trial != .notStarted {
                     storeNotAnswering
                 } else {
                     themeTiles
@@ -90,24 +93,43 @@ struct PlusView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Quiet Reading Plus")
-            Text("Make it yours")
+            Text(title)
                 .font(theme.headline(30, relativeTo: .largeTitle))
                 .foregroundStyle(theme.palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("One small payment. No subscription, no ads, ever.")
+            Text(subtitle)
                 .font(.body).foregroundStyle(theme.palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch plus.trial {
+        case .notStarted: "Make it yours"
+        case .active: "Keep Plus"
+        case .ended: "Your free week has ended"
+        }
+    }
+
+    private var subtitle: LocalizedStringKey {
+        switch plus.trial {
+        case .notStarted: "Try everything in Plus free for 7 days. If you like it, keep it with one payment."
+        case .active(let days, let ends):
+            days == 1
+                ? "Your free week ends \(ends.formatted(.dateTime.weekday(.wide))). Keep Plus with one payment and nothing changes."
+                : "\(days) days of your free week left. Keep Plus with one payment and nothing changes."
+        case .ended: "Your books, notes and stats are safe. Astrid, Plus themes and big widgets are paused until you keep Plus."
         }
     }
 
     private var themeTiles: some View {
         HStack(alignment: .top, spacing: Space.s8) {
             ForEach(themes, id: \.0) { id, name in
-                Button { pick = id } label: {
+                Button { pick = id; pickedByReader = true } label: {
                     ThemePreviewCard(id: id, title: name, isSelected: pick == id, compact: true)
                 }
                 .buttonStyle(QsPressStyle())
-                .accessibilityHint("Turns on after you unlock Plus")
+                .accessibilityHint(plus.trial == .notStarted ? "Turns on when your free week starts" : "Turns on when you keep Plus")
             }
         }
         .gentleAnimation(pick, duration: Motion.fast)
@@ -116,10 +138,10 @@ struct PlusView: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
-            benefit("qs.palette", "3 extra app themes")
-            benefit("qs.widgets", "20+ widget styles: Soft, Modern, Colourful", soon: true)
+            benefit("qs.sparkles", "Astrid, your AI reading companion")
+            benefit("qs.palette", "Sea Glass and Stone & Ink, with their app icons")
+            benefit("qs.widgets", "Big widgets: Styled, This week, Quote")
             benefit("qs.stats", "Patterns: moods, pace, time of day")
-            benefit("qs.pencil", "Pencil margin notes on iPhone Duo", soon: true)
         }
     }
 
@@ -154,7 +176,9 @@ struct PlusView: View {
                     .frame(width: Space.s80 + Space.s20, height: Space.s24)
                     .accessibilityLabel("Loading the price")
             }
-            Text("Price shown in your currency at checkout. One-time purchase for your account, not shared with family.")
+            Text(plus.trial == .notStarted
+                 ? "7 days free first. No payment details needed, and nothing is charged when the week ends."
+                 : "One payment for your account. No subscription, not shared with family. Price shown in your currency at checkout.")
                 .font(.footnote).foregroundStyle(theme.palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -181,6 +205,17 @@ struct PlusView: View {
 
     private var actions: some View {
         VStack(spacing: Space.s4) {
+            if plus.trial == .notStarted {
+                Button("Start 7 free days", action: startTrial)
+                    .buttonStyle(QsButtonStyle(priority: .primary))
+                    .disabled(plus.isBusy)
+                if case .ready(let price) = plus.store {
+                    Button("Or buy now for \(price)") { Task { await buy() } }
+                        .buttonStyle(QsButtonStyle(priority: .text))
+                        .disabled(plus.isBusy)
+                }
+                links
+            } else {
             switch plus.store {
             case .ready(let price):
                 Button {
@@ -190,11 +225,15 @@ struct PlusView: View {
                         ProgressView().tint(theme.palette.onAccent)
                             .accessibilityLabel("Waiting for the App Store")
                     } else {
-                        Text("Unlock Plus for \(price)")
+                        Text("Keep Plus for \(price)")
                     }
                 }
                 .buttonStyle(QsButtonStyle(priority: .primary))
                 .disabled(plus.isBusy)
+                if plus.trial == .ended {
+                    Button("Not now, keep the free version") { dismiss() }
+                        .buttonStyle(QsButtonStyle(priority: .text))
+                }
                 links
             case .loading:
                 RoundedRectangle(cornerRadius: theme.radii.btn, style: .continuous)
@@ -207,6 +246,7 @@ struct PlusView: View {
                     .buttonStyle(QsButtonStyle(priority: .primary))
                 Button("Not now") { dismiss() }
                     .buttonStyle(QsButtonStyle(priority: .text))
+            }
             }
         }
         .padding(.horizontal, Space.s20)
@@ -242,15 +282,28 @@ struct PlusView: View {
                            message: String(localized: "Connect to buy or restore Plus."), kind: .info)
     }
 
+    /// No store and no card: the free week starts straight away (works offline too).
+    private func startTrial() {
+        plus.startTrial()
+        if pickedByReader { chosenTheme = pick }
+        plus.previewTheme = nil
+        let ends = Date.now.addingTimeInterval(TimeInterval(PlusAccess.trialDays) * 86_400)
+        dismiss()
+        notifications.show(String(localized: "Your 7 free days have started"),
+                           message: String(localized: "Everything in Plus is on until \(ends.formatted(.dateTime.day().month(.wide))). We’ll remind you 2 days before it ends."))
+    }
+
     private func buy() async {
         guard connectivity.isOnline else { showOffline(); return }
         switch await plus.purchase() {
         case .unlocked:
-            chosenTheme = pick
+            if pickedByReader { chosenTheme = pick }
             plus.previewTheme = nil
             dismiss()
-            notifications.show(String(localized: "Plus unlocked"),
-                               message: String(localized: "\(pick.displayName) is on. Thank you for supporting a small app."))
+            notifications.show(String(localized: "Plus is yours"),
+                               message: pickedByReader
+                                ? String(localized: "\(pick.displayName) is on. Thank you for supporting a small app.")
+                                : String(localized: "Everything in Plus stays on. Thank you for supporting a small app."))
         case .pending:
             notifications.show(String(localized: "Waiting for approval"),
                                message: String(localized: "Ask to Buy sent. Plus unlocks when it’s approved."), kind: .info)
