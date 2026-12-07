@@ -142,6 +142,7 @@ struct PlusView: View {
             benefit("qs.palette", "Sea Glass and Stone & Ink, with their app icons")
             benefit("qs.widgets", "Big widgets: Styled, This week, Quote")
             benefit("qs.stats", "Patterns: moods, pace, time of day")
+            benefit("qs.pencil", "Pencil margin notes on iPhone Duo")
         }
     }
 

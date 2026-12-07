@@ -11,6 +11,7 @@ struct BookDetailView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.duoLayout) private var duo
+    @Environment(PlusAccess.self) private var plus
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
@@ -510,10 +511,12 @@ struct BookDetailView: View {
     @ViewBuilder private var notesTab: some View {
         // Flow 6 › Margin notes: Pencil on a photo of the page, plus a margin to write in (iPhone Duo).
         if duo.mode != .phone {
-            Button { marginNotes = true } label: {
+            // Plus (7 Dec 2026): margin notes come with Plus and the free week; typed and handwritten notes stay free.
+            Button { if plus.isUnlocked { marginNotes = true } else { plus.showPaywall = true } } label: {
                 Label { Text("Margin notes with Pencil") } icon: { Image("qs.pencil").resizable().frame(width: Size.iconM, height: Size.iconM) }
             }
             .buttonStyle(QsButtonStyle(priority: .secondary))
+            .accessibilityHint(plus.isUnlocked ? "" : "Part of Plus")
         }
         if notes.isEmpty {
             EmptyStateView(icon: "qs.quote", title: "No notes yet",
