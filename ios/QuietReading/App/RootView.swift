@@ -97,6 +97,7 @@ struct RootView: View {
             if let url = note.object as? URL { router.handle(url) }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in if phase == .active { router.checkPendingUpdate() } }
+        .onReceive(NotificationCenter.default.publisher(for: .qsWidgetUpdate)) { _ in router.checkPendingUpdate() }
 .fullScreenCover(isPresented: Bindable(plus).showPaywall) { PlusView().duoCover() }
         .environment(importSession)
         .environment(router)
@@ -165,7 +166,13 @@ private struct MainTabs: View {
         // Trying on a theme shows it where it matters most: Home.
         .onChange(of: plus.previewTheme) { _, new in if new != nil { router.showSettings = false; tab = .home } }
         // Widget taps land on Home (the book or its Update sheet), Add or Stats.
-        .onChange(of: router.updateBookID) { _, id in if id != nil { tab = .home } }
+        .onChange(of: router.updateBookID) { _, id in
+            // Widget "+": clear anything on top so the page update can show on Home.
+            guard id != nil else { return }
+            router.showSettings = false; showAdd = false; showImport = false; plus.showPaywall = false
+            if duo.mode != .book { companion.isOpen = false }
+            tab = .home
+        }
         .onChange(of: router.openBookID) { _, id in if id != nil { tab = .home } }
         .onChange(of: router.openAdd) { _, open in if open { router.openAdd = false; showAdd = true } }
         .onChange(of: router.openStats) { _, open in if open { router.openStats = false; tab = .stats } }

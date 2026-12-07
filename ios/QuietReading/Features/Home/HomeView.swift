@@ -76,7 +76,11 @@ struct HomeView: View {
             .onChange(of: router.updateBookID, initial: true) { _, id in
                 guard let id else { return }
                 router.updateBookID = nil
-                if let book = WidgetSync.book(for: id, in: context) { path = []; updating = book }
+                // If the widget's book can't be found (e.g. changed since), update the book being read now.
+                guard let book = WidgetSync.book(for: id, in: context) ?? current else { return }
+                path = []; finishing = nil
+                // Give a sheet that was just closed (Add, Settings, Astrid) a moment to go, then show the update.
+                Task { try? await Task.sleep(for: .milliseconds(350)); updating = book }
             }
             // Reading timer stopped from the Live Activity: open the page update for that book with the minutes.
             .onChange(of: ReadingTimer.shared.finished?.bookKey, initial: true) { _, key in

@@ -122,6 +122,9 @@ struct UpdateBookIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         // The app picks this up when it becomes active (see WidgetRouter).
         UserDefaults(suiteName: WidgetSnapshot.appGroup)?.set(bookID, forKey: "pendingUpdateBook")
+        // The intent runs inside the app (openAppWhenRun), often after the app is already active,
+        // so tell it right away instead of waiting for the next time it becomes active.
+        await MainActor.run { NotificationCenter.default.post(name: .qsWidgetUpdate, object: nil) }
         return .result()
     }
 }
@@ -135,4 +138,9 @@ extension WidgetSnapshot {
         if !s.isPlus { s.isPlus = true; s.plusPreview = true }
         return s
     }
+}
+
+extension Notification.Name {
+    /// Posted in the app when a widget's "+" / "Update" asks for the page update.
+    static let qsWidgetUpdate = Notification.Name("qsWidgetUpdate")
 }

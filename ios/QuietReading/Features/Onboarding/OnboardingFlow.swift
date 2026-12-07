@@ -184,21 +184,21 @@ struct LandingView: View {
     }
 
     static let pages: [Page] = [
-        Page(id: 0, image: "onboarding.widget", title: "Your book, right on your home screen",
-             body: "Update your page from the widget, without opening the app.",
-             picture: "A reading widget with Anne of Green Gables and an Update button."),
-        Page(id: 1, image: "onboarding.shelf", title: "Add your whole bookshelf in one photo",
-             body: "Point the camera at the spines, check the list, and add every book with one tap.",
-             picture: "The camera pointed at a full bookshelf."),
-        Page(id: 2, image: "onboarding.rate", title: "Rate it, and remember how it felt",
-             body: "Half stars, moods and a note when you finish. Your thoughts stay with the book.",
-             picture: "A finished book with four and a half stars and the moods Cozy and Slow."),
-        Page(id: 3, image: "onboarding.stats", title: "Calm stats and stamps to collect",
-             body: "See your reading year and collect stamps as you go. No streaks, rest days are fine.",
-             picture: "A yearly goal ring at 18 of 30 books and four reading stamps."),
-        Page(id: 4, image: "onboarding.astrid", title: "Meet Astrid, your reading companion",
-             body: "Ask for your next book and she tells you why she picked it. Astrid is an AI and works on iPhones with Apple Intelligence.",
-             picture: "A chat where Astrid suggests a cosy book with a reason."),
+        Page(id: 0, image: "onboarding.widget", title: "Your bookshelf, right on your home screen",
+             body: "A calm widget shows the book you’re reading. Update your page with one tap.",
+             picture: "A reading widget with A Court of Thorns and Roses, and The Way of Kings, Dungeon Crawler Carl and The Women up next."),
+        Page(id: 1, image: "onboarding.shelf", title: "Photograph your shelf, add it all at once",
+             body: "Point the camera at the spines, check the list, and add every book to your library in one go.",
+             picture: "A photo of a bookshelf and a card saying 12 new books found, with an Add all to library button."),
+        Page(id: 2, image: "onboarding.astrid", title: "Let Astrid help with your next pick",
+             body: "Tell her what you’re in the mood for. She picks real books and tells you why. Astrid is an AI.",
+             picture: "A chat where a reader asks for something like A Court of Thorns and Roses, and Astrid suggests Throne of Glass."),
+        Page(id: 3, image: "onboarding.rate", title: "Track your books and rate them",
+             body: "Reading, finished or saved for later. Half stars, moods and a note when you finish.",
+             picture: "Books marked Reading, Finished and Want to read, and a rating card with four and a half stars."),
+        Page(id: 4, image: "onboarding.stats", title: "Stats and stamps make it more fun",
+             body: "See your reading year, keep a gentle rhythm and collect stamps. No streaks, rest days are fine.",
+             picture: "A yearly goal ring at 18 of 30 books, reading stamps and a new stamp: Night owl."),
     ]
 
     private var isLast: Bool { index == Self.pages.count - 1 }
@@ -301,7 +301,7 @@ struct LandingView: View {
         Image(page.image)
             .resizable()
             .aspectRatio(351.0 / 340.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+            // Transparent illustration with its own soft glow, so it blends into the page background.
             .frame(maxWidth: .infinity)
             .accessibilityLabel(Text(page.picture))
     }
@@ -392,6 +392,7 @@ struct ChooseSourceView: View {
     @Environment(ImportSession.self) private var session
     @State private var showImporter = false
     @State private var showLink = false
+    @State private var showKindle = false
 
     var body: some View {
         OnboardingPage {
@@ -400,24 +401,22 @@ struct ChooseSourceView: View {
                 .font(.subheadline)
                 .foregroundStyle(theme.palette.ink2)
 
+            // Figma › Flow 1 › Bring your books (33:29, 7 Dec): CSV, Goodreads link, Kindle, Start fresh.
             QsListCard {
+                QsListRow(icon: "qs.file", title: "Import CSV file",
+                          subtitle: "From Goodreads or StoryGraph") { showImporter = true }
                 QsListRow(icon: "qs.link", title: "Goodreads profile link",
-                          subtitle: "Reads your shelves · public profiles") { showLink = true }
-                QsListRow(icon: "qs.file", title: "Goodreads CSV file",
-                          subtitle: "Full history from a Goodreads export") { showImporter = true }
-                QsListRow(icon: "qs.file", title: "StoryGraph CSV file",
-                          subtitle: "From StoryGraph › Manage account") { showImporter = true }
-                QsListRow(icon: "qs.quote", title: "Kindle highlights",
-                          subtitle: "My Clippings.txt from your Kindle") { showImporter = true }
-                QsListRow(icon: "qs.library", title: "Hardcover account",
-                          subtitle: "Live sync with your API token", action: onNotReady)
+                          subtitle: "Reads your public shelves") { showLink = true }
+                QsListRow(icon: "qs.book", title: "Kindle · one-time sync",
+                          subtitle: "Sign in to Amazon to fetch your books and highlights") { showKindle = true }
                 QsListRow(icon: "qs.plus", title: "Start fresh",
                           subtitle: "Add books by photo or search", action: onStartFresh)
             }
 
-            InfoBanner(message: "We never ask for your Goodreads password.")
+            InfoBanner(message: "We never ask for your Goodreads password. Amazon sign-in happens on Amazon’s own page.")
         }
         .sheet(isPresented: $showLink) { GoodreadsLinkSheet(onStarted: onImportStarted) }
+        .sheet(isPresented: $showKindle) { KindleNotebookSheet(onStarted: onImportStarted) }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             guard case .success(let url) = result else { return }
             session.start(fileURL: url, context: context)
