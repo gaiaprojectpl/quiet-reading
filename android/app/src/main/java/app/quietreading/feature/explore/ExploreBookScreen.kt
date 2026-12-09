@@ -74,9 +74,9 @@ internal fun ExploreBookScreen(book: ExploreBook, nav: AppNav, backTitle: String
     var about by remember { mutableStateOf<String?>(null) }
     var aboutLoaded by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    var seriesLine by remember { mutableStateOf<String?>(null) }
+    var series by remember { mutableStateOf<app.quietreading.data.WorkIndex.Series?>(null) }
     LaunchedEffect(book.id) { about = ExploreCatalog.description(book); aboutLoaded = true }
-    LaunchedEffect(book.id) { seriesLine = ExploreCatalog.seriesLine(book) }
+    LaunchedEffect(book.id) { series = ExploreCatalog.series(book) }
 
     FlowScreen(
         title = null, onBack = nav::back, backLabel = "Back to $backTitle",
@@ -94,8 +94,17 @@ internal fun ExploreBookScreen(book: ExploreBook, nav: AppNav, backTitle: String
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
             Box(Modifier.padding(bottom = QsSpace.s8)) { ExploreCover(book, QsSize.coverL - QsSpace.s16, large = true) }
             Text(book.title, style = QsTheme.headline(28), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-            // Series, quietly under the title: "Book 2 of The Expanse".
-            seriesLine?.let { Text(it, style = QsType.subheadline, color = c.ink2, textAlign = TextAlign.Center, modifier = Modifier.gentleAppear()) }
+            // Series under the title: "Book 2 of The Expanse". Tap for every book in it.
+            series?.let { s ->
+                Row(
+                    Modifier.gentleAppear().heightIn(min = QsSize.touchAndroid)
+                        .pressable(label = "Shows every book in the series") { nav.openSeries(s, book.author.substringBefore(", "), book.title) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4),
+                ) {
+                    Text(app.quietreading.data.WorkIndex.label(s.name, s.number).orEmpty(), style = QsType.subheadline, color = c.accentInk, textAlign = TextAlign.Center)
+                    QsIcon(R.drawable.ic_qs_chevron, tint = c.accentInk, size = QsSize.iconS)
+                }
+            }
             val author = book.firstAuthor
             if (author != null) {
                 // Tap the author to see their other books.
@@ -173,9 +182,13 @@ internal object ExploreAdder {
         bookScope.launch {
             val entity = BookEntity(title = b.title, author = b.author, isbn = b.isbn, pageCount = b.pages, status = status.raw, source = BookSource.Manual.raw)
             val id = env.library.add(entity)
+            val (title, where) = when (status) {
+                ReadingStatus.Reading -> "Added to Reading now" to "It’s on Home now."
+                ReadingStatus.Read -> "Added to Finished" to "Find it in Library › Finished."
+                else -> "Added to Want to read" to "Find it in Library › Want to read."
+            }
             notifier.show(
-                if (status == ReadingStatus.Reading) "Added to Reading now" else "Added to Want to read",
-                if (status == ReadingStatus.Reading) "It’s on Home now." else "Find it in Library › Want to read.",
+                title, where,
                 actionTitle = "Undo",
             ) { bookScope.launch { env.library.dao.book(id)?.let { env.library.dao.delete(it) } } }
             val bytes = BookSearch.coverBytes(b.isbn, b.largeCoverUrl) ?: return@launch
@@ -189,6 +202,42 @@ internal object ExploreAdder {
             env.library.setStatus(book, ReadingStatus.Reading)
             notifier.show("Moved to Reading now", "It’s on Home now.", actionTitle = "Undo") {
                 bookScope.launch { env.library.dao.book(book.id)?.let { env.library.dao.update(it.copy(status = ReadingStatus.ToRead.raw)) } }
+            }
+        }
+    }
+}
+
+/**
+ * Press and hold a book in Explore (Kaja, 30 Nov; iOS `ExploreAddMenu`): put it on a shelf without opening it.
+ * Books already on the reader's shelf say so instead.
+ */
+@Composable
+internal fun ExploreAddMenu(book: ExploreBook, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val c = QsTheme.colors
+    val env = LocalApp.current
+    val notifier = LocalNotifier.current
+    val shelf = rememberAllBooks().orEmpty()
+    val mine = shelf.firstOrNull { shelfKey(it.title, it.author) == shelfKey(book.title, book.author) }
+    app.quietreading.feature.book.QsSheet(onDismiss) {
+        Text(book.title, style = QsTheme.headline(22), color = c.ink, maxLines = 2, modifier = Modifier.semantics { heading() })
+        if (book.author.isNotEmpty()) Text(book.author, style = QsType.subheadline, color = c.ink2, maxLines = 1)
+        app.quietreading.feature.book.SheetGroup {
+            app.quietreading.feature.book.SheetRow(R.drawable.ic_qs_book, "Open book", c.ink, c.soft2, c.accentInk, selected = false) { onDismiss(); onOpen() }
+        }
+        if (mine != null) {
+            Text("On your shelf: ${mine.status.shelfName}", style = QsType.footnote.medium(), color = c.ink2)
+        } else {
+            Text("Add to shelf", style = QsType.footnote.medium(), color = c.ink2)
+            app.quietreading.feature.book.SheetGroup {
+                listOf(
+                    ReadingStatus.ToRead to "Want to read", ReadingStatus.Reading to "I’m reading it", ReadingStatus.Read to "I’ve read it",
+                ).forEachIndexed { i, (status, title) ->
+                    if (i > 0) androidx.compose.material3.HorizontalDivider(thickness = 0.75.dp, color = c.line)
+                    app.quietreading.feature.book.SheetRow(status.icon, title, c.ink, c.soft2, c.accentInk, selected = false) {
+                        onDismiss()
+                        ExploreAdder.add(book, status, env, notifier)
+                    }
+                }
             }
         }
     }

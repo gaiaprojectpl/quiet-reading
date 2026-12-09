@@ -74,11 +74,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import java.text.NumberFormat
 
 object ExploreRoutes {
     const val BOOK = "explore/book"
     const val AUTHOR = "explore/author"
+    const val SERIES = "explore/series"
 }
 
 /** The book opened from Explore (kept here instead of in the route: it isn't on the phone yet). */
@@ -87,11 +89,20 @@ internal object ExploreSelection {
     var author by mutableStateOf<ExploreAuthor?>(null)
     /** Where back goes from a book: "Explore", or the author's name. */
     var backTitle by mutableStateOf("Explore")
+    var series by mutableStateOf<app.quietreading.data.WorkIndex.Series?>(null)
+    var seriesAuthor by mutableStateOf("")
+    var seriesBack by mutableStateOf("Back")
 }
 
 internal fun AppNav.openExploreBook(b: ExploreBook, backTitle: String = "Explore") {
     ExploreSelection.book = b; ExploreSelection.backTitle = backTitle
     controller.navigate(ExploreRoutes.BOOK)
+}
+
+/** Every book in a series, in order (from a book's "Book 2 of …" line or its Series row). */
+fun AppNav.openSeries(s: app.quietreading.data.WorkIndex.Series, author: String, backTitle: String) {
+    ExploreSelection.series = s; ExploreSelection.seriesAuthor = author; ExploreSelection.seriesBack = backTitle
+    controller.navigate(ExploreRoutes.SERIES)
 }
 
 internal fun AppNav.openExploreAuthor(a: ExploreAuthor) {
@@ -104,6 +115,9 @@ fun NavGraphBuilder.exploreGraph(nav: AppNav) {
     composable(Routes.EXPLORE) { ExploreScreen(nav) }
     composable(ExploreRoutes.BOOK) { ExploreSelection.book?.let { ExploreBookScreen(it, nav, ExploreSelection.backTitle) } }
     composable(ExploreRoutes.AUTHOR) { ExploreSelection.author?.let { ExploreAuthorScreen(it, nav) } }
+    composable(ExploreRoutes.SERIES) {
+        ExploreSelection.series?.let { SeriesScreen(it, ExploreSelection.seriesAuthor, ExploreSelection.seriesBack, nav) }
+    }
 }
 
 /** Same book on the reader's shelf: title + first author, letters only. */
@@ -114,6 +128,15 @@ internal fun shelfKey(title: String, author: String): String {
 }
 
 private enum class LoadState { Idle, Loading, Slow, Loaded, Offline, Failed }
+
+/** "See all" on a shelf: that genre (and only recent books for the "New in …" shelves). */
+private data class SeeAll(val genre: ExploreGenre, val recent: Boolean)
+
+/** One horizontal shelf on the Explore home. */
+private data class BrowseShelf(
+    val id: String, val title: String, val seeAll: SeeAll? = null,
+    val books: List<ExploreBook> = emptyList(), val state: LoadState = LoadState.Loading,
+)
 
 /** Lets a horizontal row run to the screen edges inside the 20 dp page margins. */
 private fun Modifier.fullBleed(side: Dp) = layout { measurable, constraints ->
@@ -129,7 +152,8 @@ private fun Modifier.fullBleed(side: Dp) = layout { measurable, constraints ->
 @Composable
 fun ExploreScreen(nav: AppNav) {
     val c = QsTheme.colors
-    val shelf = rememberAllBooks().orEmpty()
+    val allBooks = rememberAllBooks()
+    val shelf = allBooks.orEmpty()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     remember { ExploreCatalog.diskDir = java.io.File(ctx.cacheDir, "explore") }
     var text by rememberSaveable { mutableStateOf("") }
@@ -138,11 +162,11 @@ fun ExploreScreen(nav: AppNav) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
 
-    // Browse shelf genre: Classics (Figma), later the reader's most-read genre.
-    val browseGenre = ExploreGenre.Classics
-    val featured = remember { mutableStateListOf<ExploreBook>() }
+    // Browse: Trending this week · Because you read … · Popular lately · New in four genres · Classics.
+    val shelves = remember { mutableStateListOf<BrowseShelf>() }
     var browseState by remember { mutableStateOf(LoadState.Loading) }
     var browseTry by remember { mutableIntStateOf(0) }
+    var menuBook by remember { mutableStateOf<ExploreBook?>(null) }
 
     val results = remember { mutableStateListOf<ExploreBook>() }
     var total by remember { mutableIntStateOf(0) }
@@ -155,16 +179,67 @@ fun ExploreScreen(nav: AppNav) {
     val browsing = text.isBlank() && filters.isEmpty && !showAll
     val shelfByKey = remember(shelf) { shelf.associateBy { shelfKey(it.title, it.author) } }
 
-    LaunchedEffect(browseTry) {
-        if (featured.isNotEmpty()) return@LaunchedEffect
+    // Shelves load side by side (staggered for Open Library) and appear as each one arrives.
+    // Every shelf shows its skeleton straight away; "Because you read" works out its genre while the others load.
+    LaunchedEffect(browseTry, allBooks != null) {
+        if (allBooks == null) return@LaunchedEffect
+        if (browseTry == 0 && shelves.any { it.state == LoadState.Loaded }) return@LaunchedEffect
+        val keys = shelfByKey.keys
+        val recent = shelf.filter { it.status != ReadingStatus.ToRead && it.status != ReadingStatus.Unsorted }.maxByOrNull { it.lastUpdated }
+        val newIn = listOf(ExploreGenre.Fantasy, ExploreGenre.Romance, ExploreGenre.Mystery, ExploreGenre.ScienceFiction)
+        val plan = buildList {
+            add(BrowseShelf("trending", "Trending this week"))
+            recent?.let { add(BrowseShelf("because", "Because you read ${it.title}")) }
+            add(BrowseShelf("popular", "Popular lately"))
+            newIn.forEach { g -> add(BrowseShelf("new-${g.name}", "New in ${g.title.lowercase()}", SeeAll(g, recent = true))) }
+            add(BrowseShelf("classics", "Classics you might like", SeeAll(ExploreGenre.Classics, recent = false)))
+        }
+        shelves.clear(); shelves.addAll(plan)
         browseState = LoadState.Loading
         val slow = launch { delay(8_000); if (browseState == LoadState.Loading) browseState = LoadState.Slow }
-        browseState = try {
-            val p = ExploreCatalog.search("", ExploreFilters(genres = setOf(browseGenre)), ExploreSort.MostRead, limit = 24)
-            featured.addAll(p.books.filter { shelfKey(it.title, it.author) !in shelfByKey }.take(12))
-            LoadState.Loaded
-        } catch (e: ExploreOffline) { LoadState.Offline } catch (e: CancellationException) { throw e } catch (e: Exception) { LoadState.Failed }
+        coroutineScope {
+            plan.forEachIndexed { i, s ->
+                launch {
+                    delay(250L * i)
+                    var genre: ExploreGenre? = null
+                    val outcome = try {
+                        when (s.id) {
+                            "trending" -> ExploreCatalog.trending("weekly", keys)
+                            // Popular lately: what readers open most this month, from any year. The month's list starts
+                            // much like the week's, so it fetches more and the page keeps the ones not on Trending.
+                            "popular" -> ExploreCatalog.trending("monthly", keys, count = 30)
+                            "because" -> {
+                                val (found, year) = ExploreCatalog.genres(recent!!.title, recent.author)
+                                val g = found.firstOrNull { it != ExploreGenre.Classics && it != ExploreGenre.NonFiction }
+                                if (g == null) emptyList() else {
+                                    genre = g
+                                    // A classic (before 1950) leads to more classics of that kind, not this year's bestsellers.
+                                    val gs = if ((year ?: 2000) < 1950) setOf(g, ExploreGenre.Classics) else setOf(g)
+                                    ExploreCatalog.shelf(ExploreFilters(genres = gs), excluding = keys + shelfKey(recent.title, recent.author))
+                                }
+                            }
+                            "classics" -> ExploreCatalog.shelf(ExploreFilters(genres = setOf(ExploreGenre.Classics)), excluding = keys)
+                            else -> ExploreCatalog.shelf(ExploreFilters(genres = setOf(ExploreGenre.valueOf(s.id.removePrefix("new-")))), since = 2015, excluding = keys)
+                        }
+                    } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("Explore", "Shelf ${s.id} failed", e); e }
+                    val idx = shelves.indexOfFirst { it.id == s.id }.takeIf { it >= 0 } ?: return@launch
+                    @Suppress("UNCHECKED_CAST")
+                    shelves[idx] = when (outcome) {
+                        is List<*> -> {
+                            val books = outcome as List<ExploreBook>
+                            if (books.isNotEmpty()) browseState = LoadState.Loaded
+                            shelves[idx].copy(books = books, state = LoadState.Loaded, seeAll = genre?.let { SeeAll(it, false) } ?: shelves[idx].seeAll)
+                        }
+                        is ExploreOffline -> shelves[idx].copy(state = LoadState.Offline)
+                        else -> shelves[idx].copy(state = LoadState.Failed)
+                    }
+                }
+            }
+        }
         slow.cancel()
+        if (shelves.none { it.state == LoadState.Loaded && it.books.isNotEmpty() }) {
+            browseState = if (shelves.any { it.state == LoadState.Offline }) LoadState.Offline else LoadState.Failed
+        }
     }
 
     LaunchedEffect(text, filters, sort, showAll, resultsTry) {
@@ -223,7 +298,6 @@ fun ExploreScreen(nav: AppNav) {
         }
 
         if (browsing) {
-            SectionHeader("${browseGenre.title} you might like") { filters = filters.copy(genres = setOf(browseGenre)) }
             when (browseState) {
                 LoadState.Offline -> {
                     EmptyState(R.drawable.ic_qs_cloudoff, "Explore needs a connection", "Your own books are all here. Try again when you’re back online.")
@@ -233,28 +307,41 @@ fun ExploreScreen(nav: AppNav) {
                     EmptyState(R.drawable.ic_qs_alert, "The catalogue isn’t answering", "Open Library is busy right now. Nothing is lost. Try again in a moment.")
                     Retry { browseTry++ }
                 }
-                LoadState.Loaded -> {
-                    Row(
-                        Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20),
-                        horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
-                    ) { featured.forEach { b -> CoverTile(b, TILE) { open(b) } } }
-                    val mine = shelf.map { it.author.lowercase() }.toSet()
-                    // One bubble per name (Open Library sometimes has two records for one person).
-                    val authors = featured.mapNotNull { it.firstAuthor }.filter { it.name.lowercase() !in mine }.distinctBy { it.name.lowercase() }.take(8)
-                    if (authors.isNotEmpty()) {
-                        SectionHeader("Authors to discover") { filters = filters.copy(genres = setOf(browseGenre)) }
-                        Row(
-                            Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20),
-                            horizontalArrangement = Arrangement.spacedBy(QsSpace.s12),
-                        ) { authors.forEachIndexed { i, a -> AuthorBubble(a.name, i) { nav.openExploreAuthor(a) } } }
-                    }
-                }
                 else -> {
                     if (browseState == LoadState.Slow) InfoBanner("This is taking longer than usual. Open Library can be slow at busy times.")
-                    Row(
-                        Modifier.clearAndSetSemantics { contentDescription = "Loading books" },
-                        horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
-                    ) { repeat(4) { CoverSkeleton(TILE) } }
+                    // Each book once on the page: a book already on an earlier shelf is left out of later ones.
+                    val seen = mutableSetOf<String>()
+                    val shown = shelves.map { sh -> sh.copy(books = sh.books.filter { seen.add(shelfKey(it.title, it.author)) }.take(12)) }
+                    // Authors from the trending and popular shelves, first the ones not already on the reader's shelf.
+                    val mine = shelf.map { it.author.lowercase() }.toSet()
+                    val authors = shown.filter { it.id == "trending" || it.id == "popular" }.flatMap { it.books }.mapNotNull { it.firstAuthor }
+                        .filter { it.name.lowercase() !in mine }.distinctBy { it.name.lowercase() }.distinctBy { it.key }.take(8)
+                    shown.forEach { sh ->
+                        val visible = (sh.state == LoadState.Loading || (sh.state == LoadState.Loaded && sh.books.isNotEmpty()))
+                        if (visible) {
+                            SectionHeader(sh.title, sh.seeAll?.let { sa -> {
+                                filters = filters.copy(genres = setOf(sa.genre), published = if (sa.recent) ExplorePublished.Since2000 else filters.published)
+                            } })
+                            if (sh.state == LoadState.Loaded) Row(
+                                Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20).gentleAppear(),
+                                horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
+                            ) { sh.books.forEach { b -> CoverTile(b, TILE, onLongClick = { menuBook = b }) { open(b) } } }
+                            else Row(
+                                // Same frame as the loaded row, so the page doesn't move sideways while it loads.
+                                Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState(), enabled = false).padding(horizontal = QsSpace.s20)
+                                    .clearAndSetSemantics { contentDescription = "Loading books" },
+                                horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
+                            ) { repeat(4) { CoverSkeleton(TILE) } }
+                        }
+                        // Authors sit after the first shelves, like in Figma.
+                        if (sh.id == "popular" && authors.isNotEmpty()) {
+                            SectionHeader("Authors to discover", null)
+                            Row(
+                                Modifier.fullBleed(QsSpace.s20).horizontalScroll(rememberScrollState()).padding(horizontal = QsSpace.s20),
+                                horizontalArrangement = Arrangement.spacedBy(QsSpace.s12),
+                            ) { authors.forEachIndexed { i, a -> AuthorBubble(a.name, i) { nav.openExploreAuthor(a) } } }
+                        }
+                    }
                 }
             }
         } else {
@@ -278,7 +365,7 @@ fun ExploreScreen(nav: AppNav) {
                     }
                     Column {
                         results.forEachIndexed { i, b ->
-                            ResultRow(b, shelfByKey[shelfKey(b.title, b.author)]?.let(::shelfLabel)) { open(b) }
+                            ResultRow(b, shelfByKey[shelfKey(b.title, b.author)]?.let(::shelfLabel), onLongClick = { menuBook = b }) { open(b) }
                             if (i == results.lastIndex) LaunchedEffect(results.size) { loadMore() }
                         }
                         if (loadingMore) Box(Modifier.fillMaxWidth().padding(QsSpace.s16), contentAlignment = Alignment.Center) {
@@ -297,6 +384,7 @@ fun ExploreScreen(nav: AppNav) {
         }
     }
 
+    menuBook?.let { b -> ExploreAddMenu(b, onOpen = { open(b) }, onDismiss = { menuBook = null }) }
     if (showFilters) ExploreFiltersSheet(filters, text, onApply = { filters = it; showFilters = false }, onDismiss = { showFilters = false })
 }
 
@@ -313,17 +401,19 @@ private fun activeFilterChips(f: ExploreFilters): List<Pair<String, ExploreFilte
     }
     if (f.published != ExplorePublished.Any) add(f.published.title to f.copy(published = ExplorePublished.Any))
     f.author?.let { add(it to f.copy(author = null)) }
-    if (f.language == ExploreLanguage.Any) add("All languages" to f.copy(language = ExploreLanguage.English))
+    if (f.language != ExploreLanguage.device) add(f.language.title to f.copy(language = ExploreLanguage.device))
 }
 
 @Composable
-private fun SectionHeader(title: String, onSeeAll: () -> Unit) {
+private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?) {
     val c = QsTheme.colors
     Row(Modifier.padding(top = QsSpace.s16), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = QsTheme.headline(20), color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
-        Box(Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "See all", onClick = onSeeAll).padding(horizontal = QsSpace.s4), contentAlignment = Alignment.Center) {
-            Text("See all", style = QsType.subheadline.medium(), color = c.accentInk)
-        }
+        if (onSeeAll != null) Box(
+            Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "See all: $title", onClick = onSeeAll).padding(horizontal = QsSpace.s4),
+            contentAlignment = Alignment.Center,
+        ) { Text("See all", style = QsType.subheadline.medium(), color = c.accentInk) }
+        else Box(Modifier.heightIn(min = QsSize.touchAndroid))
     }
 }
 
@@ -399,10 +489,10 @@ internal fun ExploreCover(book: ExploreBook, width: Dp, large: Boolean = false) 
 }
 
 @Composable
-private fun CoverTile(book: ExploreBook, width: Dp, onClick: () -> Unit) {
+private fun CoverTile(book: ExploreBook, width: Dp, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = QsTheme.colors
     Column(
-        Modifier.width(width).pressable(label = "${book.title} by ${book.author}", onClick = onClick)
+        Modifier.width(width).pressable(label = "${book.title} by ${book.author}", onLongClick = onLongClick, longClickLabel = "Add to shelf", onClick = onClick)
             .clearAndSetSemantics { contentDescription = "${book.title} by ${book.author}" },
         verticalArrangement = Arrangement.spacedBy(QsSpace.s6),
     ) {
@@ -413,10 +503,11 @@ private fun CoverTile(book: ExploreBook, width: Dp, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun ResultRow(book: ExploreBook, shelfLabel: String?, onClick: () -> Unit) {
+internal fun ResultRow(book: ExploreBook, shelfLabel: String?, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = QsTheme.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid).pressable(label = book.title, onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid)
+            .pressable(label = book.title, onLongClick = onLongClick, longClickLabel = "Add to shelf", onClick = onClick)
             .semantics(mergeDescendants = true) {}.padding(vertical = QsSpace.s12),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
     ) {

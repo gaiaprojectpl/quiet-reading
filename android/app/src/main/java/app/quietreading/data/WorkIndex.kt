@@ -57,6 +57,30 @@ object WorkIndex {
         return out
     }
 
+    /** A book's series by its English title + author's surname, when Wikidata has no Open Library link for it. */
+    suspend fun series(title: String, author: String): Series? {
+        val clean = title.replace("\"", "").replace("\\", "")
+        val surname = author.substringBefore(",").split(" ").lastOrNull()?.lowercase()?.replace("\"", "")
+        if (clean.isEmpty() || surname.isNullOrEmpty()) return null
+        val query = """
+            SELECT ?series ?seriesLabel ?ord WHERE {
+              ?book rdfs:label "$clean"@en; wdt:P50 ?a. ?a rdfs:label ?an.
+              FILTER(LANG(?an) = "en" && CONTAINS(LCASE(?an), "$surname"))
+              ?book p:P179 ?st. ?st ps:P179 ?series.
+              OPTIONAL { ?st pq:P1545 ?ord. }
+              SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+            } LIMIT 6
+        """.trimIndent()
+        var best: Series? = null
+        for (row in sparql(query)) {
+            val item = row["series"] ?: continue
+            val name = row["seriesLabel"] ?: continue
+            val s = Series(item.substringAfterLast("/"), name, row["ord"]?.toDoubleOrNull())
+            if (best?.number == null || s.number != null) best = s
+        }
+        return best
+    }
+
     /** Every numbered book in a series, in order (English titles). */
     suspend fun members(seriesId: String): List<Member> {
         val query = """
@@ -148,6 +172,14 @@ object SeriesCache {
 
 /** The next book to read in a series, for the reader's library (same rules as iOS `SeriesGuide`). */
 object SeriesGuide {
+    /** True when a book is a later volume and an earlier whole-numbered one is still unread (never volume 3 before 2). */
+    fun skipsAhead(context: Context, series: WorkIndex.Series, read: Set<Double>): Boolean {
+        val n = series.number ?: return false
+        if (n <= 1) return false
+        val members = SeriesCache.members(context, series.id) ?: return false
+        return members.any { it.number < n && it.number == Math.rint(it.number) && it.number !in read }
+    }
+
     data class Next(val title: String, val author: String, val seriesName: String, val number: Double, val onShelf: Book?)
 
     fun next(context: Context, book: Book, library: List<Book>): Next? {

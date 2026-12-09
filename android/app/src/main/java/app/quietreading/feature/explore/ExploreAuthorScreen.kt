@@ -62,6 +62,8 @@ internal fun ExploreAuthorScreen(author: ExploreAuthor, nav: AppNav) {
     var state by remember { mutableStateOf(AuthorLoad.Loading) }
     var attempt by remember { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
+    var menuBook by remember { mutableStateOf<ExploreBook?>(null) }
+    menuBook?.let { b -> ExploreAddMenu(b, onOpen = { nav.openExploreBook(b, author.name) }, onDismiss = { menuBook = null }) }
 
     LaunchedEffect(author.key) { info = ExploreCatalog.authorInfo(author) }
     LaunchedEffect(author.key, attempt) {
@@ -123,7 +125,7 @@ internal fun ExploreAuthorScreen(author: ExploreAuthor, nav: AppNav) {
                 EmptyState(R.drawable.ic_qs_book, "No books found yet", "Open Library is a shared catalogue, so their books may fill in over time.")
             } else Column(Modifier.fillMaxWidth()) {
                 books.forEach { b ->
-                    ResultRow(b, shelfByKey[shelfKey(b.title, b.author)]?.let(::shelfLabel)) { nav.openExploreBook(b, author.name) }
+                    ResultRow(b, shelfByKey[shelfKey(b.title, b.author)]?.let(::shelfLabel), onLongClick = { menuBook = b }) { nav.openExploreBook(b, author.name) }
                 }
             }
         }

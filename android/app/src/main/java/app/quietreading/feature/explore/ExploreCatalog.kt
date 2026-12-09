@@ -32,6 +32,8 @@ data class ExploreBook(
     val subjects: List<String> = emptyList(),
     /** Open Library author keys ("OL23919A"), same order as the names. */
     val authorKeys: List<String> = emptyList(),
+    /** Whether Open Library has an English edition (null = it doesn't say). */
+    val englishEdition: Boolean? = null,
 ) {
     /** The first author, as a page to open. */
     val firstAuthor: ExploreAuthor?
@@ -68,31 +70,83 @@ data class ExploreAuthorInfo(val bio: String?, val born: String?, val died: Stri
 }
 
 enum class ExploreGenre(val title: String, val query: String, val matchWords: List<String>) {
-    Classics("Classics", "subject:classics", listOf("classic")),
-    Romance("Romance", "subject:romance", listOf("romance", "love stories")),
+    // Chip order: the most-read genres first, then the quieter corners (same as iOS).
     Fantasy("Fantasy", "subject:fantasy", listOf("fantasy")),
-    Mystery("Mystery", "subject:mystery", listOf("mystery", "detective")),
-    Poetry("Poetry", "subject:poetry", listOf("poetry", "poems")),
+    Romance("Romance", "subject:romance", listOf("romance", "love stories")),
+    Mystery("Mystery", "(subject:mystery -subject:fantasy)", listOf("mystery", "detective")),
+    Thriller("Thriller", "subject:thriller", listOf("thriller", "suspense")),
+    ScienceFiction("Sci-fi", "(subject_key:science_fiction -subject:fantasy -subject:horror)", listOf("science fiction")),
+    Literary("Literary", "subject:\"literary fiction\"", listOf("literary fiction")),
+    Historical("Historical", "subject_key:historical_fiction", listOf("historical fiction")),
+    CosyMystery("Cosy mystery", "subject:\"cozy mysteries\"", listOf("cozy myster", "cosy myster")),
+    YoungAdult("Young adult", "subject_key:young_adult_fiction", listOf("young adult")),
+    Classics("Classics", "subject:classics", listOf("classic")),
+    Memoir("Memoir", "subject:memoir", listOf("memoir", "autobiography")),
     NonFiction("Non-fiction", "subject_key:nonfiction", listOf("nonfiction", "non-fiction", "biography")),
-    ShortStories("Short stories", "subject_key:short_stories", listOf("short stories")),
-    Historical("Historical", "subject_key:historical_fiction", listOf("historical fiction", "historical")),
+    GraphicNovels("Graphic novels", "subject:\"graphic novels\"", listOf("graphic novel", "comics")),
+    Horror("Horror", "subject:\"horror fiction\"", listOf("horror")),
+    Poetry("Poetry", "subject:poetry", listOf("poetry", "poems")),
+    ShortStories("Short stories", "subject_key:short_stories", listOf("short stories"));
+
+    companion object {
+        private val extra = mapOf(
+            "science fiction" to ScienceFiction, "scifi" to ScienceFiction, "sci fi" to ScienceFiction, "ya" to YoungAdult,
+            "comics" to GraphicNovels, "graphic novel" to GraphicNovels, "nonfiction" to NonFiction, "biography" to Memoir,
+            "autobiography" to Memoir, "crime" to Mystery, "detective" to Mystery, "suspense" to Thriller, "history" to Historical,
+            "historical fiction" to Historical, "literary fiction" to Literary, "poems" to Poetry, "cosy mysteries" to CosyMystery,
+        )
+
+        /** A search that is just a genre ("fantasy", "cosy mystery books", "sci-fi") → that genre (Kaja, 30 Nov). */
+        fun named(text: String): ExploreGenre? {
+            var t = text.lowercase().trim()
+            for (tail in listOf(" books", " book", " novels", " novel")) if (t.endsWith(tail)) t = t.dropLast(tail.length)
+            t = t.replace("cozy", "cosy")
+            extra[t]?.let { return it }
+            return entries.firstOrNull { it.title.lowercase() == t || it.title.lowercase() + "s" == t }
+        }
+    }
 }
 
 enum class ExploreLength { Any, Under300, Over300 }
 enum class ExplorePublished(val title: String) { Any("Any time"), Before1900("Before 1900"), From1900("1900–1999"), Since2000("2000 and later") }
-enum class ExploreLanguage { English, Any }
+
+/** Book languages (Open Library codes). The phone's own language comes first and is the default. */
+enum class ExploreLanguage(val code: String, val twoLetter: String) {
+    English("eng", "en"), Polish("pol", "pl"), German("ger", "de"), French("fre", "fr"), Spanish("spa", "es"), Italian("ita", "it"),
+    Portuguese("por", "pt"), Dutch("dut", "nl"), Swedish("swe", "sv"), Danish("dan", "da"), Norwegian("nor", "no"), Czech("cze", "cs"),
+    Ukrainian("ukr", "uk"), Japanese("jpn", "ja"), Any("any", "en");
+
+    val title: String
+        get() = if (this == Any) "Any language"
+        else java.util.Locale.forLanguageTag(twoLetter).getDisplayLanguage(java.util.Locale.ENGLISH).replaceFirstChar { it.uppercase() }
+
+    companion object {
+        /** The phone's language when Explore knows it, otherwise English. */
+        val device: ExploreLanguage
+            get() {
+                val code = java.util.Locale.getDefault().language
+                return entries.firstOrNull { it != Any && (it.twoLetter == code || (code == "nb" && it == Norwegian)) } ?: English
+            }
+        /** Chip order: the phone's language, English, then the rest, then Any. */
+        val ordered: List<ExploreLanguage>
+            get() {
+                val d = device
+                return listOf(d) + (if (d == English) emptyList() else listOf(English)) + entries.filter { it != d && it != English && it != Any } + Any
+            }
+    }
+}
 
 data class ExploreFilters(
     val genres: Set<ExploreGenre> = emptySet(),
     val length: ExploreLength = ExploreLength.Any,
     val published: ExplorePublished = ExplorePublished.Any,
     val author: String? = null,
-    val language: ExploreLanguage = ExploreLanguage.English,
+    val language: ExploreLanguage = ExploreLanguage.device,
 ) {
-    /** How many filters the reader chose (English is the default, not a filter). */
+    /** How many filters the reader chose (the phone's language is the default, not a filter). */
     val count: Int
         get() = genres.size + (if (length == ExploreLength.Any) 0 else 1) + (if (published == ExplorePublished.Any) 0 else 1) +
-            (if (author == null) 0 else 1) + (if (language == ExploreLanguage.English) 0 else 1)
+            (if (author == null) 0 else 1) + (if (language == ExploreLanguage.device) 0 else 1)
     val isEmpty: Boolean get() = count == 0
 
     internal val clauses: List<String>
@@ -110,7 +164,7 @@ data class ExploreFilters(
                 ExplorePublished.Since2000 -> add("first_publish_year:[2000 TO *]")
             }
             author?.let { add("author:\"${it.replace("\"", "")}\"") }
-            if (language == ExploreLanguage.English) add("language:eng")
+            if (language != ExploreLanguage.Any) add("language:${language.code}")
         }
 }
 
@@ -125,24 +179,33 @@ class ExploreFailed : Exception()
 object ExploreCatalog {
     data class Page(val books: List<ExploreBook>, val total: Int)
 
-    private const val FIELDS = "key,title,author_name,author_key,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject"
+    /** `editions` = the best English edition (with `lang=en`): its title replaces an original-language work title. */
+    private const val FIELDS = "key,title,author_name,author_key,first_publish_year,number_of_pages_median,cover_i,isbn,ratings_average,ratings_count,subject,editions,editions.title,editions.language,editions.cover_i"
 
-    /** One page of results (20). [text] can be a title, author or ISBN. */
+    /** Subjects Explore leaves out of browsing (Kaja, 30 Nov 2026: not a shelf of explicit dark romance). */
+    private val calmExclusions = listOf("dark romance", "erotica", "erotic fiction", "erotic romance", "smut")
+        .joinToString(" ") { "-subject:\"$it\"" }
+
+    /** One page of results (20). [text] can be a title, author, ISBN or a genre ("cosy mystery books"). */
     suspend fun search(text: String, filters: ExploreFilters, sort: ExploreSort, page: Int = 1, limit: Int = 20): Page {
         val t = text.trim()
         val clauses = filters.clauses.toMutableList()
         val digits = t.filter { it.isDigit() }
-        if (t.isNotEmpty()) {
+        val genre = ExploreGenre.named(t)
+        if (genre != null && genre !in filters.genres) clauses.add(0, genre.query)   // typed a genre: search that genre, not the word
+        else if (t.isNotEmpty()) {
             if ((digits.length == 10 || digits.length == 13) && digits.length >= t.length - 4) clauses.add(0, "isbn:$digits")
             else clauses.add(0, "(${t.replace(":", " ")})")
         }
         if (clauses.isEmpty()) clauses.add("subject:fiction")
+        // Browsing leaves very explicit dark romance and erotica out; they only show up when searched for by name.
+        val calm = if (t.isEmpty() || genre != null) " $calmExclusions" else ""
         // Best match = Open Library's relevance (no sort); without typed text it means Most read.
         val sortParam = if (sort == ExploreSort.BestMatch && t.isEmpty()) ExploreSort.MostRead.param else sort.param
         val url = buildString {
             append("https://openlibrary.org/search.json?")
             if (sortParam.isNotEmpty()) append("sort=$sortParam&")
-            append("q=${enc(clauses.joinToString(" AND "))}&fields=${enc(FIELDS)}&limit=$limit&page=$page&lang=en")
+            append("q=${enc(clauses.joinToString(" AND ") + calm)}&fields=${enc(FIELDS)}&limit=$limit&page=$page&lang=${filters.language.twoLetter}")
         }
         val json = runCatching { JSONObject(get(url)) }.getOrElse {
             if (it is ExploreOffline || it is CancellationException) throw it
@@ -150,6 +213,78 @@ object ExploreCatalog {
         }
         val books = json.optJSONArray("docs")?.objects().orEmpty().mapNotNull(::book)
         return Page(books, json.optInt("numFound", books.size))
+    }
+
+    /** A browse shelf: most-read books for a query, English titles only, without books already on the reader's shelf. */
+    suspend fun shelf(filters: ExploreFilters, since: Int? = null, excluding: Set<String>, count: Int = 12): List<ExploreBook> {
+        val clauses = filters.copy(language = ExploreLanguage.English).clauses.toMutableList()
+        if (clauses.size == 1) clauses.add(0, "subject:fiction")   // only "language:eng"
+        since?.let { clauses.add("first_publish_year:[$it TO *]") }
+        val url = "https://openlibrary.org/search.json?q=${enc(clauses.joinToString(" AND ") + " " + calmExclusions)}&sort=readinglog" +
+            "&fields=${enc(FIELDS)}&limit=${count * 3}&lang=en"
+        return tidy(docs(url), excluding, count)
+    }
+
+    /**
+     * What readers open on Open Library right now, kept calm and English.
+     * [period]: "weekly" (Trending this week) or "monthly" (Popular lately: any year, so a classic back in the news counts).
+     */
+    suspend fun trending(period: String = "weekly", excluding: Set<String>, count: Int = 12): List<ExploreBook> {
+        val json = runCatching { JSONObject(get("https://openlibrary.org/trending/$period.json?limit=80")) }.getOrElse {
+            if (it is ExploreOffline || it is CancellationException) throw it else throw ExploreFailed()
+        }
+        val english = json.optJSONArray("works")?.objects().orEmpty()
+            .filter { w -> w.optJSONArray("language")?.strings().orEmpty().contains("eng") }
+            .mapNotNull { it.optString("key").ifEmpty { null } }
+        if (english.isEmpty()) return emptyList()
+        // Second look with subjects and page counts, so the calm filter and details work like every other shelf.
+        val q = "key:(${english.take(40).joinToString(" OR ") { "\"$it\"" }}) $calmExclusions"
+        val found = docs("https://openlibrary.org/search.json?q=${enc(q)}&fields=${enc(FIELDS)}&limit=40&lang=en")
+        val order = english.withIndex().associate { (i, k) -> k to i }
+        return tidy(found.sortedBy { order[it.id] ?: Int.MAX_VALUE }, excluding, count)
+    }
+
+    /** The genres Open Library gives a book on the reader's shelf ("Because you read …"), and its first year. */
+    suspend fun genres(title: String, author: String): Pair<List<ExploreGenre>, Int?> {
+        // Surname only: "TJ Klune" and "T. J. Klune" are the same author.
+        val surname = author.substringBefore(",").trim().split(" ").lastOrNull().orEmpty()
+        val q = "title:(${title.replace(":", " ")}) author:($surname)"
+        val first = runCatching { docs("https://openlibrary.org/search.json?q=${enc(q)}&fields=${enc(FIELDS)}&limit=1") }.getOrNull()?.firstOrNull()
+            ?: return emptyList<ExploreGenre>() to null
+        return first.genres to first.year
+    }
+
+    private suspend fun docs(url: String): List<ExploreBook> {
+        val json = runCatching { JSONObject(get(url)) }.getOrElse {
+            if (it is ExploreOffline || it is CancellationException) throw it else throw ExploreFailed()
+        }
+        return json.optJSONArray("docs")?.objects().orEmpty().mapNotNull(::book)
+    }
+
+    /** One per title, Latin-script titles only (the app is English), with a cover, none the reader already has. */
+    private fun tidy(books: List<ExploreBook>, excluding: Set<String>, count: Int): List<ExploreBook> {
+        val seen = excluding.toMutableSet()
+        return books.filter { b ->
+            b.title.none { it.isLetter() && it.code > 0x024F }
+                && b.englishEdition != false      // shelves show books an English reader can get
+                // A modern book still listed under its original-language title: Open Library often has no
+                // English edition title for it, so it stays out of the shelves (search still finds it).
+                && !((b.year ?: 0) >= 1950 && b.title.lowercase().any { it in "áàâãäåçéèêëíìîïñóòôõöúùûüýÿøæœ" })
+                && !app.quietreading.data.BookSearch.isStudyGuide(b.title, b.author)
+                && b.coverId != null
+                && seen.add(shelfKey(b.title, b.author))
+        }.take(count)
+    }
+
+    /** The catalogue book for a title + author (books in a series, Astrid's picks), best English match first. */
+    suspend fun find(title: String, author: String): ExploreBook? {
+        val surname = author.substringBefore(",").split(" ").lastOrNull().orEmpty()
+        val books = runCatching { search("$title $surname", ExploreFilters(language = ExploreLanguage.Any), ExploreSort.BestMatch, limit = 5).books }
+            .getOrNull() ?: return null
+        val want = shelfKey(title, author)
+        val prefix = title.lowercase().filter { it.isLetter() }.take(10)
+        return books.firstOrNull { shelfKey(it.title, it.author) == want }
+            ?: books.firstOrNull { it.title.lowercase().filter { c -> c.isLetter() }.startsWith(prefix) }
     }
 
     /** An author's books, most read first (only books where they are the first author). */
@@ -170,11 +305,11 @@ object ExploreCatalog {
             json.optString("death_date").ifEmpty { null }, photo)
     }
 
-    /** "Book 2 of The Expanse": the series from Wikidata (by the Open Library work), null when it isn't in one. */
-    suspend fun seriesLine(book: ExploreBook): String? {
+    /** The book's series from Wikidata (by the Open Library work, else by title + author), null when it isn't in one. */
+    suspend fun series(book: ExploreBook): app.quietreading.data.WorkIndex.Series? {
         val olid = book.id.substringAfterLast("/")
-        val s = app.quietreading.data.WorkIndex.series(listOf(olid))[olid] ?: return null
-        return app.quietreading.data.WorkIndex.label(s.name, s.number)
+        app.quietreading.data.WorkIndex.series(listOf(olid))[olid]?.let { return it }
+        return app.quietreading.data.WorkIndex.series(book.title, book.author)
     }
 
     /** Just the number of matches (the filter sheet's "Show 24 books"). */
@@ -197,19 +332,28 @@ object ExploreCatalog {
 
     private fun book(doc: JSONObject): ExploreBook? {
         val key = doc.optString("key").ifEmpty { return null }
-        val title = doc.optString("title").ifEmpty { return null }
+        var title = doc.optString("title").ifEmpty { return null }
         val isbns = doc.optJSONArray("isbn")?.strings().orEmpty()
+        // "La sombra del viento" → "The Shadow of the Wind": the English edition's title, when there is one.
+        val edition = doc.optJSONObject("editions")?.optJSONArray("docs")?.objects()?.firstOrNull()
+        val languages = edition?.optJSONArray("language")?.strings().orEmpty()
+        var cover = doc.optInt("cover_i", 0).takeIf { it > 0 }
+        if ("eng" in languages) {
+            edition?.optString("title")?.takeIf { it.isNotEmpty() }?.let { title = it }
+            edition?.optInt("cover_i", 0)?.takeIf { it > 0 }?.let { cover = it }   // the English cover with the English title
+        }
         return ExploreBook(
             id = key, title = title,
             author = doc.optJSONArray("author_name")?.strings().orEmpty().take(2).map(::latinName).joinToString(", "),
             year = doc.optInt("first_publish_year", 0).takeIf { it > 0 },
             pages = doc.optInt("number_of_pages_median", 0).takeIf { it > 0 },
-            coverId = doc.optInt("cover_i", 0).takeIf { it > 0 },
+            coverId = cover,
             isbn = isbns.firstOrNull { it.startsWith("978") } ?: isbns.firstOrNull(),
             rating = doc.optDouble("ratings_average").takeIf { !it.isNaN() },
             ratingsCount = doc.optInt("ratings_count", 0).takeIf { it > 0 },
             subjects = doc.optJSONArray("subject")?.strings().orEmpty().take(40),
             authorKeys = doc.optJSONArray("author_key")?.strings().orEmpty().take(2),
+            englishEdition = if (languages.isEmpty()) null else "eng" in languages,
         )
     }
 
