@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -95,9 +96,20 @@ object ImportSession {
                 )
             }
             val ids = dao.insertAll(fresh)
-            // Kindle highlights → quotes (typed, not from a photo).
-            freshImported.zip(ids).forEach { (b, id) ->
-                b.highlights.forEach { (text, page) -> dao.insert(app.quietreading.data.QuoteEntity(bookId = id, text = text, page = page)) }
+            // Kindle highlights → quotes (typed, not from a photo), also for books already on the shelf;
+            // fetching again brings in only new highlights (nothing is copied twice).
+            if (imported.any { it.highlights.isNotEmpty() }) {
+                val existing = dao.allBooks()
+                val idOf = (existing.associate { Book.matchKey(it.title, it.author, it.isbn) to it.id } +
+                    freshImported.zip(ids).associate { (b, id) -> Book.matchKey(b.title, b.author, b.isbn) to id })
+                val quotes = dao.quotes().first()
+                for (b in imported) {
+                    val id = idOf[Book.matchKey(b.title, b.author, b.isbn)] ?: continue
+                    val have = quotes.filter { it.bookId == id }.map { it.text }.toMutableSet()
+                    b.highlights.forEach { (text, page) ->
+                        if (have.add(text)) dao.insert(app.quietreading.data.QuoteEntity(bookId = id, text = text, page = page))
+                    }
+                }
             }
             total = fresh.size
             sourceName = when (imported.first().source) { BookSource.StoryGraph -> "StoryGraph"; BookSource.Kindle -> "Kindle"; else -> "Goodreads" }
