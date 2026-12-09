@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -158,34 +160,41 @@ fun YearInBooksScreen(nav: AppNav, year: Int) {
 }
 
 /**
- * Flow 8b › Patterns (Plus): moods, pace, time of day, ratings, this year vs last year.
- * Free readers see a soft preview with one calm way in. Basic stats stay free.
+ * Flow 8b › Patterns (Plus): moods, formats, pace, time of day, ratings, this year vs last year.
+ * Free readers see a blurred preview with one way in. Basic stats stay free.
  */
 @Composable
 fun PatternsScreen(nav: AppNav) {
-    val c = QsTheme.colors
-    val app = LocalApp.current
-    val notifier = LocalNotifier.current
     val books = rememberBooks()
     val stats = remember(books) { ReadingStats(books) }
+    FlowScreen("Patterns", onBack = nav::back, backLabel = "Stats") {
+        PatternsContent(stats) { nav.controller.navigate(app.quietreading.feature.plus.PlusRoutes.PLUS) }
+    }
+}
+
+/** The Patterns cards, on their own screen or inside the Stats › Patterns tab. */
+@Composable
+fun PatternsContent(stats: ReadingStats, onSeePlus: () -> Unit) {
+    val c = QsTheme.colors
+    val app = LocalApp.current
     val plus by app.prefs.flow(Keys.plusUnlocked, false).collectAsState(initial = false)
     var range by rememberSaveable { mutableStateOf(ReadingStats.Range.Year) }
-
-    FlowScreen("Patterns", onBack = nav::back, backLabel = "Stats") {
+    Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
         QsSegmented(ReadingStats.Range.entries.map { it to it.title }, range) { range = it }
         Box {
             Column(
                 Modifier.then(if (plus) Modifier else Modifier.blur(6.dp).clearAndSetSemantics {}),
                 verticalArrangement = Arrangement.spacedBy(QsSpace.s16),
             ) {
-                MoodsCard(stats, range)
+                MoodsCard(stats, range, interactive = plus)
+                FormatsCard(stats, range)
                 PaceCard(stats)
                 TimeOfDayCard(stats, range)
                 RatingsCard(stats, range)
                 YearVsYearCard(stats)
             }
             if (!plus) {
-                // Locked: a blurred preview with one calm way in (the charts aren't interactive).
+                // Locked: a blurred preview with one way in (the charts aren't interactive).
                 Column(
                     Modifier.padding(top = QsSpace.s48).fillMaxWidth()
                         .shadow(12.dp, RoundedCornerShape(QsTheme.shapes.card), ambientColor = c.scrim.copy(alpha = 0.12f), spotColor = c.scrim.copy(alpha = 0.12f))
@@ -195,12 +204,37 @@ fun PatternsScreen(nav: AppNav) {
                 ) {
                     Text("Your patterns live in Plus", style = QsTheme.headline(22), color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                     Text("Moods, pace, when you read, ratings and year vs year. Basic stats stay free.", style = QsType.subheadline, color = c.ink2, textAlign = TextAlign.Center)
-                    QsButton("See Plus", {
-                        // The paywall route is added with Flow 5; until then say so calmly.
-                        if (nav.controller.graph.findNode("plus") != null) nav.controller.navigate("plus")
-                        else notifier.show("Plus is coming to Android", "Your basic stats stay free.", kind = NoticeKind.Info)
-                    }, Modifier.width(180.dp), size = QsButtonSize.Small)
+                    QsButton("See Plus", onSeePlus, Modifier.width(180.dp), size = QsButtonSize.Small)
                 }
+            }
+        }
+    }
+}
+
+/** Paper, e-book and audiobook: how the reader reads (same as iOS Patterns › Formats). */
+@Composable
+private fun FormatsCard(stats: ReadingStats, range: ReadingStats.Range) {
+    val c = QsTheme.colors
+    val data = stats.formats(range)
+    val total = max(1, data.sumOf { it.value })
+    val top = data.maxByOrNull { it.value }
+    val summary = when {
+        top == null -> "Set a book's format in its details (paper, e-book or audiobook)."
+        data.size == 1 -> "All ${top.name.lowercase()} ${range.phrase}."
+        else -> "Mostly ${top.name.lowercase()} (${percent(top.value, total)}%) ${range.phrase}."
+    }
+    StatsCard("Formats", summary = summary, trailing = { PlusPill() }) {
+        data.forEach { f ->
+            Row(
+                Modifier.clearAndSetSemantics { contentDescription = "${f.name}: ${f.value} books, ${percent(f.value, total)} percent" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(QsSpace.s8),
+            ) {
+                Text(f.name, style = QsType.caption, color = c.ink, modifier = Modifier.width(QsSpace.s80))
+                Box(Modifier.weight(1f).height(QsSpace.s12).clip(CircleShape).background(c.chartTrack)) {
+                    Box(Modifier.fillMaxWidth(f.value.toFloat() / total).height(QsSpace.s12).clip(CircleShape).background(c.accent))
+                }
+                Text("${f.value} · ${percent(f.value, total)}%", style = QsType.caption, color = c.ink2, textAlign = TextAlign.End, modifier = Modifier.width(QsSpace.s64))
             }
         }
     }
@@ -209,9 +243,17 @@ fun PatternsScreen(nav: AppNav) {
 private fun moodColors(c: app.quietreading.designsystem.QsColors) = listOf(c.accent, c.chart2, c.chart3, c.chart4, c.tintStrong)
 
 @Composable
-private fun MoodsCard(stats: ReadingStats, range: ReadingStats.Range) {
+private fun MoodsCard(stats: ReadingStats, range: ReadingStats.Range, interactive: Boolean = true) {
     val c = QsTheme.colors
     val data = stats.moods(range).take(5)
+    // Tap a slice (or a legend line) to read it (Kaja, 30 Nov: interactive graphs).
+    var picked by remember(range) { mutableStateOf<Int?>(null) }
+    val shown = picked?.takeIf { it < data.size } ?: 0
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    fun pick(i: Int?) {
+        if (i != picked) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+        picked = i
+    }
     val total = max(1, data.sumOf { it.value })
     val colors = moodColors(c)
     val summary = if (data.isEmpty()) "Add moods when you finish a book and they gather here."
@@ -220,24 +262,32 @@ private fun MoodsCard(stats: ReadingStats, range: ReadingStats.Range) {
         if (data.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s20)) {
                 Box(Modifier.size(QsSpace.s80 + QsSpace.s20).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(QsSpace.s80 + QsSpace.s20)) {
+                    Canvas(Modifier.size(QsSpace.s80 + QsSpace.s20).then(if (!interactive) Modifier else Modifier.pointerInput(data) {
+                        detectTapGestures { o ->
+                            val deg = (Math.toDegrees(kotlin.math.atan2((o.y - size.height / 2f).toDouble(), (o.x - size.width / 2f).toDouble())) + 450.0) % 360.0
+                            var acc = 0.0
+                            val hit = data.indexOfFirst { m -> acc += 360.0 * m.value / total; deg < acc }
+                            pick(if (hit == picked) null else hit.takeIf { it >= 0 })
+                        }
+                    })) {
                         val stroke = size.minDimension * 0.19f
                         var start = -90f
                         data.forEachIndexed { i, m ->
                             val sweep = 360f * m.value / total
-                            drawArc(colors[i % colors.size], start + 0.75f, sweep - 1.5f, false,
+                            drawArc(colors[i % colors.size].copy(alpha = if (picked == null || i == shown) 1f else 0.45f), start + 0.75f, sweep - 1.5f, false,
                                 topLeft = Offset(stroke / 2, stroke / 2), size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
                             start += sweep
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${percent(data[0].value, total)}%", style = QsTheme.headline(18), color = c.ink)
-                        Text(data[0].name, style = QsType.caption2, color = c.ink2)
+                        Text("${percent(data[shown].value, total)}%", style = QsTheme.headline(18), color = c.ink)
+                        Text(data[shown].name, style = QsType.caption2, color = c.ink2)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s6)) {
                     data.forEachIndexed { i, m ->
-                        Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s6)) {
+                        Row(Modifier.then(if (interactive) Modifier.pressable(label = "Show ${m.name}") { pick(if (picked == i) null else i) } else Modifier)
+                            .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s6)) {
                             Box(Modifier.size(QsSpace.s8).background(colors[i % colors.size], RoundedCornerShape(2.dp)))
                             Text(m.name, style = QsType.caption, color = c.ink, modifier = Modifier.weight(1f))
                             Text("${percent(m.value, total)}%", style = QsType.caption, color = c.ink2)

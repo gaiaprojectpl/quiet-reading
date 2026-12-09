@@ -26,7 +26,11 @@ fun NavGraphBuilder.companionGraph(nav: AppNav) {
  */
 @Composable
 fun CompanionButtonSlot(nav: AppNav, modifier: Modifier = Modifier, inRail: Boolean = false) {
-    val open = { nav.controller.navigate(CompanionRoutes.CHAT) { launchSingleTop = true } }
+    // Astrid is part of Plus (7 Dec 2026): without it (or after the free week) the button opens the Plus screen.
+    val (plus, _) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.plusUnlocked, false)
+    val open = {
+        nav.controller.navigate(if (plus) CompanionRoutes.CHAT else app.quietreading.feature.plus.PlusRoutes.PLUS) { launchSingleTop = true }
+    }
     if (inRail) CompanionButton(QsSize.button, modifier.padding(bottom = QsSpace.s12), onClick = open)
     else CompanionButton(modifier = modifier.padding(end = QsSpace.s20, bottom = QsSpace.s16), onClick = open)
 }

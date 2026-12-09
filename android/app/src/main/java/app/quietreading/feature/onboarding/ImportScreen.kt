@@ -42,23 +42,27 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
     val env = LocalApp.current
     val notifier = LocalNotifier.current
     var started by rememberSaveable { mutableStateOf(false) }
-    var askedOnce by rememberSaveable { mutableStateOf(false) }
     var showLink by rememberSaveable { mutableStateOf(false) }
     if (showLink) GoodreadsLinkSheet(onStarted = { started = true }, onDismiss = { showLink = false })
+    var showKindle by rememberSaveable { mutableStateOf(false) }
+    if (showKindle) KindleNotebookScreen(onStarted = { started = true }, onClose = { showKindle = false })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) { ImportSession.start(context, uri, env, notifier); started = true }
     }
-    LaunchedEffect(Unit) { if (!askedOnce) { askedOnce = true; picker.launch(CsvTypes) } }
+    // Several ways in now, so the reader chooses (Kaja, 30 Nov); the file picker no longer opens by itself.
+    val (lastImport, _) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.lastImport, 0L)
+    val (lastImportSource, _) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.lastImportSource, "")
     LaunchedEffect(s.phase) { if (s.phase == ImportSession.Phase.Finished && started) onClose() }
     val running = started && s.phase != ImportSession.Phase.Failed
 
     FlowScreen(
-        "Importing your library", onBack = onClose, backLabel = "Cancel", closeInstead = true,
+        if (started) "Importing your library" else "Import library", onBack = onClose, backLabel = "Cancel", closeInstead = true,
         actions = {
             if (running) QsButton("Keep using the app", onClose, kind = QsButtonKind.Secondary)
             else {
-                QsButton("Choose a file", { picker.launch(CsvTypes) })
-                QsButton("Use my Goodreads profile link", { showLink = true }, kind = QsButtonKind.Secondary)
+                QsButton("Choose file", { picker.launch(CsvTypes) })
+                QsButton("Sync Goodreads profile", { showLink = true }, kind = QsButtonKind.Secondary)
+                QsButton("Sync with Kindle", { showKindle = true }, kind = QsButtonKind.Secondary)
             }
         },
     ) {
@@ -68,7 +72,16 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
             Text(listOfNotNull("${s.done} of ${s.total}", s.timeLeftText).joinToString(" · "), style = QsType.subheadline.semibold(), color = c.ink)
             Text("You can leave this screen. We’ll let you know when your library is ready, and books appear as they arrive.", style = QsType.subheadline, color = c.ink2)
         } else {
-            Text("Choose the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or My Clippings.txt from your Kindle. Or use your Goodreads profile link.", style = QsType.subheadline, color = c.ink2)
+            Text("Select the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or the My Clippings.txt file from your Kindle.", style = QsType.subheadline, color = c.ink2)
+            Text("You can also paste your Goodreads profile link or sign in to Amazon to import your Kindle highlights.", style = QsType.subheadline, color = c.ink2)
+            Text("This is a one-time sync. Later changes in Goodreads, StoryGraph or Kindle won’t update here automatically.", style = QsType.subheadline, color = c.ink2)
+            if (lastImport > 0) {
+                val whenText = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(lastImport))
+                app.quietreading.designsystem.components.QsListCard(rows = listOf({
+                    app.quietreading.designsystem.components.QsListRow(app.quietreading.R.drawable.ic_qs_file, lastImportSource,
+                        "Imported $whenText · import again any time, nothing doubles")
+                }))
+            }
         }
     }
     if (started && s.phase == ImportSession.Phase.Failed) {

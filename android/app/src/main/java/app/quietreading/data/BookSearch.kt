@@ -49,6 +49,14 @@ object BookSearch {
         return fallbackUrl?.let { download(it) }
     }
 
+    /** SparkNotes, summaries and study guides are not the book itself (same list as iOS). */
+    fun isStudyGuide(title: String, author: String): Boolean {
+        val t = "$title $author".lowercase()
+        return listOf("sparknotes", "spark notes", "cliffsnotes", "cliffs notes", "york notes", "study guide", "summary of", "summary & analysis",
+            "summary and analysis", "analysis of", "a guide to", "notes on", "teacher's guide", "reader's guide", "literature guide",
+            "bookrags", "gradesaver", "shmoop", "litcharts", "quicklet", "maxnotes", "barron's book notes", "monarch notes", "workbook").any { it in t }
+    }
+
     private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.toSet()
 
     /** Books whose title and author share the most words with the query come first (stable otherwise). */
@@ -63,6 +71,9 @@ object BookSearch {
         }
         return results.withIndex().sortedWith(compareByDescending<IndexedValue<BookCandidate>> { score(it.value) }.thenBy { it.index }).map { it.value }
     }
+
+    /** Google Books for free text (Scan a bookshelf: lines Open Library didn't know). */
+    suspend fun google(text: String): List<BookCandidate> = googleBooks("q=${encode(text)}")
 
     private suspend fun googleBooks(query: String): List<BookCandidate> {
         val fields = "items(id,volumeInfo(title,subtitle,authors,pageCount,language,printType,industryIdentifiers,imageLinks/thumbnail))"

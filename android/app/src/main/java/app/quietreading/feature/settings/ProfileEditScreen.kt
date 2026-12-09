@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import app.quietreading.designsystem.medium
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -73,7 +75,7 @@ import kotlinx.coroutines.launch
 /** Flow 4 › Edit profile: photo, display name, account name, about me, show my name on widgets. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileEditScreen(onClose: () -> Unit) {
+fun ProfileEditScreen(onClose: () -> Unit, startWithPhoto: Boolean = false) {
     val c = QsTheme.colors
     val context = LocalContext.current
     val env = LocalApp.current
@@ -88,10 +90,17 @@ fun ProfileEditScreen(onClose: () -> Unit) {
     var handle by remember { mutableStateOf("") }
     var about by remember { mutableStateOf("") }
     var showOnWidgets by remember { mutableStateOf(false) }
+    // Your reading taste (Kaja, 30 Nov): likes, dislikes and the worlds you love, so Astrid suggests better books.
+    var savedTaste by remember { mutableStateOf(app.quietreading.data.ReadingTaste.Snapshot()) }
+    var genres by remember { mutableStateOf(setOf<app.quietreading.feature.explore.ExploreGenre>()) }
+    var favourites by remember { mutableStateOf("") }
+    var avoid by remember { mutableStateOf("") }
+    var worlds by remember { mutableStateOf("") }
     val original = remember { Avatar.load(context) }
     var photo by remember { mutableStateOf(original) }
 
-    var photoMenu by remember { mutableStateOf(false) }
+    // Tapping the avatar in Profile & Settings opens straight on the photo choice (same as iOS).
+    var photoMenu by remember { mutableStateOf(startWithPhoto) }
     var choosingCover by remember { mutableStateOf(false) }
     var cameraBlocked by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -101,11 +110,15 @@ fun ProfileEditScreen(onClose: () -> Unit) {
         saved = listOf(p.get(Keys.name, ""), p.get(Keys.handle, ""), p.get(Keys.about, ""))
         savedWidgets = p.get(Keys.showOnWidgets, false)
         name = saved[0]; handle = saved[1]; about = saved[2]; showOnWidgets = savedWidgets
+        savedTaste = app.quietreading.data.ReadingTaste.load(p)
+        genres = savedTaste.genres.toSet(); favourites = savedTaste.favourites.orEmpty(); avoid = savedTaste.avoid.orEmpty(); worlds = savedTaste.worlds.orEmpty()
         loaded = true
     }
 
     val handleValid = handle.all { it.isLetterOrDigit() || it == '.' || it == '_' }
-    val hasChanges = loaded && (listOf(name, handle, about) != saved || showOnWidgets != savedWidgets || photo !== original)
+    val tasteChanged = genres != savedTaste.genres.toSet() || favourites != savedTaste.favourites.orEmpty() ||
+        avoid != savedTaste.avoid.orEmpty() || worlds != savedTaste.worlds.orEmpty()
+    val hasChanges = loaded && (listOf(name, handle, about) != saved || showOnWidgets != savedWidgets || photo !== original || tasteChanged)
     val leave = { if (hasChanges) confirmDiscard = true else onClose() }
     BackHandler(onBack = leave)
 
@@ -129,6 +142,8 @@ fun ProfileEditScreen(onClose: () -> Unit) {
                     p.set(Keys.handle, handle.trim().lowercase())
                     p.set(Keys.about, about.trim())
                     p.set(Keys.showOnWidgets, showOnWidgets)
+                    app.quietreading.data.ReadingTaste.save(p, app.quietreading.data.ReadingTaste.Snapshot(
+                        genres.toList(), favourites.trim().ifEmpty { null }, avoid.trim().ifEmpty { null }, worlds.trim().ifEmpty { null }))
                     if (photo !== original) Avatar.save(context, photo?.asAndroidBitmap())
                     onClose()   // saving is silent
                 }
@@ -156,6 +171,24 @@ fun ProfileEditScreen(onClose: () -> Unit) {
         }
         QsTextField("About me", about, { about = it }, singleLine = false, keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         QsListCard(rows = listOf({ ToggleRow(null, "Show my name on widgets", checked = showOnWidgets) { showOnWidgets = it } }))
+        Column(Modifier.padding(top = QsSpace.s16, bottom = QsSpace.s8), verticalArrangement = Arrangement.spacedBy(QsSpace.s4)) {
+            Text("Your reading taste", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
+            Text("Optional. Astrid uses this to suggest books you’ll love. It stays on your phone.", style = QsType.footnote, color = c.ink2)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+            Text("Genres you enjoy", style = QsType.footnote.medium(), color = c.ink2)
+            app.quietreading.designsystem.components.ChipFlow {
+                app.quietreading.feature.explore.ExploreGenre.entries.forEach { g ->
+                    app.quietreading.designsystem.components.QsChip(g.title, g in genres) { genres = if (g in genres) genres - g else genres + g }
+                }
+            }
+        }
+        QsTextField("Books and authors you love", favourites, { favourites = it }, singleLine = false, placeholder = "Piranesi, Jane Austen…",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        QsTextField("Not for you", avoid, { avoid = it }, singleLine = false, placeholder = "Sad endings, horror…",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        QsTextField("Places, films and series you love", worlds, { worlds = it }, singleLine = false, placeholder = "Japan, Pride & Prejudice (1995)…",
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
     }
 
     if (photoMenu) ModalBottomSheet(

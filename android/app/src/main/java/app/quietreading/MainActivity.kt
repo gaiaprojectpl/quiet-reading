@@ -41,7 +41,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val coldStart = savedInstanceState == null
         if (coldStart) link.value = intent?.dataString
-        lifecycleScope.launch { PlusAccess.applyDebugExtras(this@MainActivity, intent?.extras) }
+        // Test switches (debug builds only) apply before the first screen, so the app starts in that state.
+        if (intent?.extras?.keySet()?.any { it.startsWith("qs") } == true) {
+            kotlinx.coroutines.runBlocking {
+                PlusAccess.applyDebugExtras(this@MainActivity, intent?.extras)
+                // `--ez qsOnboarding true` shows Flow 1 again without clearing the books (debug builds only).
+                if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent?.extras?.getBoolean("qsOnboarding") == true) {
+                    (application as QuietReadingApplication).env.prefs.set(app.quietreading.data.Keys.onboardingDone, false)
+                }
+            }
+        }
         val env = (application as QuietReadingApplication).env
         setContent {
             CompositionLocalProvider(LocalApp provides env) {

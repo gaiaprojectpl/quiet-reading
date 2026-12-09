@@ -66,7 +66,7 @@ fun ReminderSheet(minutes: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
         containerColor = c.surface, shape = RoundedCornerShape(topStart = QsTheme.shapes.sheet, topEnd = QsTheme.shapes.sheet),
     ) {
         SheetBody("Daily reminder", actions = { QsButton("Save", { onSave(state.hour * 60 + state.minute) }) }) {
-            Text("One gentle reminder at the time you choose. Never more than once a day.", style = QsType.subheadline, color = c.ink2)
+            Text("One reminder at the time you choose. Never more than once a day.", style = QsType.subheadline, color = c.ink2)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TimePicker(
                     state,

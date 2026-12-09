@@ -1,5 +1,8 @@
 package app.quietreading.feature.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.onLongClick
 import app.quietreading.designsystem.components.QsProfileButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +90,11 @@ fun HomeScreen(nav: AppNav) {
     val current = books.current
     val alsoReading = books.reading.drop(1)
     val upNext = books.filter { it.status == ReadingStatus.ToRead }.sortedByDescending { it.lastUpdated }.take(10)
+    // Press and hold an Up next book: Open, Move to shelf, Remove (same as iOS).
+    var menuBook by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    books.firstOrNull { it.id == menuBook }?.let { b ->
+        app.quietreading.feature.book.BookLongPressMenu(b, onOpen = { nav.openBook(b.id) }, onDismiss = { menuBook = null })
+    }
 
     TabScreen("Home", header = {
         Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s20)) {
@@ -125,7 +133,7 @@ fun HomeScreen(nav: AppNav) {
                 contentPadding = PaddingValues(horizontal = QsSpace.s20, vertical = QsSpace.s4),
                 horizontalArrangement = Arrangement.spacedBy(QsSpace.s16),
             ) {
-                items(upNext, key = { it.id }) { book -> UpNextTile(book) { nav.openBook(book.id) } }
+                items(upNext, key = { it.id }) { book -> UpNextTile(book, onMenu = { menuBook = book.id }) { nav.openBook(book.id) } }
             }
         }
     }
@@ -143,11 +151,15 @@ private fun Modifier.layoutEdgeToEdge(): Modifier = this.then(
 private val tileWidth = 105.dp
 
 @Composable
-private fun UpNextTile(book: Book, onClick: () -> Unit) {
+private fun UpNextTile(book: Book, onMenu: () -> Unit, onClick: () -> Unit) {
     val c = QsTheme.colors
     Column(
-        Modifier.width(tileWidth).pressable(label = "Open the book", onClick = onClick)
-            .clearAndSetSemantics { contentDescription = "${book.title}, ${book.author}"; onClick("Open the book") { onClick(); true } },
+        Modifier.width(tileWidth).pressable(label = "Open the book", onLongClick = onMenu, longClickLabel = "More options", onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = "${book.title}, ${book.author}"
+                onClick("Open the book") { onClick(); true }
+                onLongClick("More options") { onMenu(); true }
+            },
         verticalArrangement = Arrangement.spacedBy(QsSpace.s8),
     ) {
         BookCover(book.coverFile, book.title, width = tileWidth)

@@ -1,5 +1,8 @@
 package app.quietreading.feature.book
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import app.quietreading.designsystem.semibold
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +54,8 @@ internal fun moveBook(book: Book, status: ReadingStatus, library: app.quietreadi
     bookScope.launch {
         library.save(previous.copy(
             status = status.raw,
-            dateFinished = if (status == ReadingStatus.Read) (previous.dateFinished ?: System.currentTimeMillis()) else previous.dateFinished,
+            // A scanned book read long ago gets no made-up "Finished today".
+            dateFinished = if (status == ReadingStatus.Read && book.status != ReadingStatus.Unsorted) (previous.dateFinished ?: System.currentTimeMillis()) else previous.dateFinished,
             currentPage = if (status == ReadingStatus.Read) (previous.pageCount ?: previous.currentPage) else previous.currentPage,
         ))
         notifier.show("Moved to ${status.shelfName}", "You can move it back any time.", NoticeKind.Info, actionTitle = "Undo") {
@@ -77,22 +81,20 @@ fun MoveToShelfSheet(book: Book, notifier: Notifier, onDismiss: () -> Unit, onRe
             }
         }
         SheetGroup {
-            SheetRow(R.drawable.ic_qs_trash, "Remove from library", c.error, c.errorSoft, c.error, selected = false) {
-                onDismiss(); onRemove()
-            }
+            SheetRow(R.drawable.ic_qs_trash, "Remove from library", c.error, c.errorSoft, c.error, selected = false) { onRemove() }
         }
     }
 }
 
 @Composable
-private fun SheetGroup(content: @Composable () -> Unit) {
+internal fun SheetGroup(content: @Composable () -> Unit) {
     val c = QsTheme.colors
     val shape = RoundedCornerShape(QsTheme.shapes.card - 4.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(0.75.dp, c.line, shape)) { content() }
 }
 
 @Composable
-private fun SheetRow(icon: Int, title: String, tint: Color, tile: Color, iconTint: Color, selected: Boolean, onClick: () -> Unit) {
+internal fun SheetRow(icon: Int, title: String, tint: Color, tile: Color, iconTint: Color, selected: Boolean, onClick: () -> Unit) {
     val c = QsTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected, role = Role.RadioButton, onClick = onClick)
@@ -123,5 +125,52 @@ fun MoodsSheet(book: Book, onDismiss: () -> Unit) {
                 onDismiss()
             }
         }, Modifier.padding(top = QsSpace.s12))
+    }
+}
+
+/**
+ * Press and hold a book you own (Library, Home › Up next), same as iOS: move it to a shelf, open it, or remove it.
+ * Remove always asks first (same words as the book page).
+ */
+@Composable
+fun BookLongPressMenu(book: Book, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val c = QsTheme.colors
+    val library = LocalApp.current.library
+    val notifier = app.quietreading.designsystem.components.LocalNotifier.current
+    var confirm by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (!confirm) {
+        QsSheet(onDismiss) {
+            Text(book.title, style = QsTheme.headline(22), color = c.ink, maxLines = 2, modifier = Modifier.semantics { heading() })
+            SheetGroup {
+                SheetRow(R.drawable.ic_qs_book, "Open book", c.ink, c.soft2, c.accentInk, selected = false) { onDismiss(); onOpen() }
+            }
+            Text("Move to shelf", style = QsType.footnote.medium(), color = c.ink2)
+            SheetGroup {
+                ReadingStatus.shelves.filter { it != book.status }.forEachIndexed { i, status ->
+                    if (i > 0) HorizontalDivider(thickness = 0.75.dp, color = c.line)
+                    SheetRow(status.icon, status.bookLabel, c.ink, c.soft2, c.accentInk, selected = false) {
+                        onDismiss()
+                        moveBook(book, status, library, notifier)
+                    }
+                }
+            }
+            SheetGroup {
+                SheetRow(R.drawable.ic_qs_trash, "Remove from library", c.error, c.errorSoft, c.error, selected = false) { confirm = true }
+            }
+        }
+    } else {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = c.surface,
+            title = { Text("Remove “${book.title}”?", style = QsTheme.headline(22), color = c.ink) },
+            text = { Text("Your progress, notes and quotes for this book will be deleted. This can’t be undone.", style = QsType.body, color = c.ink2) },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    onDismiss()
+                    bookScope.launch { library.delete(book) }
+                }) { Text("Remove", color = c.error, style = QsType.body.semibold()) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text("Cancel", color = c.accentInk, style = QsType.body) } },
+        )
     }
 }

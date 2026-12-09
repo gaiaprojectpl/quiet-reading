@@ -50,6 +50,7 @@
         <!-- Daily reminder, monthly recap, and setting them again after a restart or update. -->
         <receiver android:name=".feature.settings.ReminderReceiver" android:exported="false" />
         <receiver android:name=".feature.settings.RecapReceiver" android:exported="false" />
+        <receiver android:name=".feature.plus.TrialReminderReceiver" android:exported="false" />
         <receiver android:name=".feature.settings.RescheduleReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -36,7 +36,13 @@ object Keys {
     val lastImport = longPreferencesKey("lastImportDate")
     val lastImportSource = stringPreferencesKey("lastImportSource")
     val monthlyRecap = booleanPreferencesKey("monthlyRecap")
+    /** Plus is on right now: bought, or inside the free week (kept by PlusAccess.sync). */
     val plusUnlocked = booleanPreferencesKey("plusUnlocked")
+    /** Plus bought or restored. */
+    val plusPurchased = booleanPreferencesKey("plusPurchased")
+    /** When the 7 free days started (epoch ms). */
+    val plusTrialStart = longPreferencesKey("plusTrialStart")
+    val plusTrialEndedSeen = booleanPreferencesKey("plusTrialEndedSeen")
     val noteInputMode = stringPreferencesKey("noteInputMode")
     val companionEnabled = booleanPreferencesKey("companionEnabled")
 }

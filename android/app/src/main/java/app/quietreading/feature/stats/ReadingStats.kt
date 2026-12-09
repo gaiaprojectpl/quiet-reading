@@ -136,6 +136,13 @@ class ReadingStats(val books: List<Book>, val now: LocalDateTime = LocalDateTime
     fun moods(range: Range): List<Share> =
         finished(range).flatMap { it.moods }.groupingBy { it }.eachCount().map { Share(it.key, it.value) }.sortedByDescending { it.value }
 
+    /** Formats of the books finished in [range] plus the ones being read now (paper, e-book, audiobook). */
+    fun formats(range: Range): List<Share> {
+        val list = finished(range) + books.filter { it.status == ReadingStatus.Reading }
+        val counts = list.groupingBy { it.format }.eachCount()
+        return app.quietreading.data.BookFormat.entries.mapNotNull { f -> counts[f]?.let { Share(f.label, it) } }
+    }
+
     /** Pages read by time of day. */
     fun timeOfDay(range: Range): List<Share> {
         val buckets = IntArray(4)

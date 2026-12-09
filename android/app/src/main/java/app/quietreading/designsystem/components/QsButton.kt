@@ -1,5 +1,6 @@
 package app.quietreading.designsystem.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -92,7 +93,13 @@ fun QsButton(
 
 /** Press feedback for tappable cards and tiles: a slight settle (only a dim with Reduce Motion). */
 @Composable
-fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, label: String? = null, onClick: () -> Unit): Modifier {
+fun Modifier.pressable(
+    enabled: Boolean = true, role: Role = Role.Button, label: String? = null,
+    /** Press and hold (e.g. the book menu). Gives a long-press haptic. */
+    onLongClick: (() -> Unit)? = null, longClickLabel: String? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val reduce = QsTheme.reduceMotion
@@ -101,5 +108,11 @@ fun Modifier.pressable(enabled: Boolean = true, role: Role = Role.Button, label:
     return this
         .scale(scale)
         .alpha(alpha)
-        .clickable(interaction, indication = null, enabled = enabled, role = role, onClickLabel = label, onClick = onClick)
+        .then(if (onLongClick == null) Modifier.clickable(interaction, indication = null, enabled = enabled, role = role, onClickLabel = label, onClick = onClick)
+        else Modifier.combinedClickable(
+            interactionSource = interaction, indication = null, enabled = enabled, role = role, onClickLabel = label,
+            onLongClickLabel = longClickLabel,
+            onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onLongClick() },
+            onClick = onClick,
+        ))
 }

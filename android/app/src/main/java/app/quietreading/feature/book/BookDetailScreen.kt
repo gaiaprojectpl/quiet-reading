@@ -60,6 +60,7 @@ import app.quietreading.data.Book
 import app.quietreading.data.BookSearch
 import app.quietreading.data.SeriesCache
 import app.quietreading.data.SeriesGuide
+import app.quietreading.feature.explore.openSeries
 import app.quietreading.data.WorkIndex
 import app.quietreading.feature.add.BookAdder
 import app.quietreading.data.ReadingTimer
@@ -157,6 +158,8 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                 QsButton("Finished", { nav.controller.navigate(BookRoutes.finish(book.id)) }, Modifier.weight(1f), kind = QsButtonKind.Secondary)
             }
             ReadingStatus.ToRead -> QsButton("Start reading", { moveBook(book, ReadingStatus.Reading, library, notifier) })
+            // From a bookshelf scan: the one thing to do is say where it belongs.
+            ReadingStatus.Unsorted -> QsButton("Move to shelf", { showMove = true })
             else -> {}
         }
     }
@@ -235,7 +238,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                                 TimerRow(book)
                                 actions()
                             }
-                        } else if (book.status == ReadingStatus.ToRead) actions()
+                        } else if (book.status == ReadingStatus.ToRead || book.status == ReadingStatus.Unsorted) actions()
                         NotesSummary(quotes, notes) { tab = DetailTab.Quotes }
                         InfoCard(book, rememberAllBooks().orEmpty(), nav) { showMoods = true }
                     }
@@ -282,7 +285,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
             "Cancel", { deletingNote = null }, destructive = true,
         )
     }
-    if (showMove) MoveToShelfSheet(book, notifier, onDismiss = { showMove = false }, onRemove = { confirmRemove = true })
+    if (showMove) MoveToShelfSheet(book, notifier, onDismiss = { showMove = false }, onRemove = { showMove = false; confirmRemove = true })
     if (showMoods) MoodsSheet(book) { showMoods = false }
     if (coverMenu) {
         QsSheet({ coverMenu = false }) {
@@ -420,7 +423,16 @@ private fun InfoCard(book: Book, library: List<Book>, nav: AppNav, onMoods: () -
             add { QsListRow(R.drawable.ic_qs_check, "Finished", dayMonth(finished, year = true) + (stars?.let { " · ★ ${starsText(it)}" } ?: "")) }
         }
         add { QsListRow(R.drawable.ic_qs_tag, "Moods", book.moods.ifEmpty { null }?.joinToString(" · ") ?: "Add how it felt", onClick = onMoods) }
-        WorkIndex.label(book.seriesName, book.seriesNumber)?.let { label -> add { QsListRow(R.drawable.ic_qs_library, "Series", label) } }
+        WorkIndex.label(book.seriesName, book.seriesNumber)?.let { label ->
+            // Tap for every book in the series, in order.
+            val id = book.entity.seriesId
+            val name = book.seriesName
+            add {
+                QsListRow(R.drawable.ic_qs_library, "Series", label, onClick = if (id != null && name != null) ({
+                    nav.openSeries(WorkIndex.Series(id, name, book.seriesNumber), book.author.substringBefore(", "), book.title)
+                }) else null)
+            }
+        }
         val n = next
         if (n != null && book.status != ReadingStatus.ToRead) add {
             QsListRow(R.drawable.ic_qs_bookmark, "Next in the series",

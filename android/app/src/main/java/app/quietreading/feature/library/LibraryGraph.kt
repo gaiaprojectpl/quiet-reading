@@ -1,5 +1,7 @@
 package app.quietreading.feature.library
 
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.onClick
 import app.quietreading.designsystem.components.QsProfileButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -96,13 +98,23 @@ fun LibraryScreen(nav: AppNav) {
     if (books.isEmpty()) { EmptyLibrary(nav); return }
 
     var shelfRaw by rememberSaveable { mutableStateOf(ReadingStatus.Reading.raw) }
+    // After Scan a bookshelf: open on All, where the new "Not sorted yet" books are.
+    androidx.compose.runtime.LaunchedEffect(app.quietreading.feature.add.LibraryRequest.openAll) {
+        if (app.quietreading.feature.add.LibraryRequest.openAll) { shelfRaw = ReadingStatus.Unsorted.raw; app.quietreading.feature.add.LibraryRequest.openAll = false }
+    }
     val shelf = ReadingStatus.of(shelfRaw)
     var picked by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by remember { mutableStateOf(LibraryFilter()) }
     var showFilter by remember { mutableStateOf(false) }
-    fun count(s: ReadingStatus) = books.count { it.status == s }
+    // Press and hold a book: Open, Move to shelf, Remove.
+    var menuBook by rememberSaveable { mutableStateOf<Long?>(null) }
+    books.firstOrNull { it.id == menuBook }?.let { b ->
+        app.quietreading.feature.book.BookLongPressMenu(b, onOpen = { nav.openBook(b.id) }, onDismiss = { menuBook = null })
+    }
+    // `Unsorted` stands for the All chip: every book you own, including ones not sorted onto a shelf yet (Kaja, 30 Nov).
+    fun count(s: ReadingStatus) = if (s == ReadingStatus.Unsorted) books.size else books.count { it.status == s }
 
     // Opens a specific shelf (Home › Up next › See all → Want to read); otherwise the first shelf with books.
     LaunchedEffect(nav.requestedShelf, books.isNotEmpty()) {
@@ -116,7 +128,7 @@ fun LibraryScreen(nav: AppNav) {
     }
 
     val q = query.trim().lowercase()
-    val visible = filter.apply(books.filter { it.status == shelf })
+    val visible = filter.apply(if (shelf == ReadingStatus.Unsorted) books else books.filter { it.status == shelf })
         .filter { q.isEmpty() || it.title.lowercase().contains(q) || it.author.lowercase().contains(q) }
 
     TabScreen("Library", header = {
@@ -132,6 +144,8 @@ fun LibraryScreen(nav: AppNav) {
         if (searching) {
             QsTextField(query, { query = it }, "Title or author", label = "Search", leadingIcon = R.drawable.ic_qs_search,
                 imeAction = ImeAction.Search, capitalization = KeyboardCapitalization.None)
+        } else {
+            InlineAddBook(books, onAddByPhoto = nav.showAddSheet)
         }
         ShelfChips(shelf, ::count) { shelfRaw = it.raw }
         val inMs = if (QsTheme.reduceMotion) 0 else QsMotion.base
@@ -144,12 +158,15 @@ fun LibraryScreen(nav: AppNav) {
             when {
                 visible.isEmpty() && q.isNotEmpty() -> NoResults(query) { nav.showAddSheet() }
                 visible.isEmpty() -> EmptyShelf(shelf)
-                else -> Grid(visible) { nav.openBook(it.id) }
+                else -> Grid(visible, showsShelf = shelf == ReadingStatus.Unsorted, onMenu = { menuBook = it.id }) { nav.openBook(it.id) }
             }
         }
     }
     if (showFilter) SortFilterSheet(filter, books, shelf, onApply = { filter = it; showFilter = false }, onDismiss = { showFilter = false })
 }
+
+/** All first, then the four shelves. */
+private val chipOrder = listOf(ReadingStatus.Unsorted) + ReadingStatus.shelves
 
 /** Shelf chips, edge to edge, keeping the selected shelf in view. */
 @Composable
@@ -157,8 +174,10 @@ private fun ShelfChips(shelf: ReadingStatus, count: (ReadingStatus) -> Int, onSe
     val state = rememberLazyListState()
     val reduce = QsTheme.reduceMotion
     LaunchedEffect(shelf) {
-        val i = ReadingStatus.shelves.indexOf(shelf)
-        if (reduce) state.scrollToItem(i) else state.animateScrollToItem(i, -80)
+        val i = chipOrder.indexOf(shelf)
+        // Keep the chip before the selected one in view, so All is never cut off at the edge.
+        val (item, offset) = if (i <= 1) 0 to 0 else i to -80
+        if (reduce) state.scrollToItem(item, offset) else state.animateScrollToItem(item, offset)
     }
     // Break out of the 20 dp page margins so chips scroll to the screen edges.
     LazyRow(
@@ -171,18 +190,18 @@ private fun ShelfChips(shelf: ReadingStatus, count: (ReadingStatus) -> Int, onSe
         contentPadding = PaddingValues(horizontal = QsSpace.s20),
         horizontalArrangement = Arrangement.spacedBy(QsSpace.s8),
     ) {
-        itemsIndexed(ReadingStatus.shelves) { _, s ->
-            QsChip("${s.shelfName} ${count(s)}", selected = shelf == s) { onSelect(s) }
+        itemsIndexed(chipOrder) { _, s ->
+            QsChip("${if (s == ReadingStatus.Unsorted) "All" else s.shelfName} ${count(s)}", selected = shelf == s) { onSelect(s) }
         }
     }
 }
 
 @Composable
-private fun Grid(books: List<Book>, onOpen: (Book) -> Unit) {
+private fun Grid(books: List<Book>, showsShelf: Boolean = false, onMenu: (Book) -> Unit = {}, onOpen: (Book) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
         books.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
-                row.forEach { b -> LibraryTile(b, Modifier.weight(1f)) { onOpen(b) } }
+                row.forEach { b -> LibraryTile(b, Modifier.weight(1f), showsShelf, onMenu = { onMenu(b) }) { onOpen(b) } }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -191,18 +210,27 @@ private fun Grid(books: List<Book>, onOpen: (Book) -> Unit) {
 
 /** Figma: Books › Book grid cell. Cover, title, then progress (reading) or ★ rating. */
 @Composable
-private fun LibraryTile(book: Book, modifier: Modifier, onClick: () -> Unit) {
+private fun LibraryTile(book: Book, modifier: Modifier, showsShelf: Boolean, onMenu: () -> Unit, onClick: () -> Unit) {
+    // In All: books not sorted onto a shelf yet get a small "Not sorted yet" tag.
+    val unsorted = showsShelf && book.status == ReadingStatus.Unsorted
     val c = QsTheme.colors
     Column(
-        modifier.pressable(label = "Open") { onClick() }
-            .clearAndSetSemantics { contentDescription = "${book.title}, ${book.author}"; role = Role.Button },
+        modifier.pressable(label = "Open", onLongClick = onMenu, longClickLabel = "More options") { onClick() }
+            .clearAndSetSemantics {
+                contentDescription = if (unsorted) "${book.title}, ${book.author}, not sorted yet" else "${book.title}, ${book.author}"; role = Role.Button
+                onClick("Open") { onClick(); true }
+                onLongClick("More options") { onMenu(); true }
+            },
         verticalArrangement = Arrangement.spacedBy(QsSpace.s8),
     ) {
         BookCover(book.coverFile, book.title, width = null)
         Text(book.title, style = QsType.footnote.medium(), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val progress = book.progress
         val stars = book.stars ?: book.entity.rating?.toDouble()
-        if (book.status == ReadingStatus.Reading && progress != null && book.currentPage > 0) {
+        if (unsorted) {
+            Text("Not sorted yet", style = QsType.caption2.medium(), color = c.accentInk,
+                modifier = Modifier.background(c.soft, androidx.compose.foundation.shape.CircleShape).padding(horizontal = QsSpace.s8, vertical = QsSpace.s2))
+        } else if (book.status == ReadingStatus.Reading && progress != null && book.currentPage > 0) {
             QsProgressBar(progress, small = true)
         } else if (stars != null) {
             Text("★ ${formatStars(stars)}", style = QsType.caption, color = c.ink2)
@@ -233,7 +261,8 @@ private fun EmptyShelf(shelf: ReadingStatus) {
         ReadingStatus.Reading -> "Books you’re reading show up here. Pick one from Want to read when you’re ready."
         ReadingStatus.ToRead -> "Books you’d like to read one day land here."
         ReadingStatus.Read -> "Finished books gather here, one by one."
-        ReadingStatus.Stopped -> "Books you stop reading land here. No judgement, just a quiet shelf."
+        ReadingStatus.Stopped -> "Books you stop reading land here. No judgement."
+        ReadingStatus.Unsorted -> "Every book you own shows up here."
     }
     Column(
         Modifier.fillMaxWidth().padding(top = QsSpace.s40).semantics(mergeDescendants = true) {},
@@ -308,7 +337,7 @@ private fun SortFilterSheet(filter: LibraryFilter, books: List<Book>, shelf: Rea
     val scope = rememberCoroutineScope()
     val base = listOf("Cozy", "Slow", "Hopeful", "Dark", "Funny")
     val moodOptions = base + (books.flatMap { it.moods }.toSet() - base.toSet()).sorted()
-    val resultCount = draft.apply(books.filter { it.status == shelf }).size
+    val resultCount = draft.apply(if (shelf == ReadingStatus.Unsorted) books else books.filter { it.status == shelf }).size
 
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = state, containerColor = c.surface,

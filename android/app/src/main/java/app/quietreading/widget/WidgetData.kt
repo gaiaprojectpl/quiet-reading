@@ -106,7 +106,10 @@ object Widgets {
         val env = (context.applicationContext as QuietReadingApplication).env
         val books = env.library.books.first()
         val prefs = env.prefs
-        val isPlus = prefs.get(Keys.plusUnlocked, false)
+        // Bought, or inside the free week (worked out here too, so the widget drops Plus on time without the app).
+        val isPlus = prefs.get(Keys.plusPurchased, false) || prefs.get(Keys.plusUnlocked, false) &&
+            app.quietreading.feature.plus.PlusAccess.trialOf(prefs.get(Keys.plusTrialStart, 0L).takeIf { it > 0 }, System.currentTimeMillis()) is
+            app.quietreading.feature.plus.PlusAccess.Trial.Active
         val chosen = ThemeId.entries.firstOrNull { it.name == prefs.get(Keys.theme, ThemeId.Lamplight.name) } ?: ThemeId.Lamplight
         val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val contrast = Build.VERSION.SDK_INT >= 34 && (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).contrast >= 0.5f

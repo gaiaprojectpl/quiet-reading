@@ -1,5 +1,8 @@
 package app.quietreading.feature.stats
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import app.quietreading.designsystem.components.QsCard
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.draw.drawBehind
@@ -256,15 +259,33 @@ fun RhythmCard(week: List<ReadingStats.Day>, goalDays: Int, onGoalDays: (Int) ->
  * (never colour alone). Each bar is read by TalkBack as "label, value".
  */
 @Composable
-fun BarChart(values: List<Int>, labels: List<String>, spoken: List<String>, unit: String, highlight: Int?, height: Dp = QsSpace.s80 * 1.6f, barRatio: Float = 0.5f) {
+fun BarChart(
+    values: List<Int>, labels: List<String>, spoken: List<String>, unit: String, highlight: Int?,
+    height: Dp = QsSpace.s80 * 1.6f, barRatio: Float = 0.5f,
+    /** Tap or drag across the bars to read one (Kaja, 30 Nov: interactive graphs). Tap the same bar again to let go. */
+    onPick: ((Int?) -> Unit)? = null, picked: Int? = null,
+) {
     val c = QsTheme.colors
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val pickAt = { x: Float, width: Int, toggle: Boolean ->
+        val i = (x / (width.toFloat() / values.size)).toInt().coerceIn(0, values.size - 1)
+        val next = if (toggle && i == picked) null else i
+        if (next != picked) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+        onPick?.invoke(next)
+    }
+    val shownHighlight = picked ?: highlight
     val top = max(1, values.maxOrNull() ?: 1)
     val anim = remember { Animatable(0f) }
     val reduce = QsTheme.reduceMotion
     LaunchedEffect(values) { anim.snapTo(if (reduce) 1f else 0f); anim.animateTo(1f, tween(if (reduce) 0 else QsMotion.slow)) }
-    Row(Modifier.fillMaxWidth().height(height + QsSpace.s32), verticalAlignment = Alignment.Bottom) {
+    Row(
+        Modifier.fillMaxWidth().height(height + QsSpace.s32).then(if (onPick == null) Modifier else Modifier
+            .pointerInput(values, picked) { detectTapGestures { o -> pickAt(o.x, size.width, true) } }
+            .pointerInput(values) { detectHorizontalDragGestures { change, _ -> pickAt(change.position.x, size.width, false) } }),
+        verticalAlignment = Alignment.Bottom,
+    ) {
         values.forEachIndexed { i, v ->
-            val hi = i == highlight
+            val hi = i == shownHighlight
             Column(
                 Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = "${spoken[i]}, $v $unit" },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -292,10 +313,13 @@ fun PagesWeekCard(week: List<ReadingStats.Day>) {
     val today = LocalDate.now()
     val total = week.sumOf { it.pages }
     val todayPages = week.firstOrNull { it.date == today }?.pages ?: 0
-    StatsCard("Pages this week", summary = "$total pages this week. Today: $todayPages pages.") {
+    var picked by remember(week.firstOrNull()?.date) { mutableStateOf<Int?>(null) }
+    val pickedDay = picked?.let { week.getOrNull(it) }
+    StatsCard("Pages this week", summary = pickedDay?.let { "${it.date.weekdayFull()}: ${it.pages} pages." } ?: "$total pages this week. Today: $todayPages pages.") {
         BarChart(
             week.map { it.pages }, week.map { it.date.weekdayNarrow() }, week.map { it.date.weekdayFull() }, "pages",
             week.indexOfFirst { it.date == today }.takeIf { it >= 0 }, barRatio = 0.45f,
+            onPick = { picked = it }, picked = picked,
         )
     }
 }
@@ -377,12 +401,13 @@ fun BooksPerMonthCard(counts: List<Int>, year: Int, years: List<Int>, onYear: (I
         if (current != null) add("${monthName(current)}: ${counts[current]} books so far.")
         if (busiest != null && busiest.value > 0) add("Busiest month: ${monthName(busiest.index)}, ${busiest.value} books.")
     }
+    var picked by remember(year) { mutableStateOf<Int?>(null) }
     StatsCard(
         "Books per month",
-        summary = if (parts.isEmpty()) "No finished books in $year yet." else parts.joinToString(" "),
+        summary = picked?.let { "${monthName(it)}: ${counts[it]} books." } ?: if (parts.isEmpty()) "No finished books in $year yet." else parts.joinToString(" "),
         trailing = { PeriodMenu(years.map { it to it.toString() }, year, "Year", onYear) },
     ) {
-        BarChart(counts, (0 until 12).map(::monthLetter), (0 until 12).map(::monthName), "books", current)
+        BarChart(counts, (0 until 12).map(::monthLetter), (0 until 12).map(::monthName), "books", current, onPick = { picked = it }, picked = picked)
     }
 }
 

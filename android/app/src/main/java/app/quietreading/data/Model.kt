@@ -15,7 +15,12 @@ enum class ReadingStatus(val raw: String, val shelfName: String, @param:Drawable
     Reading("reading", "Reading", R.drawable.ic_qs_bookmark),
     ToRead("toRead", "Want to read", R.drawable.ic_qs_heart),
     Read("read", "Finished", R.drawable.ic_qs_check),
-    Stopped("stopped", "Didn’t finish", R.drawable.ic_qs_moon);
+    Stopped("stopped", "Didn’t finish", R.drawable.ic_qs_moon),
+    /**
+     * Owned, but the reader hasn't said where it belongs yet (Add › Scan a bookshelf, Kindle Notebook; Kaja 30 Nov).
+     * Only in Library › All; stats, goals, widgets and Astrid's suggestions leave these books alone.
+     */
+    Unsorted("unsorted", "Not sorted yet", R.drawable.ic_qs_library);
 
     /** Name used on a single book ("Reading now"). */
     val bookLabel: String get() = if (this == Reading) "Reading now" else shelfName

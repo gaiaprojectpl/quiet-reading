@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.animation.togetherWith
+import app.quietreading.feature.plus.PlusRoutes
+import app.quietreading.designsystem.QsMotion
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -116,6 +119,9 @@ fun rememberBooks(): List<Book> {
 
 private enum class Period(val title: String) { Week("Week"), Month("Month"), Year("Year") }
 
+/** Stats tabs (Kaja, 30 Nov, same as iOS): what the year adds up to, the reading rhythm, what you've collected, and your patterns. */
+private enum class StatsTab(val title: String) { Overview("Overview"), Rhythm("Rhythm"), Collection("Collection"), Patterns("Patterns") }
+
 /**
  * Flow 8 / 8b · Stats. Gentle and free: goal ring, weekly rhythm, pages, reading days, books per month,
  * the shelf of spines and stamps. Patterns (moods, pace…) are Plus. Goals are optional and never shame.
@@ -135,7 +141,9 @@ fun StatsScreen(nav: AppNav) {
     val (name, _) = rememberPref(Keys.name, "")
     val plus by app.prefs.flow(Keys.plusUnlocked, false).collectAsState(initial = false)
 
-    var period by rememberSaveable { mutableStateOf(Period.Year) }
+    var tab by rememberSaveable { mutableStateOf(StatsTab.Overview) }
+    // The share card follows the tab: Rhythm shares the week, the others the year.
+    val period = if (tab == StatsTab.Rhythm) Period.Week else Period.Year
     var year by rememberSaveable { mutableStateOf(LocalDate.now().year) }
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     val month = YearMonth.parse(monthText)
@@ -205,42 +213,42 @@ fun StatsScreen(nav: AppNav) {
             }
             return@TabScreen
         }
-        QsSegmented(Period.entries.map { it to it.title }, period) { period = it }
-
-        val gamification: @Composable ColumnScope.() -> Unit = {
-            StampsCard(stamps) { nav.controller.navigate(StatsRoutes.STAMPS) }
-            if (challenge != null) ChallengeCard(challenge, joined) { showJoin = true }
-        }
-        // Kaja, 27 Nov: collecting is the engaging part, so stamps and the seasonal challenge
-        // sit right under the first card in every view.
-        when (period) {
-            Period.Week -> {
-                RhythmCard(stats.thisWeek, weeklyDays) { setWeeklyDays(it) }
-                gamification()
-                PagesWeekCard(stats.thisWeek)
-            }
-            Period.Month -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
-                    NumberTile("${stats.booksFinished(month).size}", "books finished", Modifier.weight(1f))
-                    NumberTile(stats.days(month).sumOf { it.pages }.grouped(), "pages read", Modifier.weight(1f))
+        QsSegmented(StatsTab.entries.map { it to it.title }, tab) { tab = it }
+        val fade = if (QsTheme.reduceMotion) 0 else QsMotion.base
+        androidx.compose.animation.AnimatedContent(tab, transitionSpec = {
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fade)) togetherWith
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(QsMotion.fast))
+        }, label = "statsTab") { t ->
+            Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
+                when (t) {
+                    StatsTab.Overview -> {
+                        // What the year adds up to.
+                        GoalCard(stats.goal(goal, year), year, stats.years, { year = it }) { editingGoal = true }
+                        Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+                            NumberTile("${stats.booksFinished(month).size}", "books finished", Modifier.weight(1f))
+                            NumberTile(stats.days(month).sumOf { it.pages }.grouped(), "pages read", Modifier.weight(1f))
+                        }
+                        BooksPerMonthCard(stats.booksPerMonth(year), year, stats.years) { year = it }
+                        ShelfCard(stats.finished(year), year) { nav.openBook(it.id) }
+                        QsListCard(rows = listOf(
+                            { QsListRow(R.drawable.ic_qs_calendar, "Your $year in books", "Covers, numbers and a card to share") { nav.controller.navigate(StatsRoutes.year(year)) } },
+                        ))
+                    }
+                    StatsTab.Rhythm -> {
+                        // When and how often you read: a beat, never a streak.
+                        RhythmCard(stats.thisWeek, weeklyDays) { setWeeklyDays(it) }
+                        PagesWeekCard(stats.thisWeek)
+                        ReadingDaysCard(stats, month) { monthText = it.toString() }
+                    }
+                    StatsTab.Collection -> {
+                        // Collect, don't compete.
+                        StampsCard(stamps) { nav.controller.navigate(StatsRoutes.STAMPS) }
+                        if (challenge != null) ChallengeCard(challenge, joined) { showJoin = true }
+                    }
+                    StatsTab.Patterns -> PatternsContent(stats) { nav.controller.navigate(PlusRoutes.PLUS) }
                 }
-                gamification()
-                ReadingDaysCard(stats, month) { monthText = it.toString() }
-            }
-            Period.Year -> {
-                GoalCard(stats.goal(goal, year), year, stats.years, { year = it }) { editingGoal = true }
-                gamification()
-                RhythmCard(stats.thisWeek, weeklyDays) { setWeeklyDays(it) }
-                PagesWeekCard(stats.thisWeek)
-                ReadingDaysCard(stats, month) { monthText = it.toString() }
-                BooksPerMonthCard(stats.booksPerMonth(year), year, stats.years) { year = it }
-                ShelfCard(stats.finished(year), year) { nav.openBook(it.id) }
             }
         }
-        QsListCard(rows = listOf(
-            { QsListRow(R.drawable.ic_qs_calendar, "Your $year in books", "Covers, numbers and a card to share") { nav.controller.navigate(StatsRoutes.year(year)) } },
-            { QsListRow(R.drawable.ic_qs_crown, "Patterns", if (plus) "Moods, pace, when you read" else "Moods, pace, when you read · Plus") { nav.controller.navigate(StatsRoutes.PATTERNS) } },
-        ))
     }
 
     if (editingGoal) GoalSheet(goal, stats.finished(stats.currentYear).size, onDismiss = { editingGoal = false }) { new ->

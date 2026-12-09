@@ -1,5 +1,7 @@
 package app.quietreading.feature.settings
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import android.Manifest
 import android.app.Activity
 import android.os.Build
@@ -69,6 +71,7 @@ import java.util.Calendar
 
 object SettingsRoutes {
     const val PROFILE = "settings/profile"
+    const val PROFILE_PHOTO = "settings/profile/photo"
     const val THEME = "settings/theme"
     const val SOURCES = "settings/sources"
     const val ABOUT = "settings/about"
@@ -78,6 +81,7 @@ object SettingsRoutes {
 fun NavGraphBuilder.settingsGraph(nav: AppNav) {
     composable(Routes.SETTINGS) { SettingsScreen(nav) }
     composable(SettingsRoutes.PROFILE) { ProfileEditScreen(onClose = nav::back) }
+    composable(SettingsRoutes.PROFILE_PHOTO) { ProfileEditScreen(onClose = nav::back, startWithPhoto = true) }
     composable(SettingsRoutes.THEME) { ThemePickerScreen(onBack = nav::back) }
     composable(SettingsRoutes.SOURCES) { SourcesScreen(onBack = nav::back, onImport = nav::openImport) }
     composable(SettingsRoutes.ABOUT) { LicencesScreen(onBack = nav::back) }
@@ -153,8 +157,14 @@ fun SettingsScreen(nav: AppNav) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(QsSpace.s4),
         ) {
-            Box(Modifier.clip(CircleShape).pressable(label = "Edit profile photo") { nav.controller.navigate(SettingsRoutes.PROFILE) }) {
-                AvatarView(avatar, name, QsSpace.s80 + QsSpace.s8)
+            // Tap the photo to add or change it; the camera badge says it can be tapped.
+            Box(Modifier.pressable(label = if (avatar == null) "Add a profile photo" else "Change profile photo") {
+                nav.controller.navigate(SettingsRoutes.PROFILE_PHOTO)
+            }, contentAlignment = Alignment.BottomEnd) {
+                Box(Modifier.clip(CircleShape)) { AvatarView(avatar, name, QsSpace.s80 + QsSpace.s8) }
+                Box(Modifier.size(28.dp).background(c.accent, CircleShape).border(2.dp, c.bg, CircleShape), contentAlignment = Alignment.Center) {
+                    QsIcon(R.drawable.ic_qs_camera, tint = c.onAccent, size = QsSize.iconS)
+                }
             }
             Box(Modifier.height(QsSpace.s8))
             Text(name.ifEmpty { "Add your name" }, style = QsTheme.headline(26), color = c.ink, textAlign = TextAlign.Center)
@@ -165,7 +175,6 @@ fun SettingsScreen(nav: AppNav) {
                 kind = QsButtonKind.Outline, size = QsButtonSize.Small)
         }
 
-        val (plusUnlocked, _) = rememberPref(Keys.plusUnlocked, false)
         SettingsSection("Appearance", listOf(
             { QsListRow(R.drawable.ic_qs_palette, "App theme", value = themeName) { nav.controller.navigate(SettingsRoutes.THEME) } },
             { QsListRow(R.drawable.ic_qs_target, "Reading goal", value = if (goal > 0) "$goal books" else "Not set") { editingGoal = true } },
@@ -189,23 +198,32 @@ fun SettingsScreen(nav: AppNav) {
                     if (on) requestOn("recap") else { setMonthlyRecap(false); RecapScheduler.cancel(context) }
                 }
             },
-            {
-                val line = if (lastImport > 0) "$lastImportSource · imported ${DateUtils.getRelativeTimeSpanString(lastImport).toString().lowercase()}"
-                    else "Import from Goodreads or StoryGraph"
-                QsListRow(R.drawable.ic_qs_link, "Sources", subtitle = line) { nav.controller.navigate(SettingsRoutes.SOURCES) }
-            },
         ))
 
         SettingsSection("Quiet Reading Plus", listOf(
             {
-                QsListRow(R.drawable.ic_qs_crown, "Quiet Reading Plus",
-                    subtitle = if (plusUnlocked) "Thank you. Everything is unlocked." else "Three more themes, one payment") {
+                val access = app.quietreading.feature.plus.PlusAccess.get(context)
+                val trial = access.trial
+                val plusLine = when {
+                    access.isPurchased -> "Thank you. Everything is unlocked."
+                    trial is app.quietreading.feature.plus.PlusAccess.Trial.Active ->
+                        if (trial.daysLeft == 1) "Free week · last day" else "Free week · ${trial.daysLeft} days left"
+                    trial == app.quietreading.feature.plus.PlusAccess.Trial.Ended -> "Paused · keep it with one payment"
+                    else -> "Try everything free for 7 days"
+                }
+                QsListRow(R.drawable.ic_qs_crown, "Quiet Reading Plus", subtitle = plusLine) {
                     nav.controller.navigate("plus")
                 }
             },
         ))
 
         SettingsSection("Your data", listOf(
+            // Kaja, 30 Nov: Sources → Import library, under Your data. Opens the import screen directly.
+            {
+                val line = if (lastImport > 0) "$lastImportSource · imported ${DateUtils.getRelativeTimeSpanString(lastImport).toString().lowercase()}"
+                    else "Goodreads, StoryGraph or Kindle"
+                QsListRow(R.drawable.ic_qs_link, "Import library", subtitle = line) { nav.openImport() }
+            },
             { ActionRow(R.drawable.ic_qs_file, "Export my data", "Books and quotes as CSV files") { DataExport.share(context, books) } },
             { ActionRow(R.drawable.ic_qs_trash, "Delete everything on this phone", destructive = true) { confirmDelete = true } },
         ))

@@ -1,5 +1,14 @@
 package app.quietreading.feature.onboarding
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.verticalScroll
+import app.quietreading.designsystem.components.pressable
+import app.quietreading.designsystem.medium
+import kotlinx.coroutines.launch
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,20 +103,99 @@ fun OnboardingTitle(text: String) {
     Text(text, style = QsTheme.headline(30), color = QsTheme.colors.ink, modifier = Modifier.semantics { heading() })
 }
 
-// Step 1 · Landing
+// Step 1 · Intro (onboarding v3, same as iOS LandingView)
+
+private data class IntroPage(@androidx.annotation.DrawableRes val image: Int, val title: String, val body: String, val picture: String)
+
+/** Five short pages before the reader starts. Skip jumps to the last page; the last page starts the app. */
+private val introPages = listOf(
+    IntroPage(R.drawable.onboarding_widget, "Your bookshelf, right on your home screen",
+        "A widget shows the book you’re reading. Update your page with one tap.",
+        "A reading widget with A Court of Thorns and Roses, and The Way of Kings, Dungeon Crawler Carl and The Women up next."),
+    IntroPage(R.drawable.onboarding_shelf, "Photograph your shelf, add it all at once",
+        "Point the camera at the spines, check the list, and add every book to your library in one go.",
+        "A photo of a bookshelf and a card saying 12 new books found, with an Add all to library button."),
+    IntroPage(R.drawable.onboarding_astrid, "Let Astrid help with your next pick",
+        "Tell her what you’re in the mood for. She picks real books and tells you why. Astrid is an AI.",
+        "A chat where a reader asks for something like A Court of Thorns and Roses, and Astrid suggests Throne of Glass."),
+    IntroPage(R.drawable.onboarding_rate, "Track your books and rate them",
+        "Reading, finished or saved for later. Half stars, moods and a note when you finish.",
+        "Books marked Reading, Finished and Want to read, and a rating card with four and a half stars."),
+    IntroPage(R.drawable.onboarding_stats, "Stats and stamps make it more fun",
+        "See your reading year, keep a weekly rhythm and collect stamps. No streaks, rest days are fine.",
+        "A yearly goal ring at 18 of 30 books, reading stamps and a new stamp: Night owl."),
+)
 
 @Composable
 private fun LandingStep(onGetStarted: () -> Unit, onHaveAccount: () -> Unit) {
     val c = QsTheme.colors
-    FlowScreen(null, actions = {
-        QsButton("Get started", onGetStarted)
-        QsButton("I already have an account", onHaveAccount, kind = QsButtonKind.Secondary)
-        Text("Free to use · Plus themes are optional", style = QsType.footnote, color = c.ink2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    }) {
-        QsLogo()
-        CoverFan()
-        Text("Your reading life, quietly on your home screen.", style = QsTheme.headline(30), color = c.ink, modifier = Modifier.semantics { heading() })
-        Text("Add a book with one photo. Update in one tap. No streaks, no noise.", style = QsType.body, color = c.ink2)
+    val pager = androidx.compose.foundation.pager.rememberPagerState { introPages.size }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val reduce = QsTheme.reduceMotion
+    val isLast = pager.currentPage == introPages.lastIndex
+    fun go(i: Int) = scope.launch { if (reduce) pager.scrollToPage(i) else pager.animateScrollToPage(i) }
+    LaunchedEffect(pager.currentPage) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick) }
+
+    Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid).padding(start = QsSpace.s20, end = QsSpace.s8, top = QsSpace.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QsLogo()
+            Box(Modifier.weight(1f))
+            if (!isLast) Box(Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "Skip") { go(introPages.lastIndex) }
+                .padding(horizontal = QsSpace.s12), contentAlignment = Alignment.Center) {
+                Text("Skip", style = QsType.body.medium(), color = c.accentInk)
+            }
+        }
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { i ->
+            val page = introPages[i]
+            Column(
+                Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = QsSpace.s20).padding(top = QsSpace.s16, bottom = QsSpace.s24),
+                verticalArrangement = Arrangement.spacedBy(QsSpace.s16),
+            ) {
+                // Transparent illustration with its own soft glow, so it blends into the page background.
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(page.image), page.picture,
+                    Modifier.fillMaxWidth().aspectRatio(351f / 340f), contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+                Text(page.title, style = QsTheme.headline(30), color = c.ink, modifier = Modifier.semantics { heading() })
+                Text(page.body, style = QsType.body, color = c.ink2)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().background(c.bg).navigationBarsPadding()
+                .padding(horizontal = QsSpace.s20).padding(top = QsSpace.s12, bottom = QsSpace.s24),
+            verticalArrangement = Arrangement.spacedBy(QsSpace.s16),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PageDots(introPages.size, pager.currentPage)
+            Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+                if (isLast) {
+                    QsButton("Get started", onGetStarted)
+                    QsButton("I already have an account", onHaveAccount, kind = QsButtonKind.Secondary)
+                } else {
+                    QsButton("Next", { go(pager.currentPage + 1) })
+                }
+            }
+        }
+    }
+}
+
+/** Page dots (Figma › Onboarding v2): the current page is a short accent bar, the others lineStrong dots. */
+@Composable
+private fun PageDots(count: Int, index: Int) {
+    val c = QsTheme.colors
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = "Page ${index + 1} of $count" },
+        horizontalArrangement = Arrangement.spacedBy(QsSpace.s8),
+    ) {
+        repeat(count) { i ->
+            val w by androidx.compose.animation.core.animateDpAsState(if (i == index) QsSpace.s20 + QsSpace.s2 else QsSpace.s8, label = "dot")
+            Box(Modifier.size(w, QsSpace.s8).background(if (i == index) c.accent else c.lineStrong, CircleShape))
+        }
     }
 }
 
@@ -143,15 +231,16 @@ private fun SourcesStep(onBack: () -> Unit, onImportStarted: () -> Unit, onStart
     }
     var showLink by remember { mutableStateOf(false) }
     if (showLink) GoodreadsLinkSheet(onStarted = onImportStarted, onDismiss = { showLink = false })
+    var showKindle by remember { mutableStateOf(false) }
+    if (showKindle) KindleNotebookScreen(onStarted = onImportStarted, onClose = { showKindle = false })
     FlowScreen(null, onBack = onBack) {
         OnboardingTitle("Bring your books")
         Text("Choose where your reading lives today. You can add more later.", style = QsType.subheadline, color = QsTheme.colors.ink2)
+        // Figma › Flow 1 › Bring your books (33:29, 7 Dec): CSV, Goodreads link, Kindle, Start fresh.
         QsListCard(rows = listOf(
-            { QsListRow(R.drawable.ic_qs_link, "Goodreads profile link", "Reads your shelves · public profiles") { showLink = true } },
-            { QsListRow(R.drawable.ic_qs_file, "Goodreads CSV file", "Full history from a Goodreads export") { picker.launch(CsvTypes) } },
-            { QsListRow(R.drawable.ic_qs_file, "StoryGraph CSV file", "From StoryGraph › Manage account") { picker.launch(CsvTypes) } },
-            { QsListRow(R.drawable.ic_qs_quote, "Kindle highlights", "My Clippings.txt from your Kindle") { picker.launch(CsvTypes) } },
-            { QsListRow(R.drawable.ic_qs_library, "Hardcover account", "Live sync with your API token", onClick = onNotReady) },
+            { QsListRow(R.drawable.ic_qs_file, "Import CSV file", "From Goodreads or StoryGraph") { picker.launch(CsvTypes) } },
+            { QsListRow(R.drawable.ic_qs_link, "Goodreads profile link", "Reads your public shelves") { showLink = true } },
+            { QsListRow(R.drawable.ic_qs_book, "Kindle · one-time sync", "Sign in to Amazon to fetch your books and highlights") { showKindle = true } },
             { QsListRow(R.drawable.ic_qs_plus, "Start fresh", "Add books by photo or search", onClick = onStartFresh) },
         ))
         InfoBanner("We never ask for your Goodreads password.")

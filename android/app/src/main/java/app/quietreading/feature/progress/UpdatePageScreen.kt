@@ -91,9 +91,9 @@ fun UpdatePageScreen(book: Book, onClose: () -> Unit, onFinish: () -> Unit, time
         bookScope.launch {
             val sessionId = library.dao.insert(SessionEntity(bookId = book.id, fromPage = previous.currentPage, toPage = target, minutes = timerMinutes, note = noteText.ifEmpty { null }))
             library.dao.update(updated)
-            // Flow 3 › Step 3 · Saved: "Page 168 saved · About 2 h 50 min left. Lovely." with Undo.
+            // Flow 3 › Step 3 · Saved: "Page 168 saved · About 2 h 50 min left." with Undo.
             val left = Book(updated, book.sessions).minutesLeft()
-            notifier.show(if (audio) "${ReadingTime.duration(target)} saved" else "Page $target saved", (left?.let { ReadingTime.left(it) + ". " } ?: "") + "Lovely.", actionTitle = "Undo") {
+            notifier.show(if (audio) "${ReadingTime.duration(target)} saved" else "Page $target saved", left?.let { ReadingTime.left(it) + "." } ?: "Your widgets are up to date.", actionTitle = "Undo") {
                 bookScope.launch {
                     library.dao.delete(SessionEntity(id = sessionId, bookId = book.id, fromPage = 0, toPage = 0))
                     library.dao.update(previous)

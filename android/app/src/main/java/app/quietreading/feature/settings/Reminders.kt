@@ -55,7 +55,7 @@ object Notifications {
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL_REMINDER, "Daily reminder", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "One gentle reminder a day, at the time you choose"
+            description = "One reminder a day, at the time you choose"
         })
         nm.createNotificationChannel(NotificationChannel(CHANNEL_RECAP, "Monthly recap", NotificationManager.IMPORTANCE_LOW).apply {
             description = "On the 1st, a short look back at your month"
@@ -199,5 +199,7 @@ class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = runAsync(context) { env ->
         if (env.prefs.get(Keys.reminderOn, false)) ReminderScheduler.schedule(context, env.prefs.get(Keys.reminderMinutes, DefaultReminderMinutes))
         if (env.prefs.get(Keys.monthlyRecap, false)) RecapScheduler.schedule(context)
+        val trialStart = env.prefs.get(Keys.plusTrialStart, 0L)
+        if (trialStart > 0 && !env.prefs.get(Keys.plusPurchased, false)) app.quietreading.feature.plus.TrialReminders.schedule(context, trialStart)
     }
 }

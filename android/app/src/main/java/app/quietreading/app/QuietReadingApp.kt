@@ -22,6 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.quietreading.feature.plus.TrialBar
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -162,6 +167,19 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
     }
 
     val app = LocalApp.current
+    // 5.2 › Free week: it ends on time when the app comes back, and "Your free week has ended" shows once.
+    val ctxPlus = LocalContext.current
+    val plusAccess = remember { PlusAccess.get(ctxPlus) }
+    val resumeScope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        resumeScope.launch { if (plusAccess.checkTrialEnded()) controller.navigate(PlusRoutes.PLUS) { launchSingleTop = true } }
+    }
+    // 5.2 › Last 2 days: a small bar on Home, never a pop-up.
+    var trialBarHidden by rememberSaveable { mutableStateOf(false) }
+    val trialDays = (plusAccess.trial as? PlusAccess.Trial.Active)?.daysLeft?.takeIf {
+        it <= 2 && !plusAccess.isPurchased && !trialBarHidden && PlusPreview.theme == null && (route == null || route == Routes.HOME)
+    }
+    val openPlus = { controller.navigate(PlusRoutes.PLUS) { launchSingleTop = true } }
     // Trying on a theme shows it where it matters most: Home.
     LaunchedEffect(PlusPreview.theme) { if (PlusPreview.theme != null) nav.openTab(Routes.HOME) }
     // Reading timer stopped (book page or notification): open the page update with the minutes read.
@@ -188,6 +206,7 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 host(Modifier.weight(1f))
                 PlusPreviewBar(onGetPlus = { controller.navigate(PlusRoutes.PLUS) })
+                if (trialDays != null) TrialBar(trialDays, onKeepPlus = openPlus, onClose = { trialBarHidden = true })
             }
         }
     } else {
@@ -198,6 +217,7 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
                 if (route == null || route in Routes.tabs) CompanionButtonSlot(nav, Modifier.align(Alignment.BottomEnd))
             }
             if (showNav) PlusPreviewBar(onGetPlus = { controller.navigate(PlusRoutes.PLUS) })
+            if (showNav && trialDays != null) TrialBar(trialDays, onKeepPlus = openPlus, onClose = { trialBarHidden = true })
             if (showNav) QsTabBar(tab, select, onAdd = { showAdd = true })
         }
     }
