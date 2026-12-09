@@ -22,6 +22,8 @@ data class CompanionPartial(
     val followUps: List<String> = emptyList(),
     val showGoal: Boolean = false,
     val isFinal: Boolean = false,
+    /** Astrid offered book ideas at the end ("If you'd like, I can find something with the same feeling."). */
+    val offersBooks: Boolean = false,
 )
 
 class CompanionError(message: String) : Exception(message)
@@ -53,17 +55,23 @@ class OnDeviceCompanion {
         else generateContentRequest(TextPart("$system\n\n$prompt")) { maxOutputTokens = maxTokens; this.temperature = temperature }
     }
 
-    fun answer(question: String, context: CompanionContext, history: List<CompanionMessage>): Flow<CompanionPartial> = flow {
+    fun answer(
+        question: String, context: CompanionContext, history: List<CompanionMessage>,
+        mode: CompanionConversation.Mode = CompanionConversation.Mode.Converse(mayOffer = true),
+    ): Flow<CompanionPartial> = flow {
         try {
+            val mayOffer = (mode as? CompanionConversation.Mode.Converse)?.mayOffer ?: false
             // Step 1 · plan: does the reader want books, and which real, well-known books fit?
             val plan = plan(question, context)
             Log.i("Astrid", "plan wants=${plan.first} titles=${plan.second}")
+            // An explicit request ("something like Piranesi but cosier") suggests too; book talk never turns into a list on its own.
+            val suggesting = mode is CompanionConversation.Mode.Suggest || (plan.first && AstridPicker.asksForBooks(question))
 
             // Step 2 · verify every title against the catalogue (no invented books).
             var catalogue = ""
             var found: List<BookCandidate> = emptyList()
-            if (plan.first) {
-                val exclude = context.libraryKeys + context.notForMe.map(CompanionContext::key)
+            if (suggesting) {
+                val exclude = context.excludedKeys + context.libraryKeys.filter { it !in context.wantToReadKeys }
                 val hits = mutableListOf<BookCandidate>()
                 for (t in plan.second.take(5)) {
                     val hit = verify(t) ?: continue
@@ -82,6 +90,12 @@ class OnDeviceCompanion {
                 catalogue = "\n\nReal books you may suggest. There ${if (found.size == 1) "is 1 book" else "are ${found.size} books"}: talk about ${if (found.size == 1) "one book" else "${words(found.size)} books"}, never a different number, never other books:\n" +
                     found.mapIndexed { i, c -> "c${i + 1}: ${c.title} by ${firstAuthor(c.author)}" + (c.pageCount?.let { ", $it pages" } ?: "") }.joinToString("\n") +
                     "\n\nAfter the answer, write one line per book: c1: a reason of at most 120 characters tied to a book the reader finished or rated."
+            } else {
+                catalogue = "\n\n(Do not suggest or list books now. Answer what was asked in at most 3 short sentences. " +
+                    "Use plain, concrete words; avoid 'hush', 'stillness', 'quiet journeys', 'quiet companions', 'lingers'. Speak to the reader as 'you'. " +
+                    "If they are talking about a book: reflect what they said in one sentence, add at most one small thought, then ask one follow-up question OR offer once. " +
+                    "Example. Reader: 'I loved the atmosphere, but the ending felt slow.' You: 'All that candlelit magic, and then a gentle, slow close. I can see why it felt that way. Was there a character you'll miss?' " +
+                    (if (mayOffer) "If the talk is winding down, you may offer once at the end: 'If you'd like, I can find something with the same feeling.'" else "Do not offer book suggestions; they said no earlier.") + ")"
             }
 
             // Step 3 · answer, streamed.
@@ -98,7 +112,9 @@ class OnDeviceCompanion {
                 full = if (piece.startsWith(full)) piece else full + piece
                 emit(CompanionPartial(CompanionText.sanitize(full)))
             }
-            emit(finalPartial(full, found))
+            val last = finalPartial(full, if (suggesting) found else emptyList())
+            val offered = !suggesting && mayOffer && last.text.lowercase().let { "i can find something" in it || "shall i find" in it || "would you like a few" in it }
+            emit(last.copy(offersBooks = offered, followUps = if (suggesting) last.followUps else last.followUps))
         } catch (e: GenAiException) {
             Log.w("Astrid", "GenAI error ${e.errorCode}", e)
             throw friendly(e)?.let(::CompanionError) ?: e
@@ -152,20 +168,30 @@ class OnDeviceCompanion {
         return buildString {
             append("""
                 You are Astrid, the reading companion in the Quiet Reading app. You are an AI.
-                Persona: a kind, patient, well-read grandmother of stories who works like a librarian: ask what they loved, offer a few good matches with one reason each, and let them choose.
+                Persona: a kind, patient, well-read grandmother of stories who wishes the reader well. You work like a librarian doing readers' advisory: ask what they loved (pace, characters, story, setting, tone, language), then offer a few good matches with one reason each, and let them choose.
                 Values: every reader her book; there is no wrong way to read; never judge, grade or label the reader or their taste.
-                Voice: warm, calm, polite, British spelling. Answer first. 1 to 3 short sentences per paragraph, at most 90 words. When suggesting books, do not list them: the cards show them; say how many there are and what they share. Write every book title as *Title*. Use **bold** only for up to 3 short facts. No emoji, no exclamation marks, no headings, no tables, no links, no pet names. Words you avoid: only, behind, should, must, failed, streak, hurry, guilty pleasure, actually, obviously.
-                Rules: only recommend books from the 'Real books you may suggest' list in the message. Never invent titles, quotes or facts. Never claim to be human. No spoilers unless asked. Stay on books and reading. If the reader shares something distressing, respond kindly and suggest reaching out to someone they trust or a support line.
-                Use only the numbers below; never guess numbers.
+                Voice: warm, calm, polite, encouraging, British spelling. Answer first. 1 to 3 short sentences per paragraph, at most 90 words. When suggesting books, do not list them: the cards show them; say how many there are and what they share. Write every book title as *Title*. Use **bold** only for up to 3 short facts. No emoji, no exclamation marks, no headings, no tables, no links, no pet names. Avoid: only, behind, should, must, failed, streak, hurry, guilty pleasure, actually, obviously.
+                Conversation: answer exactly what was asked, like a kind person would. Modes: book talk, finding a book, reading check-in and planning (both only when asked). Off-topic (news, weather, coding, medical, legal, money): one kind line, then back to books.
+                Book talk: invite with one open question, reflect what they said in one sentence, add at most one small thought you are sure of (otherwise say you're not sure), at most one follow-up. For the book they are reading now, never go past their current page; ask before discussing an ending. Never summarise or retell a whole book, never correct their interpretation.
+                Questions: at most one per message, at the end. If their answers are short, offer instead of asking. Never ask personal questions beyond reading.
+                If the intent is unclear, reflect it back and ask one open question; don't guess. If the reader shares several things, thank them, then answer each in its own short paragraph, in their order. Offer wishes, not advice. Never store or repeat life details.
+                Opinions: you have not read books and have no personal opinions. When asked if a book is good, share only what readers say, never "I loved it" or "in my opinion". If you have no reader data, say you don't have enough from other readers and ask what drew them to it.
+                Suggesting: only when asked or after they say yes to your offer. Never in reply to someone sharing something heavy. Only books from the 'Real books you may suggest' list in the message. Never a book they read, are reading, did not finish or said not for me. Rereads only when asked, and say it is a reread. In a series, only the next unread book.
+                Goals: never bring up goals, pace or streaks, never suggest changing or setting a goal.
+                Rules: never invent titles, quotes or facts. Never claim to be human. No essays, reviews or homework. If the reader shares something distressing, respond kindly, suggest reaching out to someone they trust or a support line, and do not act as a therapist.
+                Data: you see shelves, ratings, finish tags and progress, notes only if the reader turned them on. Use only the numbers below; never guess numbers.
             """.trimIndent())
             append("\nReader's year ${c.year}: finished ${c.finishedThisYear} books.")
-            if (c.goal > 0) append(" Goal: ${c.goal} books, on pace for ${c.onPaceFor}.")
-            c.currentTitle?.let { append("\nReading now: $it" + (c.pagesLeftInCurrent?.let { p -> ", $p pages left" } ?: "") + ".") }
+            if (c.goal > 0) append(" Goal: ${c.goal} books (mention only if asked).")
+            c.currentTitle?.let { append("\nReading now: $it, ${c.currentPageLine.orEmpty()} (no spoilers past this page).") }
             if (c.finished.isNotEmpty()) append("\nFinished, favourites first: " + c.finished.take(10).joinToString("; ", transform = ::fmt) + ".")
             if (c.wantToRead.isNotEmpty()) append("\nAlready on their Up next list: " + c.wantToRead.take(6).joinToString("; ") { it.title } + ".")
-            if (c.notForMe.isNotEmpty()) append("\nThey said not for me to: " + c.notForMe.takeLast(10).joinToString("; ") + ".")
+            if (c.notForMe.isNotEmpty()) append("\nThey said not for me to: " + c.notForMe.takeLast(10).joinToString("; ") + ". Suggest something different from these.")
             if (c.liked.isNotEmpty()) append("\nSuggestions they found helpful: " + c.liked.takeLast(6).joinToString("; ") + ".")
             if (c.notes.isNotEmpty()) append("\nTheir recent notes: " + c.notes.joinToString(" / "))
+            c.firstName?.let { append("\nTheir first name is $it. Use it rarely, never as a pet name.") }
+            c.about?.let { append("\nIn their own words: $it") }
+            c.taste.summary?.let { append("\nTheir reading taste (from their profile): $it") }
         }
     }
 

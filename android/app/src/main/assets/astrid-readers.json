@@ -1,0 +1,1385 @@
+{
+ "84charingcrossroad": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [],
+  "rating": 4.3,
+  "ratings_count": 229,
+  "title": "84, Charing Cross Road",
+  "top_moods": [
+   "lighthearted",
+   "funny",
+   "hopeful"
+  ]
+ },
+ "agentlemaninmoscow": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 986,
+  "title": "A Gentleman in Moscow",
+  "top_moods": [
+   "reflective",
+   "hopeful",
+   "emotional"
+  ]
+ },
+ "allsystemsred": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 4.1,
+  "ratings_count": 4626,
+  "title": "All Systems Red",
+  "top_moods": [
+   "adventurous",
+   "funny",
+   "lighthearted"
+  ]
+ },
+ "amancalledove": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.4,
+  "ratings_count": 1605,
+  "title": "A Man Called Ove",
+  "top_moods": [
+   "emotional",
+   "funny",
+   "sad"
+  ]
+ },
+ "andthentherewerenone": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its plot"
+  ],
+  "rating": 4.2,
+  "ratings_count": 2715,
+  "title": "And Then There Were None",
+  "top_moods": [
+   "mysterious",
+   "tense",
+   "dark"
+  ]
+ },
+ "anneofgreengables": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 1029,
+  "title": "Anne of Green Gables",
+  "top_moods": [
+   "lighthearted",
+   "emotional",
+   "funny"
+  ]
+ },
+ "anxiouspeople": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 1284,
+  "title": "Anxious People",
+  "top_moods": [
+   "funny",
+   "emotional",
+   "hopeful"
+  ]
+ },
+ "apsalmforthewildbuilt": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 1233,
+  "title": "A Psalm for the Wild-Built",
+  "top_moods": [
+   "reflective",
+   "hopeful",
+   "inspiring"
+  ]
+ },
+ "atreegrowsinbrooklyn": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 4.2,
+  "ratings_count": 369,
+  "title": "A Tree Grows in Brooklyn",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "hopeful"
+  ]
+ },
+ "awizardofearthsea": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 3.9,
+  "ratings_count": 1793,
+  "title": "A Wizard of Earthsea",
+  "top_moods": [
+   "adventurous",
+   "mysterious",
+   "reflective"
+  ]
+ },
+ "beachread": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.9,
+  "ratings_count": 1392,
+  "title": "Beach Read",
+  "top_moods": [
+   "emotional",
+   "funny",
+   "hopeful"
+  ]
+ },
+ "beforethecoffeegetscold": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.6,
+  "ratings_count": 1486,
+  "title": "Before the Coffee Gets Cold",
+  "top_moods": [
+   "emotional",
+   "reflective",
+   "hopeful"
+  ]
+ },
+ "booklovers": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1479,
+  "title": "Book Lovers",
+  "top_moods": [
+   "emotional",
+   "funny",
+   "lighthearted"
+  ]
+ },
+ "braidingsweetgrass": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": null,
+  "ratings_count": 0,
+  "title": "Braiding Sweetgrass",
+  "top_moods": []
+ },
+ "circe": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 4.2,
+  "ratings_count": 2966,
+  "title": "Circe",
+  "top_moods": [
+   "adventurous",
+   "emotional",
+   "reflective"
+  ]
+ },
+ "coldcomfortfarm": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 3.8,
+  "ratings_count": 99,
+  "title": "Cold Comfort Farm",
+  "top_moods": []
+ },
+ "conveniencestorewoman": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 3.7,
+  "ratings_count": 1305,
+  "title": "Convenience Store Woman",
+  "top_moods": [
+   "reflective",
+   "funny",
+   "lighthearted"
+  ]
+ },
+ "daysatthemorisakibookshop": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": null,
+  "ratings_count": 0,
+  "title": "Days at the Morisaki Bookshop",
+  "top_moods": []
+ },
+ "eleanoroliphantiscompletelyfine": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1253,
+  "title": "Eleanor Oliphant Is Completely Fine",
+  "top_moods": [
+   "emotional",
+   "funny",
+   "hopeful"
+  ]
+ },
+ "flowersforalgernon": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 2606,
+  "title": "Flowers for Algernon",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "reflective"
+  ]
+ },
+ "foster": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 437,
+  "title": "Foster",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "reflective"
+  ]
+ },
+ "gilead": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [],
+  "rating": 3.9,
+  "ratings_count": 232,
+  "title": "Gilead",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "sad"
+  ]
+ },
+ "guardsguards": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 1512,
+  "title": "Guards! Guards!",
+  "top_moods": [
+   "funny",
+   "lighthearted",
+   "adventurous"
+  ]
+ },
+ "hamnet": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "its focus on character"
+  ],
+  "rating": 4.1,
+  "ratings_count": 606,
+  "title": "Hamnet",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "reflective"
+  ]
+ },
+ "hisforhawk": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 3.9,
+  "ratings_count": 184,
+  "title": "H is for Hawk",
+  "top_moods": []
+ },
+ "howlsmovingcastle": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 1363,
+  "title": "Howl's Moving Castle",
+  "top_moods": [
+   "adventurous",
+   "lighthearted",
+   "funny"
+  ]
+ },
+ "janeeyre": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 2063,
+  "title": "Jane Eyre",
+  "top_moods": [
+   "emotional",
+   "mysterious",
+   "reflective"
+  ]
+ },
+ "jonathanstrangemrnorrell": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 4.0,
+  "ratings_count": 1124,
+  "title": "Jonathan Strange & Mr Norrell",
+  "top_moods": [
+   "mysterious",
+   "adventurous",
+   "dark"
+  ]
+ },
+ "klaraandthesun": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.8,
+  "ratings_count": 1490,
+  "title": "Klara and the Sun",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "sad"
+  ]
+ },
+ "legendslattes": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 2261,
+  "title": "Legends & Lattes",
+  "top_moods": [
+   "lighthearted",
+   "relaxing",
+   "hopeful"
+  ]
+ },
+ "lessonsinchemistry": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1440,
+  "title": "Lessons in Chemistry",
+  "top_moods": [
+   "emotional",
+   "inspiring",
+   "funny"
+  ]
+ },
+ "littlewomen": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.9,
+  "ratings_count": 1637,
+  "title": "Little Women",
+  "top_moods": [
+   "emotional",
+   "lighthearted",
+   "hopeful"
+  ]
+ },
+ "magpiemurders": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [],
+  "rating": 3.9,
+  "ratings_count": 450,
+  "title": "Magpie Murders",
+  "top_moods": [
+   "mysterious",
+   "adventurous",
+   "tense"
+  ]
+ },
+ "mebeforeyou": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 895,
+  "title": "Me Before You",
+  "top_moods": [
+   "sad",
+   "emotional",
+   "reflective"
+  ]
+ },
+ "middlemarch": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 4.2,
+  "ratings_count": 255,
+  "title": "Middlemarch",
+  "top_moods": []
+ },
+ "mrsdalloway": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 3.7,
+  "ratings_count": 554,
+  "title": "Mrs Dalloway",
+  "top_moods": [
+   "reflective",
+   "challenging",
+   "emotional"
+  ]
+ },
+ "murderontheorientexpress": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its plot"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1757,
+  "title": "Murder on the Orient Express",
+  "top_moods": [
+   "mysterious",
+   "adventurous",
+   "tense"
+  ]
+ },
+ "neverletmego": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 3.8,
+  "ratings_count": 2000,
+  "title": "Never Let Me Go",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "sad"
+  ]
+ },
+ "normalpeople": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 3.7,
+  "ratings_count": 2053,
+  "title": "Normal People",
+  "top_moods": [
+   "emotional",
+   "reflective",
+   "sad"
+  ]
+ },
+ "northandsouth": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 4.1,
+  "ratings_count": 190,
+  "title": "North and South",
+  "top_moods": []
+ },
+ "ofmiceandmen": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 3.8,
+  "ratings_count": 3512,
+  "title": "Of Mice and Men",
+  "top_moods": [
+   "sad",
+   "emotional",
+   "dark"
+  ]
+ },
+ "pachinko": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 1045,
+  "title": "Pachinko",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "reflective"
+  ]
+ },
+ "persuasion": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 792,
+  "title": "Persuasion",
+  "top_moods": [
+   "emotional",
+   "hopeful",
+   "reflective"
+  ]
+ },
+ "piranesi": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 3515,
+  "title": "Piranesi",
+  "top_moods": [
+   "mysterious",
+   "reflective",
+   "adventurous"
+  ]
+ },
+ "prideandprejudice": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 3723,
+  "title": "Pride and Prejudice",
+  "top_moods": [
+   "lighthearted",
+   "funny",
+   "emotional"
+  ]
+ },
+ "projecthailmary": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.5,
+  "ratings_count": 9486,
+  "title": "Project Hail Mary",
+  "top_moods": [
+   "adventurous",
+   "funny",
+   "hopeful"
+  ]
+ },
+ "quiet": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": null,
+  "ratings_count": 0,
+  "title": "Quiet",
+  "top_moods": []
+ },
+ "rebecca": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 4.2,
+  "ratings_count": 918,
+  "title": "Rebecca",
+  "top_moods": [
+   "mysterious",
+   "dark",
+   "tense"
+  ]
+ },
+ "remarkablybrightcreatures": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 1375,
+  "title": "Remarkably Bright Creatures",
+  "top_moods": [
+   "emotional",
+   "hopeful",
+   "reflective"
+  ]
+ },
+ "smallthingslikethese": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 980,
+  "title": "Small Things Like These",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "sad"
+  ]
+ },
+ "spinningsilver": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.2,
+  "ratings_count": 698,
+  "title": "Spinning Silver",
+  "top_moods": [
+   "adventurous",
+   "mysterious",
+   "dark"
+  ]
+ },
+ "stardust": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 4.0,
+  "ratings_count": 1428,
+  "title": "Stardust",
+  "top_moods": [
+   "adventurous",
+   "lighthearted",
+   "funny"
+  ]
+ },
+ "stationeleven": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 4.1,
+  "ratings_count": 2174,
+  "title": "Station Eleven",
+  "top_moods": [
+   "reflective",
+   "adventurous",
+   "dark"
+  ]
+ },
+ "stoner": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 4.4,
+  "ratings_count": 966,
+  "title": "Stoner",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "sad"
+  ]
+ },
+ "thebearandthenightingale": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 694,
+  "title": "The Bear and the Nightingale",
+  "top_moods": [
+   "adventurous",
+   "mysterious",
+   "dark"
+  ]
+ },
+ "thebookthief": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 2659,
+  "title": "The Book Thief",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "dark"
+  ]
+ },
+ "thecuckooscalling": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 3.9,
+  "ratings_count": 937,
+  "title": "The Cuckoo's Calling",
+  "top_moods": [
+   "mysterious"
+  ]
+ },
+ "theflatshare": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 507,
+  "title": "The Flatshare",
+  "top_moods": [
+   "funny",
+   "lighthearted",
+   "emotional"
+  ]
+ },
+ "thegreatgatsby": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 3.7,
+  "ratings_count": 5585,
+  "title": "The Great Gatsby",
+  "top_moods": [
+   "reflective",
+   "sad",
+   "emotional"
+  ]
+ },
+ "theguernseyliteraryandpotatopeelpiesociety": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 4.1,
+  "ratings_count": 518,
+  "title": "The Guernsey Literary and Potato Peel Pie Society",
+  "top_moods": [
+   "lighthearted",
+   "emotional",
+   "hopeful"
+  ]
+ },
+ "thehitchhikersguidetothegalaxy": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "its plot"
+  ],
+  "rating": 4.3,
+  "ratings_count": 6546,
+  "title": "The Hitchhiker's Guide to the Galaxy",
+  "top_moods": [
+   "funny",
+   "adventurous",
+   "lighthearted"
+  ]
+ },
+ "thehobbit": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 4.8,
+  "ratings_count": 3,
+  "title": "The Hobbit",
+  "top_moods": []
+ },
+ "thehoundofthebaskervilles": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "its plot"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1002,
+  "title": "The Hound of the Baskervilles",
+  "top_moods": [
+   "adventurous",
+   "mysterious",
+   "tense"
+  ]
+ },
+ "thehouseintheceruleansea": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 2359,
+  "title": "The House in the Cerulean Sea",
+  "top_moods": [
+   "hopeful",
+   "emotional",
+   "lighthearted"
+  ]
+ },
+ "thehousekeeperandtheprofessor": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.9,
+  "ratings_count": 278,
+  "title": "The Housekeeper and the Professor",
+  "top_moods": [
+   "emotional",
+   "reflective",
+   "hopeful"
+  ]
+ },
+ "thelefthandofdarkness": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1514,
+  "title": "The Left Hand of Darkness",
+  "top_moods": [
+   "adventurous",
+   "reflective",
+   "emotional"
+  ]
+ },
+ "thelittleparisbookshop": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 3.5,
+  "ratings_count": 83,
+  "title": "The Little Paris Bookshop",
+  "top_moods": []
+ },
+ "thelittleprince": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "its focus on character"
+  ],
+  "rating": 4.2,
+  "ratings_count": 3561,
+  "title": "The Little Prince",
+  "top_moods": [
+   "reflective",
+   "inspiring",
+   "emotional"
+  ]
+ },
+ "thelongwaytoasmallangryplanet": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1855,
+  "title": "The Long Way to a Small, Angry Planet",
+  "top_moods": [
+   "adventurous",
+   "emotional",
+   "lighthearted"
+  ]
+ },
+ "themartian": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 4.4,
+  "ratings_count": 6434,
+  "title": "The Martian",
+  "top_moods": [
+   "adventurous",
+   "funny",
+   "tense"
+  ]
+ },
+ "themidnightlibrary": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.8,
+  "ratings_count": 3763,
+  "title": "The Midnight Library",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "hopeful"
+  ]
+ },
+ "themurderofrogerackroyd": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its plot"
+  ],
+  "rating": 4.2,
+  "ratings_count": 1051,
+  "title": "The Murder of Roger Ackroyd",
+  "top_moods": [
+   "mysterious",
+   "tense",
+   "adventurous"
+  ]
+ },
+ "thenightcircus": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 3.9,
+  "ratings_count": 1863,
+  "title": "The Night Circus",
+  "top_moods": [
+   "mysterious",
+   "adventurous",
+   "emotional"
+  ]
+ },
+ "theoceanattheendofthelane": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters"
+  ],
+  "rating": 4.0,
+  "ratings_count": 2048,
+  "title": "The Ocean at the End of the Lane",
+  "top_moods": [
+   "adventurous",
+   "mysterious",
+   "dark"
+  ]
+ },
+ "theremainsoftheday": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 4.2,
+  "ratings_count": 915,
+  "title": "The Remains of the Day",
+  "top_moods": [
+   "reflective",
+   "emotional",
+   "sad"
+  ]
+ },
+ "therosieproject": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 3.9,
+  "ratings_count": 679,
+  "title": "The Rosie Project",
+  "top_moods": [
+   "funny",
+   "lighthearted",
+   "emotional"
+  ]
+ },
+ "thesaltpath": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 3.8,
+  "ratings_count": 115,
+  "title": "The Salt Path",
+  "top_moods": []
+ },
+ "thesecretgarden": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 1139,
+  "title": "The Secret Garden",
+  "top_moods": [
+   "hopeful",
+   "lighthearted",
+   "inspiring"
+  ]
+ },
+ "thesecrethistory": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "its focus on character"
+  ],
+  "rating": 4.1,
+  "ratings_count": 1848,
+  "title": "The Secret History",
+  "top_moods": [
+   "dark",
+   "mysterious",
+   "tense"
+  ]
+ },
+ "thesongofachilles": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.3,
+  "ratings_count": 3210,
+  "title": "The Song of Achilles",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "adventurous"
+  ]
+ },
+ "thethursdaymurderclub": {
+  "disliked": [
+   "the characters a little thin"
+  ],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "its plot"
+  ],
+  "rating": 3.8,
+  "ratings_count": 1555,
+  "title": "The Thursday Murder Club",
+  "top_moods": [
+   "mysterious",
+   "funny",
+   "lighthearted"
+  ]
+ },
+ "theverysecretsocietyofirregularwitches": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 928,
+  "title": "The Very Secret Society of Irregular Witches",
+  "top_moods": [
+   "lighthearted",
+   "hopeful",
+   "funny"
+  ]
+ },
+ "theyearofmagicalthinking": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [],
+  "rating": 3.9,
+  "ratings_count": 406,
+  "title": "The Year of Magical Thinking",
+  "top_moods": [
+   "emotional",
+   "sad",
+   "reflective"
+  ]
+ },
+ "threemeninaboat": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": 3.8,
+  "ratings_count": 270,
+  "title": "Three Men in a Boat",
+  "top_moods": []
+ },
+ "tomorrowandtomorrowandtomorrow": {
+  "disliked": [
+   "the characters hard to like"
+  ],
+  "enough_data": true,
+  "liked": [
+   "how the characters grow",
+   "its focus on character"
+  ],
+  "rating": 4.1,
+  "ratings_count": 2899,
+  "title": "Tomorrow, and Tomorrow, and Tomorrow",
+  "top_moods": [
+   "emotional",
+   "reflective",
+   "sad"
+  ]
+ },
+ "tuesdayswithmorrie": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": null,
+  "ratings_count": 0,
+  "title": "Tuesdays with Morrie",
+  "top_moods": []
+ },
+ "underthewhisperingdoor": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.1,
+  "ratings_count": 795,
+  "title": "Under the Whispering Door",
+  "top_moods": [
+   "emotional",
+   "reflective",
+   "hopeful"
+  ]
+ },
+ "uprooted": {
+  "disliked": [],
+  "enough_data": true,
+  "liked": [
+   "the characters",
+   "how the characters grow"
+  ],
+  "rating": 4.0,
+  "ratings_count": 1065,
+  "title": "Uprooted",
+  "top_moods": [
+   "adventurous",
+   "mysterious",
+   "dark"
+  ]
+ },
+ "wintering": {
+  "disliked": [],
+  "enough_data": false,
+  "liked": [],
+  "rating": null,
+  "ratings_count": 0,
+  "title": "Wintering",
+  "top_moods": []
+ }
+}

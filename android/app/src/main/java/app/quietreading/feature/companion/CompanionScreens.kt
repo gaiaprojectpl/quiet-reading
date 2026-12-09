@@ -235,7 +235,15 @@ private fun CompanionChat(nav: AppNav, store: CompanionStore) {
 
     LaunchedEffect(Unit) {
         store.refreshAvailability()
+        // First chat: a few questions about what they like (skippable, asked once).
+        if (store.pendingPrompt == null) store.startGettingToKnow()
         store.pendingPrompt?.let { store.pendingPrompt = null; ask(it) }
+    }
+    // A typed "yes" to her one card: save it, then her short thank-you.
+    LaunchedEffect(store.pendingAdd) {
+        val (pick, m) = store.pendingAdd ?: return@LaunchedEffect
+        add(pick, m)
+        store.confirmAdd(pick.title)
     }
     val lastText = store.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(store.messages.size, store.phase, lastText) {
@@ -599,8 +607,11 @@ fun CompanionSettingsScreen(nav: AppNav) {
     val store = rememberCompanion()
     var confirmDelete by remember { mutableStateOf(false) }
     var showSees by remember { mutableStateOf(false) }
+    var showRemembers by remember { mutableStateOf(false) }
     var historyMenu by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { store.refreshAvailability() }
+    val prefs = LocalApp.current.prefs
+    var tasteFilled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { store.refreshAvailability(); tasteFilled = !app.quietreading.data.ReadingTaste.load(prefs).isEmpty }
     FlowScreen("Astrid & privacy", onBack = nav::back) {
         val shape = RoundedCornerShape(QsTheme.shapes.card)
         Column(Modifier.fillMaxWidth().background(c.surface, shape).border(QsSize.stroke, c.line, shape).padding(horizontal = QsSpace.s16, vertical = QsSpace.s4)) {
@@ -609,9 +620,13 @@ fun CompanionSettingsScreen(nav: AppNav) {
             SwitchRow("On-device only", "Private and offline with Gemini Nano. Cloud answers for other phones come later.", true, enabled = false) {}
             HorizontalDivider(thickness = QsSize.stroke, color = c.line)
             SwitchRow("Include my notes", "Lets Astrid talk about what you wrote", store.includeNotes, enabled = store.isEnabled, onChange = store::changeIncludeNotes)
+            HorizontalDivider(thickness = QsSize.stroke, color = c.line)
+            SwitchRow("Include my profile", "Your first name and “About me”, so answers feel more personal", store.includeProfile,
+                enabled = store.isEnabled, onChange = store::changeIncludeProfile)
         }
         QsListCard(rows = listOf(
             { QsListRow(R.drawable.ic_qs_info, "What Astrid sees") { showSees = true } },
+            { QsListRow(R.drawable.ic_qs_book, "Books you said weren’t for you") { showRemembers = true } },
             {
                 Box {
                     QsListRow(R.drawable.ic_qs_calendar, "Chat history", subtitle = when (store.historyDays) { 0 -> "Not kept"; 7 -> "Keep for 7 days"; else -> "Keep for 30 days" }) { historyMenu = true }
@@ -660,12 +675,44 @@ fun CompanionSettingsScreen(nav: AppNav) {
             Text("What Astrid sees", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
             Text("It can see", style = QsType.subheadline.semibold(), color = c.ink)
             (listOf("Titles, authors, ratings and moods of your books", "Your shelves, reading progress and goal") +
-                (if (store.includeNotes) listOf("Your reading notes (you turned this on)") else emptyList()))
+                (if (store.includeNotes) listOf("Your reading notes (you turned this on)") else emptyList()) +
+                (if (store.includeProfile) listOf("Your first name and “About me” (you turned this on)") else emptyList()) +
+                (if (tasteFilled) listOf("Your reading taste from your profile (genres, favourites, not for you, places and films)") else emptyList()))
                 .forEach { Text("•  $it", style = QsType.subheadline, color = c.ink) }
             Text("It never sees", style = QsType.subheadline.semibold(), color = c.ink)
-            (listOf("Your name, email, photo or location") + (if (store.includeNotes) emptyList() else listOf("Your notes")))
+            (listOf(if (store.includeProfile) "Your email, photo or location" else "Your name, email, photo or location") +
+                (if (store.includeNotes) emptyList() else listOf("Your notes")))
                 .forEach { Text("•  $it", style = QsType.subheadline, color = c.ink) }
+            // The same switch here, so the reader can decide while reading the list.
+            SwitchRow("Astrid sees my profile", "First name and “About me” only", store.includeProfile, enabled = store.isEnabled,
+                onChange = store::changeIncludeProfile)
             Text("Everything runs on your phone. To find book ideas, only a short search like “cosy fantasy” goes to Google Books and Open Library.", style = QsType.footnote, color = c.ink2)
+        }
+    }
+    if (showRemembers) {
+        // Persona v0.4 · "Do you remember our chats?" → "You can see and clear that in Settings › Astrid."
+        QsSheet({ showRemembers = false }) {
+            Text("Books you said weren’t for you", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
+            Text("Astrid won’t suggest these again. She doesn’t keep anything else from your chats.", style = QsType.subheadline, color = c.ink2)
+            val titles = store.notForMe.toSet().sorted()
+            if (titles.isEmpty()) Text("Nothing here yet.", style = QsType.subheadline, color = c.ink2, modifier = Modifier.padding(vertical = QsSpace.s8))
+            else {
+                Column {
+                    titles.forEach { t ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(t, style = QsType.body, color = c.ink, modifier = Modifier.weight(1f))
+                            Box(
+                                Modifier.heightIn(min = QsSize.touchAndroid).pressable(label = "Forget $t") { store.forget(t) }.padding(horizontal = QsSpace.s8),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("Forget", style = QsType.subheadline.medium(), color = c.accentInk) }
+                        }
+                        HorizontalDivider(thickness = QsSize.stroke, color = c.line)
+                    }
+                }
+                app.quietreading.designsystem.components.QsButton("Forget all", { store.forget(null) },
+                    kind = app.quietreading.designsystem.components.QsButtonKind.Outline,
+                    size = app.quietreading.designsystem.components.QsButtonSize.Small)
+            }
         }
     }
 }

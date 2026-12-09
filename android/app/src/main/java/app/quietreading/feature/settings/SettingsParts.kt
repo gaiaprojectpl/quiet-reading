@@ -179,6 +179,8 @@ fun QsTextField(
     error: Boolean = false,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     singleLine: Boolean = true,
+    /** Example text while the field is empty (not read out: the label is). */
+    placeholder: String? = null,
 ) {
     val c = QsTheme.colors
     var focused by remember { mutableStateOf(false) }
@@ -204,7 +206,11 @@ fun QsTextField(
                     horizontalArrangement = Arrangement.spacedBy(QsSpace.s2),
                 ) {
                     if (prefix != null) Text(prefix, style = QsType.body, color = c.ink2)
-                    Box(Modifier.weight(1f)) { inner() }
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty() && placeholder != null) Text(placeholder, style = QsType.body, color = c.ink2,
+                            modifier = Modifier.clearAndSetSemantics {})
+                        inner()
+                    }
                     if (suffix != null) Text(suffix, style = QsType.body, color = c.ink2)
                 }
             },
