@@ -35,6 +35,7 @@ enum class AddMode(val route: String) {
 
 fun NavGraphBuilder.addGraph(nav: AppNav) {
     composable(Routes.ADD) { entry -> AddFlowScreen(AddMode.of(entry.arguments?.getString("mode")), nav) }
+    composable(SHELF_SCAN_ROUTE) { ShelfScanScreen(nav) }
 }
 
 /**
@@ -65,6 +66,7 @@ fun AddSheet(nav: AppNav, onDismiss: () -> Unit) {
                 { QsListRow(R.drawable.ic_qs_camera, "Photograph the cover", subtitle = "Read on your phone, nothing uploaded") { choose { nav.openAdd(AddMode.Cover.route) } } },
                 { QsListRow(R.drawable.ic_qs_barcode, "Scan the barcode") { choose { nav.openAdd(AddMode.Barcode.route) } } },
                 { QsListRow(R.drawable.ic_qs_search, "Search by title or author") { choose { nav.openAdd(AddMode.Type.route) } } },
+                { QsListRow(R.drawable.ic_qs_scan, "Scan a bookshelf", subtitle = "Many books from one photo") { choose { nav.controller.navigate(SHELF_SCAN_ROUTE) } } },
             ))
             QsListCard(rows = listOf(
                 { QsListRow(R.drawable.ic_qs_file, "Import a library", subtitle = "From Goodreads or StoryGraph") { choose { nav.openImport() } } },
