@@ -313,7 +313,7 @@ private struct EmptyShelf: View {
         case .reading: "Books you’re reading show up here. Pick one from Want to read when you’re ready."
         case .toRead: "Books you’d like to read one day land here."
         case .read: "Finished books gather here, one by one."
-        case .stopped: "Books you stop reading land here. No judgement, just a quiet shelf."
+        case .stopped: "Books you stop reading land here. No judgement."
         case .unsorted: "Every book you own shows up here."
         }
     }

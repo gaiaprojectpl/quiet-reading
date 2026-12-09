@@ -619,7 +619,7 @@ private struct ReminderSheet: View {
         VStack(alignment: .leading, spacing: Space.s16) {
             Text("Daily reminder").font(theme.headline(24, relativeTo: .title2)).foregroundStyle(theme.palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("One gentle reminder at the time you choose. Never more than once a day.")
+            Text("One reminder at the time you choose. Never more than once a day.")
                 .font(.subheadline).foregroundStyle(theme.palette.ink2)
             DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel)

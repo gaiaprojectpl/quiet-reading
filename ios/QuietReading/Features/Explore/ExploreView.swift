@@ -210,7 +210,7 @@ struct ExploreView: View {
         var seen = Set<String>()
         return shelves.map { shelf in
             var s = shelf
-            s.books = shelf.books.filter { seen.insert(ExploreAdder.key(title: $0.title, author: $0.author)).inserted }
+            s.books = Array(shelf.books.filter { seen.insert(ExploreAdder.key(title: $0.title, author: $0.author)).inserted }.prefix(12))
             return s
         }
     }
@@ -336,7 +336,8 @@ struct ExploreView: View {
                         switch s.id {
                         case "trending": books = try await ExploreCatalog.trending(excluding: keys)
                         // Popular lately: what readers open most this month, from any year (no "since 2000" limit).
-                        case "popular": books = try await ExploreCatalog.trending("monthly", excluding: keys)
+                        // The month's list starts much like the week's, so it fetches more and the page keeps the ones not on Trending.
+                        case "popular": books = try await ExploreCatalog.trending("monthly", excluding: keys, count: 30)
                         case "because":
                             let found = await ExploreCatalog.genres(title: recentTitle ?? "", author: recentAuthor ?? "")
                             guard let g = found.genres.first(where: { $0 != .classics && $0 != .nonFiction }) else { return (s.id, .success([]), nil) }

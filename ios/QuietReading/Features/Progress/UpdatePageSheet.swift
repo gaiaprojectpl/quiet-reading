@@ -280,8 +280,8 @@ struct UpdatePageSheet: View {
         try? context.save()
         dismiss()
 
-        // Flow 3 › Step 3 · Saved: "Page 168 saved · About 2 h 50 min left. Lovely." with Undo.
-        let message = book.minutesLeft().map { ReadingTime.left($0) + ". " + String(localized: "Lovely.") } ?? String(localized: "Lovely.")
+        // Flow 3 › Step 3 · Saved: "Page 168 saved · About 2 h 50 min left." with Undo.
+        let message = book.minutesLeft().map { ReadingTime.left($0) + "." } ?? String(localized: "Your widgets are up to date.")
         let book = book
         let context = context
         notifications.show(book.isAudio ? String(localized: "\(ReadingTime.duration(target)) saved") : String(localized: "Page \(target) saved"), message: message, actionTitle: String(localized: "Undo")) {

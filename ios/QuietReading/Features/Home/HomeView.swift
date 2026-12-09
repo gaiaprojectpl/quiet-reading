@@ -121,7 +121,7 @@ struct HomeView: View {
                 switch UserDefaults.standard.string(forKey: "qsOpen") {
                 case "update": updating = current
                 case "finish": finishing = current
-                case "saved": debugNotifications.show("Page \(current.currentPage) saved", message: "About 2 h 50 min left. Lovely.", actionTitle: "Undo") {}
+                case "saved": debugNotifications.show("Page \(current.currentPage) saved", message: "About 2 h 50 min left.", actionTitle: "Undo") {}
                 case "whatnext": debugWhatNext = true
                 default: break
                 }

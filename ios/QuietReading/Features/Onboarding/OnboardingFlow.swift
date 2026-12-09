@@ -197,7 +197,7 @@ struct LandingView: View {
              body: "Reading, finished or saved for later. Half stars, moods and a note when you finish.",
              picture: "Books marked Reading, Finished and Want to read, and a rating card with four and a half stars."),
         Page(id: 4, image: "onboarding.stats", title: "Stats and stamps make it more fun",
-             body: "See your reading year, keep a gentle rhythm and collect stamps. No streaks, rest days are fine.",
+             body: "See your reading year, keep a weekly rhythm and collect stamps. No streaks, rest days are fine.",
              picture: "A yearly goal ring at 18 of 30 books, reading stamps and a new stamp: Night owl."),
     ]
 

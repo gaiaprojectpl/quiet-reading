@@ -118,10 +118,11 @@ final class CompanionStore {
 
     private func answerTaste(_ answer: String) {
         let l = answer.lowercased()
-        let skipped = ["skip", "not now", "no thanks", "no thank you", "maybe later", "pass", "next"].contains { l.contains($0) }
-            || CompanionConversation.classify(answer) == .no
-        let d = UserDefaults.standard
         let step = tasteStep ?? 0
+        // "No sad endings" answers the "rather not read" question; it isn't a "no" to the question.
+        let skipped = ["skip", "not now", "no thanks", "no thank you", "maybe later", "pass", "next"].contains { l.contains($0) }
+            || (step != 3 && CompanionConversation.classify(answer) == .no)
+        let d = UserDefaults.standard
         if step == 0 && skipped {
             tasteStep = nil
             reply(String(localized: "Of course. You can tell me any time, or add it in your profile. Where shall we start?"))

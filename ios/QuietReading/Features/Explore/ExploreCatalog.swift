@@ -337,7 +337,8 @@ nonisolated enum ExploreCatalog {
     static func genres(title: String, author: String) async -> (genres: [ExploreGenre], year: Int?) {
         var c = URLComponents(string: "https://openlibrary.org/search.json")!
         c.queryItems = [
-            .init(name: "q", value: "title:(\(title.replacingOccurrences(of: ":", with: " "))) author:(\(author.components(separatedBy: ",").first ?? author))"),
+            // Surname only: "TJ Klune" and "T. J. Klune" are the same author.
+            .init(name: "q", value: "title:(\(title.replacingOccurrences(of: ":", with: " "))) author:(\((author.components(separatedBy: ",").first ?? author).split(separator: " ").last.map(String.init) ?? author))"),
             .init(name: "fields", value: fields), .init(name: "limit", value: "1"),
         ]
         guard let first = try? await docs(c.url!).first else { return ([], nil) }

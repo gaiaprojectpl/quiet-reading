@@ -256,10 +256,14 @@ struct ShelfScanFlow: View {
             for b in added { context.delete(b) }
             try? context.save()
         }
-        // Covers arrive quietly in the background.
+        // Covers arrive in the background: the one shown in the list (the English edition) first,
+        // since the ISBN can belong to another language's edition.
         for (b, f) in zip(added, adding) {
             Task {
-                if let data = await BookSearch.coverData(isbn: f.isbn, fallbackURL: f.coverURL) {
+                var data: Data? = nil
+                if let url = f.coverURL { data = await BookSearch.download(url) }
+                if data == nil { data = await BookSearch.coverData(isbn: f.isbn, fallbackURL: f.coverURL) }
+                if let data {
                     b.coverData = data
                     try? context.save()
                 }
