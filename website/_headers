@@ -1,0 +1,4 @@
+# Cloudflare Pages: browsers check for a new version on every visit, so changes show up straight away.
+# Unchanged files are not downloaded again (the browser only asks "has it changed?").
+/*
+  Cache-Control: public, max-age=0, must-revalidate

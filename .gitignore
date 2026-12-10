@@ -36,3 +36,4 @@ __pycache__/
 
 # Keys copied into the iOS app on this computer only (tools/make_secrets.py)
 ios/QuietReading/Secrets.plist
+.wrangler/
