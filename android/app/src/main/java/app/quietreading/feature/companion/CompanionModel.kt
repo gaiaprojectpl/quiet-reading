@@ -243,6 +243,8 @@ object CompanionText {
     private val internal = Regex("^(c\\d+\\s*[:|\\-]|picks|followups|follow-ups|follow ups|follow:|showgoal|reasons?:)", RegexOption.IGNORE_CASE)
 
     fun sanitize(s: String): String {
+        // Astrid never swears or says anything explicit: such a reply is replaced (CompanionSafety).
+        if (CompanionSafety.isUnsafe(s)) return CompanionSafety.fallbackLine
         val lines = mutableListOf<String>()
         for (raw in s.split("\n")) {
             var l = raw

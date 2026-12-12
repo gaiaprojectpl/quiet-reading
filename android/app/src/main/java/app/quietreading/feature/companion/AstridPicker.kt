@@ -27,6 +27,8 @@ object CompanionConversation {
         /** v0.4: "I wanted to tell you something" (reflect, one open question), "Do you remember our chats?", something heavy,
          *  homework, off-topic, several things at once / life news, "Is it good?". */
         data object Unclear : Intent; data object Memory : Intent; data object Heavy : Intent; data object Homework : Intent; data object OffTopic : Intent
+        /** Abuse towards her or a request for sexual chat (CompanionSafety): a kind, firm line, no model. */
+        data object Boundary : Intent
         data class Topics(val topics: List<Topic>) : Intent
         /** "Is *Rebecca* any good?": the title, or null for "it" (the book in talk). */
         data class Opinion(val title: String?) : Intent
@@ -58,6 +60,8 @@ object CompanionConversation {
         fun has(vararg w: String) = w.any { q.contains(" $it ") }
         val words = q.trim().split(" ").size
         val short = words <= 4
+        // A line crossed (insults, sexual chat): kind and firm, before anything else.
+        if (CompanionSafety.crossesLine(question)) return Intent.Boundary
         val asks = AstridPicker.asksForBooks(question)
 
         // Something heavy first: kindness and real support, never book cards (T24).
@@ -193,6 +197,7 @@ object CompanionConversation {
                 val book = c.finished.firstOrNull()?.let { "what you liked in *${it.title}*" } ?: "the book with you"
                 say("I can’t write that for you, but I’d be glad to talk about $book, or find books with the same feeling.")
             }
+            Intent.Boundary -> say(CompanionSafety.boundaryLine)
             Intent.OffTopic -> say("I’m afraid I only know about books. If it rains, though, I’d be glad to find you something cosy to read.")
             is Intent.Topics -> topicsReply(intent.topics)
             Intent.ChangeGoal -> say("I can’t change goals for you yet, but you can do it in Stats › Goal whenever you like.", listOf("Open my stats"))

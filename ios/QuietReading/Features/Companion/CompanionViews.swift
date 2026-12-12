@@ -178,7 +178,7 @@ struct CompanionChatView: View {
                     theme.palette.line.frame(height: Size.stroke)
                     conversation
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if companion.isGuided { guidedFooter } else { composer } }
             }
         }
         .background(theme.backdrop.ignoresSafeArea())
@@ -267,6 +267,10 @@ struct CompanionChatView: View {
                     if !connectivity.isOnline {
                         InfoBanner(message: "I can’t reach the library just now, so new book ideas will wait. I can still chat about your reading.")
                     }
+                    // Guided Astrid (no on-device AI here): say why, kindly, once at the top.
+                    if companion.isGuided {
+                        InfoBanner(message: LocalizedStringKey(GuidedAstrid.note(companion.availability)))
+                    }
                     intro
                     if companion.messages.isEmpty { starters }
                     ForEach(companion.messages) { m in
@@ -325,7 +329,8 @@ struct CompanionChatView: View {
 
     private var starters: some View {
         let favourite = books.filter { $0.status == .read }.max { ($0.stars ?? 0) < ($1.stars ?? 0) }?.title ?? "Piranesi"
-        let items = [String(localized: "Find my next book"),
+        let items = companion.isGuided ? GuidedAstrid.mainChoices
+                  : [String(localized: "Find my next book"),
                      String(localized: "Something like \(favourite), but cosier"),
                      String(localized: "How is my reading goal going?"),
                      String(localized: "Plan reads for my holiday")]
@@ -448,6 +453,28 @@ struct CompanionChatView: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? [.isSelected] : [])
         .sensoryFeedback(.selection, trigger: active)
+    }
+
+    /// Guided Astrid: no text box; the reader answers with the choices under her last message.
+    /// When her last message has none (an older chat), the main choices show here.
+    private var guidedFooter: some View {
+        let latest = companion.messages.last(where: { $0.role == .companion })
+        let needsChoices = !companion.messages.isEmpty && (latest?.followUps.isEmpty ?? true) && companion.phase == .idle
+        return VStack(spacing: Space.s8) {
+            if needsChoices {
+                FlowLayout(spacing: Space.s8) {
+                    ForEach(GuidedAstrid.mainChoices, id: \.self) { c in QsChip(title: c) { followUp(c) } }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text("AI · tap a choice · stays on your iPhone")
+                .font(.caption2.weight(.medium)).foregroundStyle(theme.palette.ink2)
+                .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, Space.s16)
+        .padding(.top, Space.s8)
+        .padding(.bottom, Space.s8)
+        .background(theme.palette.bg)
     }
 
     private var composer: some View {

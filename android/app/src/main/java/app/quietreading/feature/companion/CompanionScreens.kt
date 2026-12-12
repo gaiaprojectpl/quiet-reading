@@ -290,7 +290,7 @@ private fun CompanionChat(nav: AppNav, store: CompanionStore) {
                     else "Hello, I’m Astrid, your reading companion. I’m an AI, and I can only see your **shelves, ratings and finish tags**. I’d love to help you find your next good story. Where shall we start?"
                 CompanionMessageRow(text, { bookFor(it) != null }) { t -> bookFor(t)?.let { nav.openBook(it.id) } }
             }
-            if (store.messages.isEmpty()) item("starters") { Starters(books, ::ask) }
+            if (store.messages.isEmpty()) item("starters") { Starters(books, store.isGuided, ::ask) }
             items(store.messages, key = { it.id }) { m ->
                 Box(Modifier.animateItem()) {
                     if (m.role == CompanionMessage.Role.Me) MyMessage(m) { store.retry(m, books, goal) }
@@ -312,7 +312,8 @@ private fun CompanionChat(nav: AppNav, store: CompanionStore) {
             if (store.phase == CompanionStore.Phase.Thinking) item("thinking") { ThinkingIndicator(onStop = store::stop) }
         }
 
-        Composer(draft, { draft = it }, store, dictation) {
+        if (store.isGuided) GuidedFooter(store, ::ask)
+        else Composer(draft, { draft = it }, store, dictation) {
             dictation.stop()
             val text = draft
             draft = ""
@@ -336,6 +337,25 @@ private fun CompanionChat(nav: AppNav, store: CompanionStore) {
     }
 }
 
+/**
+ * Guided Astrid: no text box; the reader answers with the choices under her last message.
+ * When her last message has none (an older chat), the main choices show here.
+ */
+@Composable
+private fun GuidedFooter(store: CompanionStore, ask: (String) -> Unit) {
+    val c = QsTheme.colors
+    val latest = store.messages.lastOrNull { it.role == CompanionMessage.Role.Companion }
+    val needsChoices = store.messages.isNotEmpty() && latest?.followUps.isNullOrEmpty() && store.phase == CompanionStore.Phase.Idle
+    Column(Modifier.fillMaxWidth().background(c.bg).navigationBarsPadding().padding(horizontal = QsSpace.s16, vertical = QsSpace.s8),
+        verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+        if (needsChoices) app.quietreading.designsystem.components.ChipFlow {
+            GuidedAstrid.mainChoices.forEach { ch -> app.quietreading.designsystem.components.QsChip(ch) { ask(ch) } }
+        }
+        Text("AI · tap a choice · stays on your phone", style = QsType.caption2.semibold(), color = c.ink2,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
 /** Gemini Nano status: download offer with progress, or a calm "can't run here" line. */
 @Composable
 private fun ReadinessBanner(store: CompanionStore) {
@@ -345,7 +365,7 @@ private fun ReadinessBanner(store: CompanionStore) {
             val shape = RoundedCornerShape(QsTheme.shapes.card)
             Column(Modifier.fillMaxWidth().background(c.aiSoft, shape).padding(QsSpace.s16), verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
                 Text("Astrid needs a one-time download", style = QsType.subheadline.semibold(), color = c.ink)
-                Text("To talk about books, Gemini Nano is downloaded to your phone once. Your goal and reading numbers work already.", style = QsType.subheadline, color = c.ink)
+                Text("For the full chat, Gemini Nano is downloaded to your phone once. Until then, Astrid works with choices.", style = QsType.subheadline, color = c.ink)
                 val d = store.download
                 if (d != null) {
                     val (done, total) = d
@@ -356,16 +376,17 @@ private fun ReadinessBanner(store: CompanionStore) {
                 }
             }
         }
-        Availability.Unavailable -> InfoBanner("Astrid can’t talk about books on this phone yet: it needs Gemini Nano. She can still tell you how your reading year is going.")
+        // Guided Astrid: kindly say why she works with choices here.
+        Availability.Unavailable -> InfoBanner(GuidedAstrid.note(store.availability))
         else -> Unit
     }
 }
 
 @Composable
-private fun Starters(books: List<Book>, ask: (String) -> Unit) {
+private fun Starters(books: List<Book>, guided: Boolean, ask: (String) -> Unit) {
     val c = QsTheme.colors
     val favourite = books.filter { it.status == ReadingStatus.Read }.maxByOrNull { it.stars ?: 0.0 }?.title ?: "Piranesi"
-    val items = listOf("Find my next book", "Something like $favourite, but cosier", "How is my reading goal going?", "Plan reads for my holiday")
+    val items = if (guided) GuidedAstrid.mainChoices else listOf("Find my next book", "Something like $favourite, but cosier", "How is my reading goal going?", "Plan reads for my holiday")
     Column(Modifier.padding(start = QsSpace.s40), verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
         items.forEach { s ->
             val shape = RoundedCornerShape(QsTheme.shapes.field)

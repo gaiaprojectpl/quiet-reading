@@ -144,6 +144,7 @@ class CompanionStore private constructor(context: Context) {
         val question = text.trim()
         if (question.isEmpty() || phase != Phase.Idle) return
         messages += CompanionMessage(CompanionMessage.Role.Me, question)
+        if (isGuided) { tasteStep = null; runGuided(question, books, goal); return }
         if (tasteStep != null) { answerTaste(question); return }
         // "Yes" to adding her one card ("Would you like to add it to your Want to read?").
         val last = messages.dropLast(1).lastOrNull()
@@ -170,7 +171,8 @@ class CompanionStore private constructor(context: Context) {
     /** First chat, nothing known yet: ask once, gently, and let the reader skip. */
     fun startGettingToKnow() {
         scope.launch {
-            if (messages.isNotEmpty() || prefs.get(app.quietreading.data.ReadingTaste.askedKey, false)) return@launch
+            // Guided Astrid can't take typed answers, so the questions wait for a phone with Gemini Nano.
+            if (isGuided || messages.isNotEmpty() || prefs.get(app.quietreading.data.ReadingTaste.askedKey, false)) return@launch
             if (!app.quietreading.data.ReadingTaste.load(prefs).isEmpty) return@launch
             prefs.set(app.quietreading.data.ReadingTaste.askedKey, true)
             tasteStep = 0
@@ -190,6 +192,8 @@ class CompanionStore private constructor(context: Context) {
         fun reply(text: String, follow: List<String> = emptyList()) {
             messages += CompanionMessage(CompanionMessage.Role.Companion, text, followUps = follow); save()
         }
+        // An insult or sexual message is never saved as a taste answer; the question stays open.
+        if (CompanionSafety.crossesLine(answer)) { reply(CompanionSafety.boundaryLine); return }
         if (step == 0 && skipped) {
             tasteStep = null
             reply("Of course. You can tell me any time, or add it in your profile. Where shall we start?")
@@ -242,6 +246,32 @@ class CompanionStore private constructor(context: Context) {
         val last = messages.lastIndex
         if (last >= 0 && messages[last].status == CompanionMessage.Status.Streaming) messages[last] = messages[last].copy(status = CompanionMessage.Status.Done)
         phase = Phase.Idle
+    }
+
+    /** Guided Astrid: no Gemini Nano here (or it's still downloading), so she works with tap choices. */
+    val isGuided: Boolean get() = availability != Availability.Available && availability != Availability.Checking
+
+    /** The last shelf request in guided mode, so "More like these" builds on it. */
+    private var guidedRequest: AstridPicker.Request? = null
+
+    /** Guided Astrid: one tap, one answer from [GuidedAstrid] (no model). */
+    private fun runGuided(choice: String, books: List<Book>, goal: Int) {
+        phase = Phase.Thinking
+        task = scope.launch {
+            try {
+                val taste = app.quietreading.data.ReadingTaste.load(prefs)
+                val context = withContext(Dispatchers.Default) {
+                    CompanionContext(books, goal, false, notForMe, emptyList(), taste, null, null, appContext)
+                }
+                delay(400)
+                val (message, request) = GuidedAstrid.answer(choice, context, guidedRequest, appContext)
+                if (request != null) guidedRequest = request
+                messages += message
+            } finally {
+                phase = Phase.Idle
+                save()
+            }
+        }
     }
 
     private fun run(question: String, books: List<Book>, goal: Int) {

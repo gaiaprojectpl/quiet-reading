@@ -82,7 +82,7 @@ struct CompanionSettingsView: View {
     }
 
     private var deviceNote: String {
-        String(localized: "Private and offline. Needs an Apple Intelligence iPhone. Cloud answers for other phones come later.")
+        String(localized: "Private and offline. Astrid runs on your iPhone’s own AI, so she needs an Apple Intelligence iPhone.")
     }
 
     private var historyLabel: String {

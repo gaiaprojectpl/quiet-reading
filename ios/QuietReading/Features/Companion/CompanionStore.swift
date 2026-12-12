@@ -86,13 +86,17 @@ final class CompanionStore {
 
     func refreshAvailability() { availability = CompanionEngineFactory.availability() }
 
+    /// Guided Astrid: no on-device AI here (or it's off / still getting ready), so she works with tap choices.
+    var isGuided: Bool { availability != .available }
+
     // MARK: Asking
 
     func send(_ text: String, books: [Book], goal: Int) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, phase == .idle else { return }
         messages.append(CompanionMessage(role: .me, text: question))
-        if tasteStep != nil { answerTaste(question); return }
+        if tasteStep != nil && !isGuided { answerTaste(question); return }
+        if isGuided { tasteStep = nil; runGuided(question, books: books, goal: goal); return }
         run(question, books: books, goal: goal)
     }
 
@@ -107,7 +111,8 @@ final class CompanionStore {
     /// First chat, nothing known yet: ask once, gently, and let the reader skip.
     func startGettingToKnow() {
         let d = UserDefaults.standard
-        guard messages.isEmpty, !d.bool(forKey: ReadingTaste.asked), ReadingTaste.isEmpty else { return }
+        // Guided Astrid can't take typed answers, so the questions wait for a phone with on-device AI.
+        guard !isGuided, messages.isEmpty, !d.bool(forKey: ReadingTaste.asked), ReadingTaste.isEmpty else { return }
         d.set(true, forKey: ReadingTaste.asked)
         tasteStep = 0
         messages.append(CompanionMessage(role: .companion,
@@ -123,6 +128,11 @@ final class CompanionStore {
         let skipped = ["skip", "not now", "no thanks", "no thank you", "maybe later", "pass", "next"].contains { l.contains($0) }
             || (step != 3 && CompanionConversation.classify(answer) == .no)
         let d = UserDefaults.standard
+        // An insult or sexual message is never saved as a taste answer; the question stays open.
+        if CompanionSafety.crossesLine(answer) {
+            reply(CompanionSafety.boundaryLine)
+            return
+        }
         if step == 0 && skipped {
             tasteStep = nil
             reply(String(localized: "Of course. You can tell me any time, or add it in your profile. Where shall we start?"))
@@ -201,6 +211,23 @@ final class CompanionStore {
         task = nil
         if let last = messages.indices.last, messages[last].status == .streaming { messages[last].status = .done }
         phase = .idle
+    }
+
+    /// Guided Astrid: one tap, one answer from `GuidedAstrid` (no model).
+    private func runGuided(_ choice: String, books: [Book], goal: Int) {
+        phase = .thinking
+        let context = CompanionContext(books: books, goal: goal, includeNotes: false, includeProfile: false,
+                                       notForMe: notForMe, liked: [])
+        let previous = lastPickerRequest
+        task = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            let (message, request) = await GuidedAstrid.answer(choice, context: context, previous: previous)
+            guard let self, !Task.isCancelled else { return }
+            if let request { self.lastPickerRequest = request }
+            self.append(message)
+            self.phase = .idle
+            self.save()
+        }
     }
 
     private func run(_ question: String, books: [Book], goal: Int) {
@@ -581,6 +608,8 @@ enum CompanionText {
     }
 
     static func sanitize(_ s: String) -> String {
+        // Astrid never swears or says anything explicit: such a reply is replaced (CompanionSafety).
+        if CompanionSafety.isUnsafe(s) { return CompanionSafety.fallbackLine }
         var lines: [String] = []
         for raw in s.components(separatedBy: "\n") {
             var l = raw

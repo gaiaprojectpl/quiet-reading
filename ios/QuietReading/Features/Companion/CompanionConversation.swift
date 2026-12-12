@@ -11,6 +11,8 @@ enum CompanionConversation {
         /// v0.4: "I wanted to tell you something" (reflect, one open question), "Do you remember our chats?",
         /// something heavy, homework, off-topic, several things at once / life news, "Is it good?".
         case unclear, memory, heavy, homework(String?), offTopic
+        /// Abuse towards her or a request for sexual chat (CompanionSafety): a kind, firm line, no model.
+        case boundary
         case topics([Topic])
         case opinion(String?)
         case vagueRequest, yes, no
@@ -42,6 +44,8 @@ enum CompanionConversation {
         func has(_ words: String...) -> Bool { words.contains { q.contains(" \($0) ") } }
         let short = q.split(separator: " ").count <= 4
 
+        // A line crossed (insults, sexual chat): kind and firm, before anything else.
+        if CompanionSafety.crossesLine(question) { return .boundary }
         // Something heavy first: kindness and real support, never book cards (T24).
         if has("in hospital", "in the hospital", "passed away", "died", "funeral", "cancer", "grieving", "depressed", "depression",
                "can't cope", "cant cope", "panic attack", "panic attacks", "suicidal", "self harm", "miscarriage", "lost my mum", "lost my mom",
@@ -205,6 +209,8 @@ enum CompanionConversation {
         case .homework:
             let book = c.finished.first.map { String(localized: "what you liked in *\($0.title)*") } ?? String(localized: "the book with you")
             return say(String(localized: "I can’t write that for you, but I’d be glad to talk about \(book), or find books with the same feeling."))
+        case .boundary:
+            return say(CompanionSafety.boundaryLine)
         case .offTopic:
             return say(String(localized: "I’m afraid I only know about books. If it rains, though, I’d be glad to find you something cosy to read."))
         case .topics(let topics):
