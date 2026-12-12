@@ -29,21 +29,28 @@ struct ShelfPickerSheet: View {
                         .foregroundStyle(theme.palette.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if !names.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(names, id: \.self) { name in
-                            ShelfCheckRow(title: name, isOn: book.shelves.contains(name)) { toggle(name) }
-                            if name != names.last {
-                                Rectangle().fill(theme.palette.line).frame(height: Size.stroke).padding(.leading, Space.s48)
-                            }
-                        }
+                VStack(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        ShelfCheckRow(title: name, isOn: book.shelves.contains(name)) { toggle(name) }
+                        Rectangle().fill(theme.palette.line).frame(height: Size.stroke).padding(.leading, Space.s48)
                     }
-                    .background(theme.palette.bg, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+                    // "New shelf" is the list's last row, so the only button is Done.
+                    Button { newName = ""; naming = true } label: {
+                        HStack(spacing: Space.s12) {
+                            Image("qs.plus").resizable().frame(width: Size.iconM, height: Size.iconM)
+                                .frame(width: Size.iconL, height: Size.iconL)
+                                .accessibilityHidden(true)
+                            Text("New shelf").font(.body.weight(.semibold))
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(theme.palette.accentInk)
+                        .padding(.horizontal, Space.s12)
+                        .frame(minHeight: Size.touchIos + Space.s8)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                Button { newName = ""; naming = true } label: {
-                    Label { Text("New shelf") } icon: { Image("qs.plus").resizable().frame(width: Size.iconM, height: Size.iconM) }
-                }
-                .buttonStyle(QsButtonStyle(priority: .outline, size: .small))
+                .background(theme.palette.bg, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
             }
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s24)

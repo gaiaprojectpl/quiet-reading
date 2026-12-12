@@ -16,6 +16,7 @@ struct CameraScanner: UIViewControllerRepresentable {
     static var isAvailable: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
+        AstridOverlay.shared.cameraOpened()   // Astrid's button stays out of the camera
         let types: Set<DataScannerViewController.RecognizedDataType> = kind == .barcode
             ? [.barcode(symbologies: [.ean13])]
             : [.text()]
@@ -40,6 +41,7 @@ struct CameraScanner: UIViewControllerRepresentable {
 
     static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
         scanner.stopScanning()
+        AstridOverlay.shared.cameraClosed()
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(onISBN: onISBN) }

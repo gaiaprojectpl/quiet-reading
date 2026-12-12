@@ -145,10 +145,10 @@ struct JoinChallengeSheet: View {
                 .font(.body).foregroundStyle(theme.palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            HStack(spacing: Space.s12) {
+            VStack(spacing: Space.s12) {   // primary on top, secondary below
                 if joined {
-                    Button("Leave") { joined = false; dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))
                     Button("Keep going") { dismiss() }.buttonStyle(QsButtonStyle(priority: .primary))
+                    Button("Leave") { joined = false; dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))
                 } else {
                     Button("Join") { joined = true; dismiss() }.buttonStyle(QsButtonStyle(priority: .primary))
                     Button("Not now") { dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))

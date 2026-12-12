@@ -51,7 +51,8 @@ private struct QsButtonBody: View {
         let c = colors
         let shape = RoundedRectangle(cornerRadius: theme.radii.btn, style: .continuous)
         configuration.label
-            .font((size == .large ? Font.body : .subheadline).weight(.semibold))
+            // Same text size on every button, large or small (Kaja, 12 Dec 2026); only the height and padding change.
+            .font(.body.weight(.semibold))
             .multilineTextAlignment(.center)
             .foregroundStyle(c.fg)
             .padding(.horizontal, size == .large ? Space.s24 : Space.s16)

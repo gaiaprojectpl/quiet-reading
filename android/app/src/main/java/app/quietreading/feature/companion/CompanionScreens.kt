@@ -624,6 +624,14 @@ fun CompanionSettingsScreen(nav: AppNav) {
             SwitchRow("Include my profile", "Your first name and “About me”, so answers feel more personal", store.includeProfile,
                 enabled = store.isEnabled, onChange = store::changeIncludeProfile)
         }
+        // Astrid's button can be dragged anywhere (Kaja, 12 Dec 2026); this puts it back.
+        val (astridSide, setAstridSide) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.astridSide, "right")
+        val (astridHeight, setAstridHeight) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.astridHeight, 1f)
+        if (astridSide != "right" || astridHeight != 1f) QsListCard(rows = listOf(
+            { QsListRow(R.drawable.ic_qs_sparkles, "Move Astrid back to the corner", subtitle = "Her button goes back to the bottom right") {
+                setAstridSide(null); setAstridHeight(null)
+            } },
+        ))
         QsListCard(rows = listOf(
             { QsListRow(R.drawable.ic_qs_info, "What Astrid sees") { showSees = true } },
             { QsListRow(R.drawable.ic_qs_book, "Books you said weren’t for you") { showRemembers = true } },

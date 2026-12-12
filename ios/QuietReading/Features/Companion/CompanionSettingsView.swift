@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Flow 12 › Settings · Companion & privacy. Everything in one place; mirrors the consent screen.
 struct CompanionSettingsView: View {
+    @AppStorage(AstridSpot.sideKey) private var astridSide = "right"
+    @AppStorage(AstridSpot.heightKey) private var astridHeight = 1.0
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(CompanionStore.self) private var companion
@@ -32,6 +34,13 @@ struct CompanionSettingsView: View {
                         .disabled(!companion.isEnabled)
                     if duo.mode != .phone {
                         toggle("Astrid on the left page", "iPhone Duo, open: swap sides for left-handed use", isOn: $leftPane)
+                    }
+                }
+                // Astrid's button can be dragged anywhere (Kaja, 12 Dec 2026); this puts it back.
+                if astridSide != "right" || astridHeight != 1 {
+                    QsListCard {
+                        QsListRow(icon: "qs.sparkles", title: "Move Astrid back to the corner",
+                                  subtitle: "Her button goes back to the bottom right") { AstridSpot.reset() }
                     }
                 }
                 QsListCard {

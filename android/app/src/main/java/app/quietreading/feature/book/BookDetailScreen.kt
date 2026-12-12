@@ -155,9 +155,10 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
 
     val actions: @Composable () -> Unit = {
         when (book.status) {
-            ReadingStatus.Reading -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
-                QsButton("Update", { nav.controller.navigate(BookRoutes.update(book.id)) }, Modifier.weight(1f))
-                QsButton("Finished", { nav.controller.navigate(BookRoutes.finish(book.id)) }, Modifier.weight(1f), kind = QsButtonKind.Secondary)
+            // Primary on top, secondary below.
+            ReadingStatus.Reading -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+                QsButton("Update", { nav.controller.navigate(BookRoutes.update(book.id)) })
+                QsButton("Finished", { nav.controller.navigate(BookRoutes.finish(book.id)) }, kind = QsButtonKind.Secondary)
             }
             ReadingStatus.ToRead -> QsButton("Start reading", { moveBook(book, ReadingStatus.Reading, library, notifier) })
             // From a bookshelf scan: the one thing to do is say where it belongs.

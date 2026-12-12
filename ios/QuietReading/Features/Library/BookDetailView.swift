@@ -375,7 +375,8 @@ struct BookDetailView: View {
 
     @ViewBuilder private var actions: some View {
         if book.status == .reading {
-            HStack(spacing: Space.s12) {
+            // Primary on top, secondary below (Kaja, 12 Dec 2026).
+            VStack(spacing: Space.s12) {
                 Button("Update") { updating = book }
                     .buttonStyle(QsButtonStyle(priority: .primary))
                 Button("Finished") { finishing = book }

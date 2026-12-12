@@ -116,7 +116,7 @@ private val introPages = listOf(
         "Point the camera at the spines, check the list, and add every book to your library in one go.",
         "A photo of a bookshelf and a card saying 12 new books found, with an Add all to library button."),
     IntroPage(R.drawable.onboarding_astrid, "Let Astrid help with your next pick",
-        "Tell her what you’re in the mood for. She picks real books and tells you why. Astrid is an AI.",
+        "Tell her what you’re in the mood for. She picks real books and tells you why. Her button is on every screen, and you can drag it out of the way. Astrid is an AI.",
         "A chat where a reader asks for something like A Court of Thorns and Roses, and Astrid suggests Throne of Glass."),
     IntroPage(R.drawable.onboarding_rate, "Track your books and rate them",
         "Reading, finished or saved for later. Half stars, moods and a note when you finish.",

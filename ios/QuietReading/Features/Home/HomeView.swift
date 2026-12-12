@@ -500,7 +500,7 @@ private struct BookActions: View {
     let onFinish: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.s12) {
+        VStack(spacing: Space.s12) {   // primary on top, secondary below
             Button("Update", action: onUpdate)
                 .buttonStyle(QsButtonStyle(priority: .primary))
             Button("Finished", action: onFinish)

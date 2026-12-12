@@ -85,6 +85,7 @@ class CameraController {
 @OptIn(ExperimentalGetImage::class)
 @Composable
 fun CameraView(barcode: Boolean, controller: CameraController, onISBN: (String) -> Unit, modifier: Modifier = Modifier) {
+    app.quietreading.feature.companion.HidesAstrid()
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val onIsbn by rememberUpdatedState(onISBN)

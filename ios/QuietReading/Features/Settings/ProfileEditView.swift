@@ -227,6 +227,7 @@ struct CameraCapture: UIViewControllerRepresentable {
     @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
+        AstridOverlay.shared.cameraOpened()   // Astrid's button stays out of the camera
         let picker = UIImagePickerController()
         picker.sourceType = .camera
         picker.cameraDevice = front ? .front : .rear
@@ -235,6 +236,10 @@ struct CameraCapture: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
     func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    static func dismantleUIViewController(_ picker: UIImagePickerController, coordinator: Coordinator) {
+        AstridOverlay.shared.cameraClosed()
+    }
 
     final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
         let parent: CameraCapture

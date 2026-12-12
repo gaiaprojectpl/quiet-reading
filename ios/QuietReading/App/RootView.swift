@@ -61,6 +61,10 @@ struct RootView: View {
                 }
             }
             .background(resolvedTheme.palette.bg.ignoresSafeArea())
+            // Astrid's movable button, in its own window above everything (FloatingAstrid).
+            .onAppear { showAstrid(duo) }
+            .onChange(of: duo) { _, d in showAstrid(d) }
+            .onChange(of: resolvedTheme) { showAstrid(duo) }
         }
         .modifier(QsNotificationHost())
         // Covers and details fill in by themselves: on launch and whenever the phone comes back online.
@@ -129,6 +133,26 @@ struct RootView: View {
         // Typed text and unstyled text use the theme's ink (never the system's white in dark mode).
         .foregroundStyle(resolvedTheme.palette.ink)
         .environment(\.theme, resolvedTheme)
+    }
+}
+
+extension RootView {
+    /// Hands Astrid's window its content with the app's shared models and theme (again whenever they change).
+    fileprivate func showAstrid(_ duo: DuoLayout) {
+        AstridOverlay.shared.show(AnyView(
+            FloatingAstridLayer(allowed: !duo.usesRail, chatFullScreen: duo.mode != .book)
+                .environment(importSession)
+                .environment(router)
+                .environment(companion)
+                .environment(connectivity)
+                .environment(plus)
+                .environment(notifications)
+                .environment(\.duoLayout, duo)
+                .modelContainer(context.container)
+                .tint(resolvedTheme.palette.accentInk)
+                .foregroundStyle(resolvedTheme.palette.ink)
+                .environment(\.theme, resolvedTheme)
+        ))
     }
 }
 
@@ -212,10 +236,8 @@ private struct MainTabs: View {
                              aiLift: bottomBarShowing ? Size.touchIos + Space.s16 : 0))
         // Flow 12 · Reading companion: full screen on iPhone (and Duo closed / upright / tabletop),
         // the right-hand page when the Duo is open like a book.
-        .fullScreenCover(isPresented: Binding(get: { companion.isOpen && duo.mode != .book },
-                                              set: { if !$0 { companion.isOpen = false } })) {
-            CompanionScreen().modifier(QsNotificationHost()).duoCover()
-        }
+        // Flow 12 · Reading companion: full screen on iPhone (and Duo closed / upright / tabletop) opens from
+        // Astrid's own window (FloatingAstridLayer), so it works over any sheet; the open Duo shows it as the right-hand page.
         .overlay {
             if companion.isOpen && duo.mode == .book {
                 // "Swap sides" (Astrid & privacy) mirrors the panes for left-handed use.
@@ -316,16 +338,7 @@ private struct MainTabs: View {
                         .frame(maxHeight: .infinity)
                         // Room under scrolling content so Astrid's button never hides the last card.
                         .contentMargins(.bottom, Size.button + Space.s24, for: .scrollContent)
-                        // AI button: bottom-trailing, floating just above the tab bar.
-                        .overlay(alignment: .bottomTrailing) {
-                            if showAI {
-                                CompanionButton()
-                                    .padding(.trailing, Space.s20)
-                                    .padding(.bottom, Space.s16 + aiLift)
-                                    .animation(.easeOut(duration: Motion.base), value: aiLift)
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
+                        // Astrid's button floats in its own window above everything (FloatingAstrid), movable.
                     QsTabBar(selection: $tab, onAdd: onAdd)
                 }
             }

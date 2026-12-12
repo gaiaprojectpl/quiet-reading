@@ -71,7 +71,7 @@ struct NoteComposer: View {
                 .buttonStyle(QsButtonStyle(priority: .primary))
                 .disabled(!canSave || saving)
                 if editing != nil {
-                    HStack(spacing: Space.s12) {
+                    VStack(spacing: Space.s12) {   // stacked under Save, like every other screen
                         Button("Cancel") { dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))
                         Button(role: .destructive) { confirmDelete = true } label: {
                         Text("Delete note").font(.body.weight(.semibold)).foregroundStyle(theme.palette.error)
@@ -315,8 +315,7 @@ struct HandwritingSheet: View {
         .padding(.horizontal, Space.s20)
         .padding(.top, Space.s24)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: Space.s12) {
-                Button("Cancel") { dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))
+            VStack(spacing: Space.s12) {   // primary on top, secondary below
                 Button {
                     reading = true
                     let drawing = canvas.drawing
@@ -330,6 +329,7 @@ struct HandwritingSheet: View {
                 }
                 .buttonStyle(QsButtonStyle(priority: .primary))
                 .disabled(!hasInk || reading)
+                Button("Cancel") { dismiss() }.buttonStyle(QsButtonStyle(priority: .outline))
             }
             .padding(.horizontal, Space.s20)
             .padding(.top, Space.s12)

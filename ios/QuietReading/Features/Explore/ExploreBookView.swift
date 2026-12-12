@@ -88,8 +88,6 @@ struct ExploreBookView: View {
         }
         .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { companion.buttonHidden = true }
-        .onDisappear { companion.buttonHidden = false }
         .task {
             about = await ExploreCatalog.description(for: book)
             aboutLoaded = true

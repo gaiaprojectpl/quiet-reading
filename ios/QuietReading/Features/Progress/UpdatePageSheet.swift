@@ -239,17 +239,18 @@ struct UpdatePageSheet: View {
     }
 
     private var actions: some View {
-        HStack(spacing: Space.s12) {
+        // Primary on top, secondary below (Kaja, 12 Dec 2026).
+        VStack(spacing: Space.s12) {
             if tooHigh {
-                Button("Edit page") { focus = .value }
-                    .buttonStyle(QsButtonStyle(priority: .secondary))
                 Button("Mark as finished", action: finish)
                     .buttonStyle(QsButtonStyle(priority: .primary))
-            } else {
-                Button("Finished", action: finish)
+                Button("Edit page") { focus = .value }
                     .buttonStyle(QsButtonStyle(priority: .secondary))
+            } else {
                 Button("Update", action: save)
                     .buttonStyle(QsButtonStyle(priority: .primary))
+                Button("Finished", action: finish)
+                    .buttonStyle(QsButtonStyle(priority: .secondary))
             }
         }
         .padding(.horizontal, Space.s20)

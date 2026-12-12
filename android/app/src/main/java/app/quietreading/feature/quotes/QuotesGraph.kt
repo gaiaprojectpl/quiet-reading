@@ -292,6 +292,7 @@ private fun PageScanner(onUse: (String, Int?) -> Unit, onType: () -> Unit, onCan
 
 @Composable
 private fun CameraPreview(capture: ImageCapture, onCamera: (Camera) -> Unit) {
+    app.quietreading.feature.companion.HidesAstrid()
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     AndroidView(

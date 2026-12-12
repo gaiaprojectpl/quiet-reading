@@ -30,6 +30,7 @@ private struct LaunchContainer: View {
             if !splashDone {
                 SplashView {
                     withAnimation(.easeOut(duration: Motion.slow)) { splashDone = true }
+                    AstridOverlay.shared.state.launched = true
                 }
                 .transition(.opacity)
                 .zIndex(1)

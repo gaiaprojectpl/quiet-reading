@@ -3,6 +3,7 @@ package app.quietreading.feature.progress
 import androidx.compose.ui.Alignment
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -108,13 +109,14 @@ fun UpdatePageScreen(book: Book, onClose: () -> Unit, onFinish: () -> Unit, time
         backLabel = "Close",
         closeInstead = true,
         actions = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+            // Primary on top, secondary below.
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
                 if (tooHigh) {
-                    QsButton("Edit page", { runCatching { focus.requestFocus() } }, Modifier.weight(1f), kind = QsButtonKind.Secondary)
-                    QsButton("Mark as finished", onFinish, Modifier.weight(1f))
+                    QsButton("Mark as finished", onFinish)
+                    QsButton("Edit page", { runCatching { focus.requestFocus() } }, kind = QsButtonKind.Secondary)
                 } else {
-                    QsButton("Finished", onFinish, Modifier.weight(1f), kind = QsButtonKind.Secondary)
-                    QsButton("Update", ::save, Modifier.weight(1f), enabled = newPage != null)
+                    QsButton("Update", ::save, enabled = newPage != null)
+                    QsButton("Finished", onFinish, kind = QsButtonKind.Secondary)
                 }
             }
         },

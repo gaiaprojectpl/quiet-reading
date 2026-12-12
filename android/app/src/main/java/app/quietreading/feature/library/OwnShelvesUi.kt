@@ -2,6 +2,7 @@ package app.quietreading.feature.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,15 +110,17 @@ fun ShelfPickerSheet(book: Book, onDismiss: () -> Unit) {
         Text("Shelves", style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
         Text(if (names.isEmpty()) "Make your own shelves, like Favourites or Book club. A book can be on several."
              else "Choose the shelves for “${book.title}”. A book can be on several.", style = QsType.subheadline, color = c.ink2)
-        if (names.isNotEmpty()) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             ShelfGroup {
                 names.forEachIndexed { i, name ->
                     if (i > 0) HorizontalDivider(Modifier.padding(start = QsSpace.s48), thickness = 1.dp, color = c.line)
                     ShelfCheckRow(name, null, name in current.shelves) { toggle(name) }
                 }
+                // "New shelf" is the list's last row, so the only button is Done.
+                if (names.isNotEmpty()) HorizontalDivider(Modifier.padding(start = QsSpace.s48), thickness = 1.dp, color = c.line)
+                NewShelfRow { naming = true }
             }
         }
-        QsButton("New shelf", { naming = true }, kind = QsButtonKind.Outline, size = QsButtonSize.Small)
         QsButton("Done", onDismiss, modifier = Modifier.padding(top = QsSpace.s4))
     }
     if (naming) ShelfNameDialog("New shelf", "", "Make shelf", "“${book.title}” goes on it straight away.", onDismiss = { naming = false }) { raw ->
@@ -151,6 +154,21 @@ fun ShelfNameDialog(title: String, initial: String, confirm: String, message: St
         },
         dismissButton = { TextButton(onDismiss) { Text("Cancel", color = c.accentInk, style = QsType.body) } },
     )
+}
+
+/** "+ New shelf" as the last row of the shelf list. */
+@Composable
+private fun NewShelfRow(onClick: () -> Unit) {
+    val c = QsTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid + QsSpace.s8)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = QsSpace.s12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(QsSpace.s12),
+    ) {
+        Box(Modifier.size(QsSize.iconL), contentAlignment = Alignment.Center) { QsIcon(R.drawable.ic_qs_plus, tint = c.accentInk) }
+        Text("New shelf", style = QsType.body.semibold(), color = c.accentInk)
+    }
 }
 
 @Composable

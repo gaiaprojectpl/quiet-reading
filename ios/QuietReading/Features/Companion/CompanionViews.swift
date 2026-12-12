@@ -7,6 +7,8 @@ import SwiftData
 /// or Side bar (iPhone Duo, 48 pt, docked above the rail). Hidden while the chat is open.
 struct CompanionButton: View {
     var size: CGFloat = 56
+    /// Instead of the default (open the chat, or Plus without it). The floating button opens both from its own window.
+    var onTap: (() -> Void)? = nil
     @Environment(\.theme) private var theme
     @Environment(CompanionStore.self) private var companion
     @Environment(PlusAccess.self) private var plus
@@ -15,7 +17,9 @@ struct CompanionButton: View {
 
     var body: some View {
         // Astrid is part of Plus (and of the free week). Without it, the button opens the Plus screen.
-        Button { if plus.isUnlocked { companion.isOpen = true } else { plus.showPaywall = true } } label: {
+        Button {
+            if let onTap { onTap() } else if plus.isUnlocked { companion.isOpen = true } else { plus.showPaywall = true }
+        } label: {
             Image("qs.sparkles").resizable()
                 .frame(width: Size.iconL, height: Size.iconL)
                 .foregroundStyle(theme.palette.onAi)

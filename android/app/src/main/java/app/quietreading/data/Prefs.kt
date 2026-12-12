@@ -47,6 +47,9 @@ object Keys {
     val companionEnabled = booleanPreferencesKey("companionEnabled")
     /** The reader's own shelves in order, one name per line (OwnShelves). */
     val ownShelves = stringPreferencesKey("ownShelves")
+    /** Where the reader dragged Astrid's button: "right" (default) or "left", and 0–1 from top to the default bottom spot. */
+    val astridSide = stringPreferencesKey("astridSide")
+    val astridHeight = androidx.datastore.preferences.core.floatPreferencesKey("astridHeight")
 }
 
 class Prefs(private val context: Context) {

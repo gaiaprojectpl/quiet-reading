@@ -64,6 +64,8 @@ import app.quietreading.feature.plus.PlusRoutes
 import app.quietreading.feature.plus.plusGraph
 import app.quietreading.feature.companion.companionGraph
 import app.quietreading.feature.companion.CompanionButtonSlot
+import app.quietreading.feature.companion.CompanionRoutes
+import app.quietreading.feature.companion.FloatingAstrid
 import app.quietreading.feature.quotes.quotesGraph
 import app.quietreading.feature.library.libraryGraph
 import app.quietreading.feature.onboarding.OnboardingFlow
@@ -213,8 +215,8 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 host(Modifier.fillMaxSize())
-                // Astrid's button sits on the tab screens only (it would cover the switches in Settings).
-                if (route == null || route in Routes.tabs) CompanionButtonSlot(nav, Modifier.align(Alignment.BottomEnd))
+                // Astrid's button on every screen except her own chat; the reader can drag it out of the way.
+                if (route != CompanionRoutes.CHAT) FloatingAstrid(nav)
             }
             if (showNav) PlusPreviewBar(onGetPlus = { controller.navigate(PlusRoutes.PLUS) })
             if (showNav && trialDays != null) TrialBar(trialDays, onKeepPlus = openPlus, onClose = { trialBarHidden = true })

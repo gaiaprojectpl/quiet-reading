@@ -343,13 +343,14 @@ fun JoinChallengeSheet(challenge: SeasonalChallenge, joined: Boolean, onDismiss:
     QsSheet(onDismiss, "Cozy autumn") {
         Text("Opt-in · ends ${challenge.end.dayOfMonth} ${challenge.end.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}", style = QsType.footnote, color = c.ink2)
         Text("Read ${challenge.goal} books that felt cozy. Books you already finished this autumn count. Leaving is one tap, nothing is lost.", style = QsType.body, color = c.ink)
-        Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+        // Primary on top, secondary below.
+        Column(verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
             if (joined) {
-                QsButton("Leave", { onJoined(false) }, Modifier.weight(1f), kind = QsButtonKind.Outline)
-                QsButton("Keep going", onDismiss, Modifier.weight(1f))
+                QsButton("Keep going", onDismiss)
+                QsButton("Leave", { onJoined(false) }, kind = QsButtonKind.Outline)
             } else {
-                QsButton("Join", { onJoined(true) }, Modifier.weight(1f))
-                QsButton("Not now", onDismiss, Modifier.weight(1f), kind = QsButtonKind.Outline)
+                QsButton("Join", { onJoined(true) })
+                QsButton("Not now", onDismiss, kind = QsButtonKind.Outline)
             }
         }
     }

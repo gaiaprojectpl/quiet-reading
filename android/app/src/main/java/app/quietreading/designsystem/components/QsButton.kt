@@ -41,6 +41,7 @@ enum class QsButtonSize { Large, Small }
  * 🧱 Components › Button (Figma 47:165). Full width.
  * Primary = filled accent (one per screen) · Secondary = accent border · Outline = neutral border ·
  * Text = link style · Destructive. Large 48 dp / Small 40 dp, touch target ≥ 48 dp.
+ * Stacked buttons: the primary on top, secondary / outline / text below it (Kaja, 12 Dec 2026).
  */
 @Composable
 fun QsButton(
@@ -86,7 +87,8 @@ fun QsButton(
                 .padding(horizontal = if (size == QsButtonSize.Large) QsSpace.s24 else QsSpace.s16, vertical = QsSpace.s8),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = fg, style = (if (size == QsButtonSize.Large) QsType.body else QsType.subheadline).semibold(), textAlign = TextAlign.Center)
+            // Same text size on every button, large or small (Kaja, 12 Dec 2026); only the height and padding change.
+            Text(label, color = fg, style = QsType.body.semibold(), textAlign = TextAlign.Center)
         }
     }
 }
