@@ -155,11 +155,11 @@ enum DataExport {
     static func files(books: [Book]) -> [URL] {
         func esc(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
         let date = ISO8601DateFormatter()
-        var csv = "Title,Author,ISBN13,Number of Pages,Shelf,Current Page,Date Added,Date Finished,My Rating,Moods\n"
+        var csv = "Title,Author,ISBN13,Number of Pages,Shelf,Current Page,Date Added,Date Finished,My Rating,Moods,Bookshelves\n"
         for b in books {
             csv += [esc(b.title), esc(b.author), esc(b.isbn ?? ""), b.pageCount.map(String.init) ?? "", esc(b.status.shelfName),
                     String(b.currentPage), date.string(from: b.dateAdded), b.dateFinished.map(date.string) ?? "",
-                    (b.stars ?? b.rating.map(Double.init)).map { String($0) } ?? "", esc(b.moods.joined(separator: "; "))]
+                    (b.stars ?? b.rating.map(Double.init)).map { String($0) } ?? "", esc(b.moods.joined(separator: "; ")), esc(b.shelves.joined(separator: ", "))]
                 .joined(separator: ",") + "\n"
         }
         var quotes = "Book,Author,Quote,Page,Feeling,Date\n"

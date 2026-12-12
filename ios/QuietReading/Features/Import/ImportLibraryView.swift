@@ -89,7 +89,12 @@ struct ImportLibraryView: View {
             showError = session.phase == .failed
         }
         .onChange(of: session.phase) { _, phase in
-            if phase == .finished, started { dismiss() }
+            if phase == .finished, started, !session.asksAboutShelves { dismiss() }
+        }
+        // "Bring your own shelves too?" first; close once it's answered and the covers are done.
+        .ownShelvesPrompt(session)
+        .onChange(of: session.asksAboutShelves) { _, asking in
+            if !asking, session.phase == .finished, started { dismiss() }
         }
         .alert("We couldn’t read this file", isPresented: $showError) {
             Button("Help") { if let url = URL(string: "https://www.goodreads.com/review/import") { openURL(url) } }

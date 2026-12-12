@@ -259,7 +259,8 @@ private fun ImportingStep(onBack: () -> Unit, onContinue: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) ImportSession.start(context, uri, env, notifier)
     }
-    LaunchedEffect(s.phase) { if (s.phase == ImportSession.Phase.Finished) onContinue() }
+    LaunchedEffect(s.phase, s.asksAboutShelves) { if (s.phase == ImportSession.Phase.Finished && !s.asksAboutShelves) onContinue() }
+    app.quietreading.feature.library.OwnShelvesPrompt()
 
     FlowScreen(null, onBack = onBack, actions = {
         QsButton("Continue in the background", onContinue, kind = QsButtonKind.Secondary)

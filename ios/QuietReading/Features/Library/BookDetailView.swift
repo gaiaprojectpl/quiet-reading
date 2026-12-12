@@ -36,6 +36,7 @@ struct BookDetailView: View {
     @State private var removeAfterSheet = false
     @State private var confirmRemove = false
     @State private var editingMoods = false
+    @State private var editingShelves = false
     @State private var tab: DetailTab = .progress
     @State private var addingQuote = false
     @State private var addingNote = false
@@ -126,6 +127,7 @@ struct BookDetailView: View {
             MoveToShelfSheet(book: book, onRemove: { removeAfterSheet = true }, onFinish: { finishAfterMove = true })
         }
         .sheet(isPresented: $editingMoods) { MoodsSheet(book: book) }
+        .sheet(isPresented: $editingShelves) { ShelfPickerSheet(book: book) }
         .sheet(isPresented: $editing) { EditBookView(book: book).modifier(QsNotificationHost()) }
         .onChange(of: ReadingTimer.shared.finished?.bookKey) { _, key in
             guard let key, key == book.matchKey, let done = ReadingTimer.shared.finished else { return }
@@ -219,6 +221,7 @@ struct BookDetailView: View {
             case "duonote": if duo.mode == .book { duoEditor = .note } else { addingNote = true }
             case "duoquote": tab = .quotes; if duo.mode == .book { duoEditor = .quote } else { quoteSource = .typed }
             case "moods": editingMoods = true
+            case "shelves": editingShelves = true
             case "margin": marginNotes = true
             case "quotes": tab = .quotes
             case "quoteselect", "quotetype": tab = .quotes; quoteSource = UserDefaults.standard.string(forKey: "qsLibrary") == "quotetype" ? .typed : .photo
@@ -574,6 +577,11 @@ struct BookDetailView: View {
             QsListRow(icon: "qs.tag", title: "Moods",
                       subtitle: LocalizedStringKey(book.moods.isEmpty ? String(localized: "Add how it felt") : book.moods.joined(separator: " · "))) {
                 editingMoods = true
+            }
+            // The reader's own shelves (Favourites, Book club…), next to the status shelf.
+            QsListRow(icon: "qs.bookmark", title: "Shelves",
+                      subtitle: LocalizedStringKey(book.shelves.isEmpty ? String(localized: "Add to a shelf") : book.shelves.joined(separator: " · "))) {
+                editingShelves = true
             }
             if let series = SeriesGuide.label(book) {
                 // Tap for every book in the series, in order.

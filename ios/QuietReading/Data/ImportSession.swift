@@ -19,6 +19,13 @@ final class ImportSession {
     /// "Goodreads" / "StoryGraph", for "214 books from Goodreads".
     private(set) var sourceName = ""
     private var startedMatching = Date.now
+    /// Own shelves found in the file that Quiet Reading doesn't have yet ("Bring your own shelves too?").
+    struct ShelfOffer: Identifiable, Equatable { let name: String; let count: Int; var id: String { name } }
+    private(set) var shelfOffers: [ShelfOffer] = []
+    /// True while the shelf question is showing (Import and onboarding present it as a sheet).
+    var asksAboutShelves = false
+    /// Which books go on each offered shelf, by the offer's name.
+    private var pendingShelves: [String: [Book]] = [:]
     private var task: Task<Void, Never>?
 
     /// Rough time left, from the pace so far ("about a minute left").
@@ -53,6 +60,10 @@ final class ImportSession {
         let existing = (try? context.fetch(FetchDescriptor<Book>())) ?? []
         var known = Set(existing.map(\.matchKey))
         var added: [Book] = []
+        // Own shelves from the file: name as shown in Quiet Reading → the books on it.
+        var shelfBooks: [String: [Book]] = [:]
+        var shelfOrder: [String] = []
+        let ownBefore = OwnShelves.all(stored: UserDefaults.standard.string(forKey: OwnShelves.key) ?? "", books: existing)
         for item in imported {
             let book = Book(
                 title: item.title, author: item.author, isbn: item.isbn, pageCount: item.pageCount,
@@ -70,13 +81,26 @@ final class ImportSession {
             } else if let mine = existing.first(where: { $0.matchKey == book.matchKey }) {
                 target = mine
             } else { continue }
+            for raw in item.shelves {
+                let name = ownBefore.first { OwnShelves.same($0, OwnShelves.displayName(raw)) } ?? OwnShelves.displayName(raw)
+                if shelfBooks[name] == nil { shelfOrder.append(name) }
+                shelfBooks[name, default: []].append(target)
+            }
             for h in item.highlights where !target.quotes.contains(where: { $0.text == h.text }) {
                 let q = Quote(text: h.text, page: h.page, mood: nil, showOnWidget: false, fromPhoto: false)
                 q.book = target
                 context.insert(q)
             }
         }
+        // Shelves the reader already has: just add the books. New ones: ask first.
+        for name in shelfOrder where ownBefore.contains(name) {
+            for book in shelfBooks[name] ?? [] where !book.shelves.contains(name) { book.shelves.append(name) }
+        }
         try? context.save()
+        let newShelves = shelfOrder.filter { !ownBefore.contains($0) }
+        pendingShelves = shelfBooks.filter { newShelves.contains($0.key) }
+        shelfOffers = newShelves.map { ShelfOffer(name: $0, count: Set((shelfBooks[$0] ?? []).map(\.persistentModelID)).count) }
+        asksAboutShelves = !shelfOffers.isEmpty
 
         total = added.count
         sourceName = imported.first.map { $0.source == .storyGraph ? "StoryGraph" : $0.source == .kindle ? "Kindle" : "Goodreads" } ?? ""
@@ -84,6 +108,22 @@ final class ImportSession {
         phase = added.isEmpty ? .finished : .matching
         guard !added.isEmpty else { return }
         task = Task { await matchCovers(added, context: context) }
+    }
+
+    /// "Make these shelves": creates the chosen shelves and puts their books on them.
+    func makeShelves(_ names: Set<String>, context: ModelContext) {
+        for offer in shelfOffers where names.contains(offer.name) {
+            guard let name = OwnShelves.add(offer.name) else { continue }
+            for book in pendingShelves[offer.name] ?? [] where !book.shelves.contains(name) { book.shelves.append(name) }
+        }
+        try? context.save()
+        skipShelves()
+    }
+
+    /// "Not now": the books stay on their status shelves only.
+    func skipShelves() {
+        asksAboutShelves = false
+        pendingShelves = [:]
     }
 
     private func matchCovers(_ books: [Book], context: ModelContext) async {

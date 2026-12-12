@@ -24,6 +24,15 @@ struct LibraryView: View {
     @State private var path: [Book] = []
     @State private var selected: Book?
     @State private var pickedInitialShelf = false
+    /// One of the reader's own shelves, when its chip is chosen (then `shelf` is ignored).
+    @State private var ownShelf: String?
+    @AppStorage(OwnShelves.key) private var storedShelves = ""
+    @State private var naming: ShelfNaming?
+    @State private var shelfName = ""
+    @State private var deletingShelf: String?
+
+    /// "New shelf" or "Rename" for an own shelf.
+    private struct ShelfNaming: Identifiable { var renaming: String?; var id: String { renaming ?? "+" } }
 
     var body: some View {
         if books.isEmpty {
@@ -62,6 +71,7 @@ struct LibraryView: View {
                 shelfChips
                 content
                     .gentleAnimation(shelf)
+                    .gentleAnimation(ownShelf)
                     .gentleAnimation(filter)
             }
             .padding(.horizontal, Space.s20)
@@ -72,13 +82,33 @@ struct LibraryView: View {
         .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showFilter) {
-            SortFilterSheet(filter: $filter, books: books, shelf: shelf)
+            SortFilterSheet(filter: $filter, books: shelfBooks)
+        }
+        .alert(naming?.renaming == nil ? "New shelf" : "Rename shelf", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Shelf name", text: $shelfName)
+            Button("Cancel", role: .cancel) {}
+            Button(naming?.renaming == nil ? "Make shelf" : "Save") { saveShelfName() }
+        } message: {
+            Text(naming?.renaming == nil ? "For example Favourites or Book club." : "The books on it stay where they are.")
+        }
+        .alert("Delete the shelf “\(deletingShelf ?? "")”?", isPresented: Binding(get: { deletingShelf != nil }, set: { if !$0 { deletingShelf = nil } })) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete shelf", role: .destructive) {
+                if let name = deletingShelf {
+                    OwnShelves.delete(name, books: books)
+                    try? context.save()
+                    if ownShelf == name { ownShelf = nil; shelf = .unsorted }
+                }
+            }
+        } message: {
+            Text("Its books stay in your Library.")
         }
         .onAppear(perform: pickInitialShelf)
         .onChange(of: requestedShelf.wrappedValue, initial: true) { _, wanted in
             guard let wanted else { return }
             pickedInitialShelf = true
             shelf = wanted
+            ownShelf = nil
             path = []
             requestedShelf.wrappedValue = nil
         }
@@ -86,9 +116,10 @@ struct LibraryView: View {
         // Test builds only: `-qsLibrary detail | move | sort | empty | search`.
         .task {
             switch UserDefaults.standard.string(forKey: "qsLibrary") {
-            case "detail", "move", "quotes", "quoteselect", "quotetype", "margin", "edit", "moods", "editquote", "editnote", "notes", "timer", "duonote", "duoquote": if let b = books.first(where: { $0.status == .reading }) { open(b) }
+            case "detail", "move", "quotes", "quoteselect", "quotetype", "margin", "edit", "moods", "editquote", "editnote", "notes", "timer", "duonote", "duoquote", "shelves": if let b = books.first(where: { $0.status == .reading }) { open(b) }
             case "sort": showFilter = true
             case "empty": shelf = .stopped
+            case "own": ownShelf = ownShelves.first
             case "search": searching = true; query = "tolkien"
             default: break
             }
@@ -148,12 +179,25 @@ struct LibraryView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.s8) {
                     // All: every book you own, including ones not sorted onto a shelf yet (Kaja, 30 Nov).
-                    QsChip(title: "\(String(localized: "All")) \(books.count)", isSelected: shelf == .unsorted) { shelf = .unsorted }
-                        .id(ReadingStatus.unsorted)
+                    QsChip(title: "\(String(localized: "All")) \(books.count)", isSelected: ownShelf == nil && shelf == .unsorted) { pick(.unsorted) }
+                        .id(ReadingStatus.unsorted.rawValue)
                     ForEach(ReadingStatus.shelves, id: \.self) { s in
-                        QsChip(title: "\(s.shelfName) \(count(s))", isSelected: shelf == s) { shelf = s }
-                            .id(s)
+                        QsChip(title: "\(s.shelfName) \(count(s))", isSelected: ownShelf == nil && shelf == s) { pick(s) }
+                            .id(s.rawValue)
                     }
+                    // The reader's own shelves, after a thin divider (Kaja, 12 Dec 2026).
+                    Rectangle().fill(theme.palette.line).frame(width: Size.stroke, height: Space.s20)
+                        .accessibilityHidden(true)
+                    ForEach(ownShelves, id: \.self) { name in
+                        QsChip(title: "\(name) \(books.filter { $0.shelves.contains(name) }.count)", isSelected: ownShelf == name) { ownShelf = name }
+                            .id("own:" + name)
+                            .contextMenu {
+                                Button { shelfName = name; naming = ShelfNaming(renaming: name) } label: { Label("Rename", image: "qs.pencil") }
+                                Button(role: .destructive) { deletingShelf = name } label: { Label("Delete shelf", image: "qs.trash") }
+                            }
+                            .accessibilityHint("Touch and hold to rename or delete")
+                    }
+                    QsChip(title: String(localized: "New shelf"), icon: "qs.plus") { shelfName = ""; naming = ShelfNaming() }
                 }
             }
             // Scroll edge to edge of the app's area, but never into the Duo's clock / Wi-Fi column.
@@ -162,8 +206,8 @@ struct LibraryView: View {
             // Scroll views draw into safe areas by default; stop at the app's edge.
             .clipped()
             // Keep the selected shelf in view, gliding to it.
-            .onChange(of: shelf, initial: true) { _, s in
-                withAnimation(reduceMotion ? nil : .easeOut(duration: Motion.base)) { proxy.scrollTo(s, anchor: .center) }
+            .onChange(of: ownShelf.map { "own:" + $0 } ?? shelf.rawValue, initial: true) { _, id in
+                withAnimation(reduceMotion ? nil : .easeOut(duration: Motion.base)) { proxy.scrollTo(id, anchor: .center) }
             }
         }
     }
@@ -173,6 +217,8 @@ struct LibraryView: View {
         if visible.isEmpty {
             if !query.trimmingCharacters(in: .whitespaces).isEmpty {
                 noResults
+            } else if let ownShelf {
+                EmptyShelf(shelf: .unsorted, ownShelf: ownShelf)
             } else {
                 EmptyShelf(shelf: shelf)
             }
@@ -180,7 +226,7 @@ struct LibraryView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s12, alignment: .top), count: 3),
                       alignment: .leading, spacing: Space.s16) {
                 ForEach(visible) { book in
-                    Button { open(book) } label: { LibraryTile(book: book, showsShelf: shelf == .unsorted) }
+                    Button { open(book) } label: { LibraryTile(book: book, showsShelf: ownShelf == nil && shelf == .unsorted) }
                         .buttonStyle(QsPressStyle())
                         // Long press: move it to another shelf, open it, or delete it.
                         .bookMenu(book) { open(book) }
@@ -249,8 +295,32 @@ struct LibraryView: View {
 
     private var visibleBooks: [Book] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return filter.apply(to: shelf == .unsorted ? books : books.filter { $0.status == shelf })
+        return filter.apply(to: shelfBooks)
             .filter { q.isEmpty || $0.title.lowercased().contains(q) || $0.author.lowercased().contains(q) }
+    }
+
+    /// The books on the chosen chip, before sort, filter and search.
+    private var shelfBooks: [Book] {
+        if let ownShelf { return books.filter { $0.shelves.contains(ownShelf) } }
+        return shelf == .unsorted ? books : books.filter { $0.status == shelf }
+    }
+
+    private var ownShelves: [String] { OwnShelves.all(stored: storedShelves, books: books) }
+
+    private func pick(_ s: ReadingStatus) {
+        ownShelf = nil
+        shelf = s
+    }
+
+    private func saveShelfName() {
+        if let old = naming?.renaming {
+            OwnShelves.rename(old, to: shelfName, books: books)
+            try? context.save()
+            if ownShelf == old { ownShelf = shelfName.trimmingCharacters(in: .whitespacesAndNewlines) }
+        } else if let name = OwnShelves.add(shelfName) {
+            ownShelf = name
+        }
+        naming = nil
     }
 
     private func open(_ book: Book) {
@@ -306,10 +376,12 @@ private struct LibraryTile: View {
 
 private struct EmptyShelf: View {
     let shelf: ReadingStatus
+    var ownShelf: String? = nil
     @Environment(\.theme) private var theme
 
     private var message: LocalizedStringKey {
-        switch shelf {
+        if ownShelf != nil { return "Add books to this shelf from a book’s page, or touch and hold a book." }
+        return switch shelf {
         case .reading: "Books you’re reading show up here. Pick one from Want to read when you’re ready."
         case .toRead: "Books you’d like to read one day land here."
         case .read: "Finished books gather here, one by one."
@@ -416,8 +488,8 @@ struct LibraryFilter: Equatable {
 /// Flow 7 › Sort & filter sheet. Changes apply with "Show N books".
 private struct SortFilterSheet: View {
     @Binding var filter: LibraryFilter
+    /// The books on the chosen shelf (for "Show N books").
     let books: [Book]
-    let shelf: ReadingStatus
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var draft = LibraryFilter()
@@ -428,7 +500,7 @@ private struct SortFilterSheet: View {
         return base + used.subtracting(base).sorted()
     }
 
-    private var resultCount: Int { draft.apply(to: shelf == .unsorted ? books : books.filter { $0.status == shelf }).count }
+    private var resultCount: Int { draft.apply(to: books).count }
 
     var body: some View {
         ScrollView {

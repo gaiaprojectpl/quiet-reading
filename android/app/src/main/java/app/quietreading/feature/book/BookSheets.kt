@@ -138,11 +138,17 @@ fun BookLongPressMenu(book: Book, onOpen: () -> Unit, onDismiss: () -> Unit) {
     val library = LocalApp.current.library
     val notifier = app.quietreading.designsystem.components.LocalNotifier.current
     var confirm by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    if (!confirm) {
+    var shelves by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (shelves) {
+        app.quietreading.feature.library.ShelfPickerSheet(book, onDismiss)
+    } else if (!confirm) {
         QsSheet(onDismiss) {
             Text(book.title, style = QsTheme.headline(22), color = c.ink, maxLines = 2, modifier = Modifier.semantics { heading() })
             SheetGroup {
                 SheetRow(R.drawable.ic_qs_book, "Open book", c.ink, c.soft2, c.accentInk, selected = false) { onDismiss(); onOpen() }
+                HorizontalDivider(thickness = 0.75.dp, color = c.line)
+                // The reader's own shelves (Favourites, Book club…).
+                SheetRow(R.drawable.ic_qs_bookmark, "Add to my shelves", c.ink, c.soft2, c.accentInk, selected = false) { shelves = true }
             }
             Text("Move to shelf", style = QsType.footnote.medium(), color = c.ink2)
             SheetGroup {

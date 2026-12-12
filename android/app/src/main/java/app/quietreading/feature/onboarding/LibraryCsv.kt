@@ -20,6 +20,9 @@ data class ImportedBook(
     val format: BookFormat = BookFormat.Paper,
     /** Kindle highlights: they become quotes (text + page when Kindle knows it). */
     val highlights: List<Pair<String, Int?>> = emptyList(),
+    /** The reader's own shelves in the source app (Goodreads "Bookshelves", StoryGraph "Tags"), as written there.
+     *  Only made in Quiet Reading if the reader says yes (ImportSession › shelf offer). */
+    val shelves: List<String> = emptyList(),
 )
 
 class LibraryCsvException(val reason: Reason) : Exception(reason.name) {
@@ -63,6 +66,7 @@ object LibraryCsv {
             dateFinished = date(v("Date Read")),
             rating = v("My Rating").toIntOrNull()?.takeIf { it > 0 },
             source = BookSource.Goodreads,
+            shelves = ownShelves(v("Bookshelves"), besides = v("Exclusive Shelf")),
         )
     }
 
@@ -78,6 +82,7 @@ object LibraryCsv {
             dateFinished = date(v("Last Date Read")),
             rating = v("Star Rating").toDoubleOrNull()?.roundToInt()?.takeIf { it > 0 },
             source = BookSource.StoryGraph,
+            shelves = ownShelves(v("Tags"), besides = v("Read Status")),
         )
     }
 
@@ -86,8 +91,19 @@ object LibraryCsv {
     private fun status(raw: String) = when (raw.lowercase()) {
         "currently-reading" -> ReadingStatus.Reading
         "read" -> ReadingStatus.Read
-        "did-not-finish" -> ReadingStatus.Stopped
+        // Goodreads readers often make their own "gave up" shelf; StoryGraph has "paused".
+        "did-not-finish", "dnf", "abandoned", "gave-up", "stopped", "stopped-reading" -> ReadingStatus.Stopped
+        "paused", "on-hold" -> ReadingStatus.Reading
         else -> ReadingStatus.ToRead
+    }
+
+    /** "to-read, favourites, book-club" → ["favourites", "book-club"]: the status shelves are left out
+     *  (they decide Reading / Want to read / Finished / Stopped instead). */
+    fun ownShelves(raw: String, besides: String): List<String> {
+        val statusNames = setOf("read", "to-read", "currently-reading", "did-not-finish", "dnf", "abandoned",
+            "gave-up", "stopped", "stopped-reading", "paused", "on-hold", besides.lowercase())
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() && it.lowercase() !in statusNames }
+            .distinctBy { it.lowercase() }
     }
 
     /** Goodreads writes ISBNs as ="9780…". Keep digits (and a final X) only. */

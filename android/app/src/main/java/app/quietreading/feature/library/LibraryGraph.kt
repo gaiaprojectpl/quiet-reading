@@ -103,6 +103,14 @@ fun LibraryScreen(nav: AppNav) {
         if (app.quietreading.feature.add.LibraryRequest.openAll) { shelfRaw = ReadingStatus.Unsorted.raw; app.quietreading.feature.add.LibraryRequest.openAll = false }
     }
     val shelf = ReadingStatus.of(shelfRaw)
+    // One of the reader's own shelves, when its chip is chosen (then `shelf` is ignored).
+    var ownShelf by rememberSaveable { mutableStateOf<String?>(null) }
+    val (storedShelves, _) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.ownShelves, "")
+    val ownShelves = app.quietreading.data.OwnShelves.all(storedShelves, books)
+    var naming by remember { mutableStateOf<String?>(null) }   // "" = new shelf, a name = rename it
+    var shelfMenu by remember { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf<String?>(null) }
+    val env = LocalApp.current
     var picked by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -120,7 +128,7 @@ fun LibraryScreen(nav: AppNav) {
     LaunchedEffect(nav.requestedShelf, books.isNotEmpty()) {
         val wanted = nav.requestedShelf
         if (wanted != null) {
-            shelfRaw = wanted.raw; picked = true; nav.requestedShelf = null
+            shelfRaw = wanted.raw; ownShelf = null; picked = true; nav.requestedShelf = null
         } else if (!picked) {
             picked = true
             if (count(shelf) == 0) ReadingStatus.shelves.firstOrNull { count(it) > 0 }?.let { shelfRaw = it.raw }
@@ -128,7 +136,9 @@ fun LibraryScreen(nav: AppNav) {
     }
 
     val q = query.trim().lowercase()
-    val visible = filter.apply(if (shelf == ReadingStatus.Unsorted) books else books.filter { it.status == shelf })
+    val shelfBooks = ownShelf?.let { o -> books.filter { o in it.shelves } }
+        ?: if (shelf == ReadingStatus.Unsorted) books else books.filter { it.status == shelf }
+    val visible = filter.apply(shelfBooks)
         .filter { q.isEmpty() || it.title.lowercase().contains(q) || it.author.lowercase().contains(q) }
 
     TabScreen("Library", header = {
@@ -147,22 +157,61 @@ fun LibraryScreen(nav: AppNav) {
         } else {
             InlineAddBook(books, onAddByPhoto = nav.showAddSheet)
         }
-        ShelfChips(shelf, ::count) { shelfRaw = it.raw }
+        ShelfChips(shelf, ::count, ownShelf, ownShelves.map { n -> n to books.count { n in it.shelves } },
+            onOwn = { ownShelf = it }, onOwnMenu = { shelfMenu = it }, onNew = { naming = "" }) { ownShelf = null; shelfRaw = it.raw }
         val inMs = if (QsTheme.reduceMotion) 0 else QsMotion.base
         val outMs = if (QsTheme.reduceMotion) 0 else QsMotion.fast
         AnimatedContent(
-            targetState = Triple(shelf, filter, visible.map { it.id }),
+            targetState = Triple(ownShelf ?: shelf, filter, visible.map { it.id }),
             transitionSpec = { fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs)) },
             label = "shelf",
         ) { _ ->
             when {
                 visible.isEmpty() && q.isNotEmpty() -> NoResults(query) { nav.showAddSheet() }
-                visible.isEmpty() -> EmptyShelf(shelf)
-                else -> Grid(visible, showsShelf = shelf == ReadingStatus.Unsorted, onMenu = { menuBook = it.id }) { nav.openBook(it.id) }
+                visible.isEmpty() -> EmptyShelf(shelf, own = ownShelf != null)
+                else -> Grid(visible, showsShelf = ownShelf == null && shelf == ReadingStatus.Unsorted, onMenu = { menuBook = it.id }) { nav.openBook(it.id) }
             }
         }
     }
-    if (showFilter) SortFilterSheet(filter, books, shelf, onApply = { filter = it; showFilter = false }, onDismiss = { showFilter = false })
+    // Own shelf: press and hold its chip to rename or delete it.
+    shelfMenu?.let { name ->
+        app.quietreading.feature.book.QsSheet({ shelfMenu = null }) {
+            Text(name, style = QsTheme.headline(22), color = QsTheme.colors.ink, modifier = Modifier.semantics { heading() })
+            QsButton("Rename", { shelfMenu = null; naming = name }, kind = QsButtonKind.Outline)
+            QsButton("Delete shelf", { shelfMenu = null; deleting = name }, kind = QsButtonKind.Destructive)
+        }
+    }
+    naming?.let { old ->
+        ShelfNameDialog(if (old.isEmpty()) "New shelf" else "Rename shelf", old, if (old.isEmpty()) "Make shelf" else "Save",
+            if (old.isEmpty()) "For example Favourites or Book club." else "The books on it stay where they are.",
+            onDismiss = { naming = null }) { raw ->
+            naming = null
+            app.quietreading.feature.book.bookScope.launch {
+                if (old.isEmpty()) app.quietreading.data.OwnShelves.add(env.prefs, raw)?.let { ownShelf = it }
+                else {
+                    app.quietreading.data.OwnShelves.rename(env, old, raw, books)
+                    if (ownShelf == old) ownShelf = raw.trim()
+                }
+            }
+        }
+    }
+    deleting?.let { name ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleting = null },
+            containerColor = QsTheme.colors.surface,
+            title = { Text("Delete the shelf “$name”?", style = QsTheme.headline(22), color = QsTheme.colors.ink) },
+            text = { Text("Its books stay in your Library.", style = QsType.body, color = QsTheme.colors.ink2) },
+            confirmButton = {
+                androidx.compose.material3.TextButton({
+                    deleting = null
+                    if (ownShelf == name) { ownShelf = null; shelfRaw = ReadingStatus.Unsorted.raw }
+                    app.quietreading.feature.book.bookScope.launch { app.quietreading.data.OwnShelves.delete(env, name, books) }
+                }) { Text("Delete shelf", color = QsTheme.colors.error, style = QsType.body.semibold()) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton({ deleting = null }) { Text("Cancel", color = QsTheme.colors.accentInk, style = QsType.body) } },
+        )
+    }
+    if (showFilter) SortFilterSheet(filter, shelfBooks, onApply = { filter = it; showFilter = false }, onDismiss = { showFilter = false })
 }
 
 /** All first, then the four shelves. */
@@ -170,11 +219,17 @@ private val chipOrder = listOf(ReadingStatus.Unsorted) + ReadingStatus.shelves
 
 /** Shelf chips, edge to edge, keeping the selected shelf in view. */
 @Composable
-private fun ShelfChips(shelf: ReadingStatus, count: (ReadingStatus) -> Int, onSelect: (ReadingStatus) -> Unit) {
+private fun ShelfChips(
+    shelf: ReadingStatus, count: (ReadingStatus) -> Int,
+    ownShelf: String?, own: List<Pair<String, Int>>,
+    onOwn: (String) -> Unit, onOwnMenu: (String) -> Unit, onNew: () -> Unit,
+    onSelect: (ReadingStatus) -> Unit,
+) {
     val state = rememberLazyListState()
     val reduce = QsTheme.reduceMotion
-    LaunchedEffect(shelf) {
-        val i = chipOrder.indexOf(shelf)
+    LaunchedEffect(shelf, ownShelf) {
+        // Own shelves come after the five chips and the divider.
+        val i = ownShelf?.let { o -> chipOrder.size + 1 + own.indexOfFirst { it.first == o } } ?: chipOrder.indexOf(shelf)
         // Keep the chip before the selected one in view, so All is never cut off at the edge.
         val (item, offset) = if (i <= 1) 0 to 0 else i to -80
         if (reduce) state.scrollToItem(item, offset) else state.animateScrollToItem(item, offset)
@@ -191,8 +246,16 @@ private fun ShelfChips(shelf: ReadingStatus, count: (ReadingStatus) -> Int, onSe
         horizontalArrangement = Arrangement.spacedBy(QsSpace.s8),
     ) {
         itemsIndexed(chipOrder) { _, s ->
-            QsChip("${if (s == ReadingStatus.Unsorted) "All" else s.shelfName} ${count(s)}", selected = shelf == s) { onSelect(s) }
+            QsChip("${if (s == ReadingStatus.Unsorted) "All" else s.shelfName} ${count(s)}", selected = ownShelf == null && shelf == s) { onSelect(s) }
         }
+        // The reader's own shelves, after a thin divider (Kaja, 12 Dec 2026). Press and hold to rename or delete.
+        item {
+            Box(Modifier.padding(vertical = QsSpace.s12).size(width = 1.dp, height = QsSpace.s20).background(QsTheme.colors.line))
+        }
+        itemsIndexed(own) { _, (name, n) ->
+            QsChip("$name $n", selected = ownShelf == name, onLongClick = { onOwnMenu(name) }, longClickLabel = "Rename or delete") { onOwn(name) }
+        }
+        item { QsChip("New shelf", icon = R.drawable.ic_qs_plus) { onNew() } }
     }
 }
 
@@ -255,9 +318,9 @@ private fun NoResults(query: String, onAdd: () -> Unit) {
 
 /** Flow 7 › Empty shelf: three soft spines and a calm line. */
 @Composable
-private fun EmptyShelf(shelf: ReadingStatus) {
+private fun EmptyShelf(shelf: ReadingStatus, own: Boolean = false) {
     val c = QsTheme.colors
-    val message = when (shelf) {
+    val message = if (own) "Add books to this shelf from a book’s page, or press and hold a book." else when (shelf) {
         ReadingStatus.Reading -> "Books you’re reading show up here. Pick one from Want to read when you’re ready."
         ReadingStatus.ToRead -> "Books you’d like to read one day land here."
         ReadingStatus.Read -> "Finished books gather here, one by one."
@@ -330,14 +393,15 @@ data class LibraryFilter(
 /** Flow 7 › Sort & filter sheet. Changes apply with "Show N books". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SortFilterSheet(filter: LibraryFilter, books: List<Book>, shelf: ReadingStatus, onApply: (LibraryFilter) -> Unit, onDismiss: () -> Unit) {
+private fun SortFilterSheet(filter: LibraryFilter, books: List<Book>, onApply: (LibraryFilter) -> Unit, onDismiss: () -> Unit) {
     val c = QsTheme.colors
     var draft by remember { mutableStateOf(filter) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val base = listOf("Cozy", "Slow", "Hopeful", "Dark", "Funny")
     val moodOptions = base + (books.flatMap { it.moods }.toSet() - base.toSet()).sorted()
-    val resultCount = draft.apply(if (shelf == ReadingStatus.Unsorted) books else books.filter { it.status == shelf }).size
+    // `books` = the books on the chosen chip, for "Show N books".
+    val resultCount = draft.apply(books).size
 
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = state, containerColor = c.surface,

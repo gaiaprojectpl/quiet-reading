@@ -9,6 +9,8 @@ struct BookContextMenu: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
     @State private var confirmDelete = false
+    @State private var pickingShelves = false
+    @AppStorage(OwnShelves.key) private var storedShelves = ""
 
     func body(content: Content) -> some View {
         content
@@ -18,10 +20,21 @@ struct BookContextMenu: ViewModifier {
                         Button { move(to: s) } label: { Label(s.shelfName, image: s.icon) }
                     }
                 }
+                // The reader's own shelves: a tick shows the ones it's on.
+                Menu {
+                    ForEach((OwnShelves.names(storedShelves) + book.shelves).uniqued(), id: \.self) { name in
+                        Toggle(name, isOn: Binding(get: { book.shelves.contains(name) }, set: { on in
+                            if on { book.shelves.append(name) } else { book.shelves.removeAll { $0 == name } }
+                            try? context.save()
+                        }))
+                    }
+                    Button { pickingShelves = true } label: { Label("New shelf", image: "qs.plus") }
+                } label: { Label("Add to my shelves", image: "qs.bookmark") }
                 if let onOpen { Button(action: onOpen) { Label("Open book", image: "qs.book") } }
                 Divider()
                 Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", image: "qs.trash") }
             }
+            .sheet(isPresented: $pickingShelves) { ShelfPickerSheet(book: book) }
             .alert("Delete “\(book.title)”?", isPresented: $confirmDelete) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {

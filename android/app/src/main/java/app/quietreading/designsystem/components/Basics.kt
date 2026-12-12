@@ -35,6 +35,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -69,15 +71,26 @@ fun QsIconButton(@DrawableRes icon: Int, label: String, modifier: Modifier = Mod
 
 /** 🧱 Components › Chip. Selected: soft2 fill, 1.5 dp accent border and a check. Compact pill, 48 dp touch. */
 @Composable
-fun QsChip(title: String, selected: Boolean = false, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
+fun QsChip(
+    title: String, selected: Boolean = false, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null,
+    /** Press and hold (e.g. an own shelf's Rename / Delete), with its accessibility action label. */
+    onLongClick: (() -> Unit)? = null, longClickLabel: String? = null,
+    onClick: () -> Unit,
+) {
     val c = QsTheme.colors
     val haptics = LocalHapticFeedback.current
+    val tap = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onClick() }
     Box(
         modifier
             .heightIn(min = QsSize.touchAndroid)
-            .selectable(selected = selected, role = Role.Checkbox, onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onClick()
-            }),
+            .then(
+                if (onLongClick == null) Modifier.selectable(selected = selected, role = Role.Checkbox, onClick = tap)
+                else Modifier
+                    .semantics { this.selected = selected }
+                    .combinedClickable(role = Role.Checkbox, onClick = tap, onLongClickLabel = longClickLabel, onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick()
+                    })
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(

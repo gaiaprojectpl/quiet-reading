@@ -470,8 +470,12 @@ struct ImportProgressView: View {
         }
         .onAppear { showError = session.phase == .failed }
         .onChange(of: session.phase) { _, phase in
-            if phase == .finished { onContinue() }
+            if phase == .finished, !session.asksAboutShelves { onContinue() }
             showError = phase == .failed
+        }
+        .ownShelvesPrompt(session)
+        .onChange(of: session.asksAboutShelves) { _, asking in
+            if !asking, session.phase == .finished { onContinue() }
         }
         .alert("We couldn’t read this file", isPresented: $showError) {
             Button("Help") {

@@ -44,7 +44,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, SessionEntity::class, QuoteEntity::class], version = 2, exportSchema = false)
+@Database(entities = [BookEntity::class, SessionEntity::class, QuoteEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 
@@ -52,7 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var instance: AppDatabase? = null
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "quiet-reading.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }
@@ -63,6 +63,13 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         listOf("language TEXT", "format TEXT", "workKey TEXT", "seriesId TEXT", "seriesName TEXT", "seriesNumber REAL", "identityChecked INTEGER")
             .forEach { db.execSQL("ALTER TABLE books ADD COLUMN $it") }
+    }
+}
+
+/** v3 (12 Dec 2026): the reader's own shelves, same as iOS `Book.shelves`. */
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE books ADD COLUMN shelves TEXT NOT NULL DEFAULT ''")
     }
 }
 

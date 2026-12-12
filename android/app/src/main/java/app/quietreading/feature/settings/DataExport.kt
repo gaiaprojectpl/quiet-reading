@@ -18,12 +18,12 @@ object DataExport {
     fun files(context: Context, books: List<Book>): List<File> {
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         fun d(t: Long) = iso.format(Date(t))
-        val csv = StringBuilder("Title,Author,ISBN13,Number of Pages,Shelf,Current Page,Date Added,Date Finished,My Rating,Moods\n")
+        val csv = StringBuilder("Title,Author,ISBN13,Number of Pages,Shelf,Current Page,Date Added,Date Finished,My Rating,Moods,Bookshelves\n")
         for (b in books) {
             csv.append(listOf(
                 esc(b.title), esc(b.author), esc(b.isbn ?: ""), b.pageCount?.toString() ?: "", esc(b.status.shelfName),
                 b.currentPage.toString(), d(b.dateAdded), b.dateFinished?.let(::d) ?: "",
-                (b.stars ?: b.entity.rating?.toDouble())?.toString() ?: "", esc(b.moods.joinToString("; ")),
+                (b.stars ?: b.entity.rating?.toDouble())?.toString() ?: "", esc(b.moods.joinToString("; ")), esc(b.shelves.joinToString(", ")),
             ).joinToString(",")).append('\n')
         }
         val quotes = StringBuilder("Book,Author,Quote,Page,Feeling,Date\n")

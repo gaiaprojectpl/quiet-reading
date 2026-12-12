@@ -11,6 +11,9 @@ nonisolated struct ImportedBook: Sendable, Equatable {
     var rating: Int?
     var source: BookSource
     var format: BookFormat = .paper
+    /// The reader's own shelves in the source app (Goodreads "Bookshelves", StoryGraph "Tags"), as written there.
+    /// Only made in Quiet Reading if the reader says yes (ImportSession › shelf offer).
+    var shelves: [String] = []
     /// Kindle highlights, saved as quotes.
     var highlights: [Highlight] = []
 
@@ -64,7 +67,8 @@ nonisolated enum LibraryCSV {
             dateFinished: date(v("Date Read")),
             rating: Int(v("My Rating")).flatMap { $0 > 0 ? $0 : nil },
             source: .goodreads,
-            format: format(v("Binding"))
+            format: format(v("Binding")),
+            shelves: ownShelves(v("Bookshelves"), besides: v("Exclusive Shelf"))
         )
     }
 
@@ -81,7 +85,8 @@ nonisolated enum LibraryCSV {
             dateFinished: date(v("Last Date Read")),
             rating: Double(v("Star Rating")).map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil },
             source: .storyGraph,
-            format: format(v("Format"))
+            format: format(v("Format")),
+            shelves: ownShelves(v("Tags"), besides: v("Read Status"))
         )
     }
 
@@ -104,9 +109,22 @@ nonisolated enum LibraryCSV {
         switch raw.lowercased() {
         case "currently-reading": .reading
         case "read": .read
-        case "did-not-finish": .stopped
+        // Goodreads readers often make their own "gave up" shelf; StoryGraph has "paused".
+        case "did-not-finish", "dnf", "abandoned", "gave-up", "stopped", "stopped-reading": .stopped
+        case "paused", "on-hold": .reading
         default: .toRead
         }
+    }
+
+    /// "to-read, favourites, book-club" → ["favourites", "book-club"]: the status shelves are left out
+    /// (they decide Reading / Want to read / Finished / Stopped instead).
+    static func ownShelves(_ raw: String, besides status: String) -> [String] {
+        let statusNames: Set<String> = ["read", "to-read", "currently-reading", "did-not-finish", "dnf", "abandoned",
+                                        "gave-up", "stopped", "stopped-reading", "paused", "on-hold", status.lowercased()]
+        return raw.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !statusNames.contains($0.lowercased()) }
+            .uniquedIgnoringCase()
     }
 
     /// Goodreads writes ISBNs as ="9780…". Keep digits (and a final X) only.

@@ -52,7 +52,9 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
     // Several ways in now, so the reader chooses (Kaja, 30 Nov); the file picker no longer opens by itself.
     val (lastImport, _) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.lastImport, 0L)
     val (lastImportSource, _) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.lastImportSource, "")
-    LaunchedEffect(s.phase) { if (s.phase == ImportSession.Phase.Finished && started) onClose() }
+    // "Bring your own shelves too?" first; close once it's answered and the covers are done.
+    LaunchedEffect(s.phase, s.asksAboutShelves) { if (s.phase == ImportSession.Phase.Finished && started && !s.asksAboutShelves) onClose() }
+    app.quietreading.feature.library.OwnShelvesPrompt()
     val running = started && s.phase != ImportSession.Phase.Failed
 
     FlowScreen(

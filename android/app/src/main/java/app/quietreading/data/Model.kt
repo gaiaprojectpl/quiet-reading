@@ -69,6 +69,8 @@ data class BookEntity(
     val stars: Double? = null,
     /** "How did it feel?" chips chosen at the Finished moment, joined with "|". */
     val moods: String = "",
+    /** The reader's own shelves this book is on ("Favourites", "Book club"), joined with "|". See OwnShelves. */
+    val shelves: String = "",
     /** Language of this edition ("English", "Polish"…), null = not set. */
     val language: String? = null,
     /** Paper (null), "ebook" or "audio". */
@@ -135,6 +137,7 @@ data class Book(
     val source get() = BookSource.of(entity.source)
     val stars get() = entity.stars
     val moods: List<String> get() = entity.moods.split("|").filter { it.isNotBlank() }
+    val shelves: List<String> get() = entity.shelves.split("|").filter { it.isNotBlank() }
     val lastUpdated get() = entity.lastUpdated
     val dateAdded get() = entity.dateAdded
     val dateFinished get() = entity.dateFinished

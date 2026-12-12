@@ -45,6 +45,8 @@ object Keys {
     val plusTrialEndedSeen = booleanPreferencesKey("plusTrialEndedSeen")
     val noteInputMode = stringPreferencesKey("noteInputMode")
     val companionEnabled = booleanPreferencesKey("companionEnabled")
+    /** The reader's own shelves in order, one name per line (OwnShelves). */
+    val ownShelves = stringPreferencesKey("ownShelves")
 }
 
 class Prefs(private val context: Context) {

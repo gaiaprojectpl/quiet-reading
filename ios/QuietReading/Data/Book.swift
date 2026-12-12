@@ -76,6 +76,9 @@ final class Book {
     var stars: Double?
     /// "How did it feel?" chips chosen at the Finished moment.
     var moods: [String] = []
+    /// The reader's own shelves this book is on ("Favourites", "Book club"), next to its status shelf.
+    /// Names only; their order and empty shelves are kept by `OwnShelves`.
+    var shelves: [String] = []
     /// Language of this edition, e.g. "English" (set when adding by hand or editing details).
     var language: String?
     /// Paper (nil), e-book or audiobook. Audiobooks: `pageCount` = total minutes, `currentPage` = minutes listened.

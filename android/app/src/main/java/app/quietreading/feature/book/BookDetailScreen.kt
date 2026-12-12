@@ -88,6 +88,7 @@ import app.quietreading.designsystem.components.QsIcon
 import app.quietreading.designsystem.components.QsIconButton
 import app.quietreading.designsystem.components.QsListCard
 import app.quietreading.designsystem.components.QsListRow
+import app.quietreading.feature.library.ShelfPickerSheet
 import app.quietreading.designsystem.components.QsProgressBar
 import app.quietreading.designsystem.components.QsSegmented
 import app.quietreading.designsystem.components.pressable
@@ -112,6 +113,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
     var tab by rememberSaveable { mutableStateOf(DetailTab.Progress) }
     var showMove by remember { mutableStateOf(false) }
     var showMoods by remember { mutableStateOf(false) }
+    var showShelves by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var coverMenu by remember { mutableStateOf(false) }
@@ -240,7 +242,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                             }
                         } else if (book.status == ReadingStatus.ToRead || book.status == ReadingStatus.Unsorted) actions()
                         NotesSummary(quotes, notes) { tab = DetailTab.Quotes }
-                        InfoCard(book, rememberAllBooks().orEmpty(), nav) { showMoods = true }
+                        InfoCard(book, rememberAllBooks().orEmpty(), nav, onShelves = { showShelves = true }) { showMoods = true }
                     }
                     DetailTab.Quotes -> {
                         if (quotes.isEmpty()) {
@@ -287,6 +289,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
     }
     if (showMove) MoveToShelfSheet(book, notifier, onDismiss = { showMove = false }, onRemove = { showMove = false; confirmRemove = true })
     if (showMoods) MoodsSheet(book) { showMoods = false }
+    if (showShelves) ShelfPickerSheet(book) { showShelves = false }
     if (coverMenu) {
         QsSheet({ coverMenu = false }) {
             Text(if (book.coverFile == null) "Add a cover" else "Change the cover", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
@@ -405,7 +408,7 @@ private fun NoteCard(n: SessionEntity, onEdit: () -> Unit, onDelete: () -> Unit)
 }
 
 @Composable
-private fun InfoCard(book: Book, library: List<Book>, nav: AppNav, onMoods: () -> Unit) {
+private fun InfoCard(book: Book, library: List<Book>, nav: AppNav, onShelves: () -> Unit, onMoods: () -> Unit) {
     val context = LocalContext.current
     val env = LocalApp.current
     val notifier = LocalNotifier.current
@@ -423,6 +426,8 @@ private fun InfoCard(book: Book, library: List<Book>, nav: AppNav, onMoods: () -
             add { QsListRow(R.drawable.ic_qs_check, "Finished", dayMonth(finished, year = true) + (stars?.let { " · ★ ${starsText(it)}" } ?: "")) }
         }
         add { QsListRow(R.drawable.ic_qs_tag, "Moods", book.moods.ifEmpty { null }?.joinToString(" · ") ?: "Add how it felt", onClick = onMoods) }
+        // The reader's own shelves (Favourites, Book club…), next to the status shelf.
+        add { QsListRow(R.drawable.ic_qs_bookmark, "Shelves", book.shelves.ifEmpty { null }?.joinToString(" · ") ?: "Add to a shelf", onClick = onShelves) }
         WorkIndex.label(book.seriesName, book.seriesNumber)?.let { label ->
             // Tap for every book in the series, in order.
             val id = book.entity.seriesId
