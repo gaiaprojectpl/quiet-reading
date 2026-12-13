@@ -71,6 +71,10 @@ data class BookEntity(
     val moods: String = "",
     /** The reader's own shelves this book is on ("Favourites", "Book club"), joined with "|". See OwnShelves. */
     val shelves: String = "",
+    /** Earlier finishes (rereads, 13 Dec 2026), epoch ms joined with "|", oldest first; 0 = finished before, date unknown. */
+    val previousReads: String = "",
+    /** When the current reread started (null = the first read). Start date and pace count only this read. */
+    val rereadStarted: Long? = null,
     /** Language of this edition ("English", "Polish"…), null = not set. */
     val language: String? = null,
     /** Paper (null), "ebook" or "audio". */
@@ -182,7 +186,12 @@ data class Book(
     }
 
     /** When reading started: the first progress update, otherwise when it was added. */
-    val startedDate: Long get() = sessions.minOfOrNull { it.date } ?: dateAdded
+    val startedDate: Long get() = entity.rereadStarted?.let { r -> sessions.map { it.date }.filter { it >= r }.minOrNull() ?: r }
+        ?: sessions.minOfOrNull { it.date } ?: dateAdded
+    /** Earlier finishes, oldest first (0 = date unknown). */
+    val previousReads: List<Long> get() = entity.previousReads.split("|").mapNotNull { it.toLongOrNull() }
+    /** Finished reads, the current one included. */
+    val timesRead: Int get() = previousReads.size + if (status == ReadingStatus.Read) 1 else 0
 
     /** Used to skip books that are already on the shelf. */
     val matchKey: String get() = matchKey(title, author, isbn)

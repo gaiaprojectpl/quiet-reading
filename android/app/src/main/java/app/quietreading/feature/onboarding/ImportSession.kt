@@ -101,6 +101,7 @@ object ImportSession {
                     currentPage = if (it.status == ReadingStatus.Read) (it.pageCount ?: 0) else 0,
                     status = it.status.raw, source = it.source.raw, rating = it.rating, dateFinished = it.dateFinished,
                     format = if (it.format == app.quietreading.data.BookFormat.Paper) null else it.format.raw,
+                    previousReads = it.previousReads.joinToString("|"),
                 )
             }
             val ids = dao.insertAll(fresh)

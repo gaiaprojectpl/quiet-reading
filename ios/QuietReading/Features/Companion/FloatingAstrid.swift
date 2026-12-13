@@ -14,8 +14,19 @@ final class AstridOverlay {
 
     private var window: PassthroughWindow?
     private var host: UIHostingController<AnyView>?
-    /// What the floating layer watches: camera screens open, and whether the splash has finished.
+    /// What the floating layer watches: camera screens open, the keyboard, and whether the splash has finished.
     let state = AstridOverlayState()
+
+    private init() {
+        // The button never sits on the keyboard: it steps aside while typing.
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.state.keyboardUp = true }
+        }
+        nc.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.state.keyboardUp = false }
+        }
+    }
     /// The button's frame in window points, kept by the SwiftUI layer for hit testing.
     var buttonFrame: CGRect = .zero
 
@@ -57,6 +68,8 @@ final class AstridOverlayState {
     var cameraCount = 0
     /// The splash has finished (the button appears with the app, not over the splash).
     var launched = false
+    /// The keyboard is open (the button hides so it never covers keys).
+    var keyboardUp = false
 }
 
 /// A window that only catches touches on Astrid's button, or on anything it presents (the chat, Plus).
@@ -98,9 +111,10 @@ struct FloatingAstridLayer: View {
     @AppStorage(OnboardingStorage.key) private var onboardingDone = false
     private var overlay: AstridOverlayState { AstridOverlay.shared.state }
 
-    /// Hidden during onboarding, over the splash, in Astrid's chat, on the camera and where a screen asks (`buttonHidden`).
+    /// Hidden during onboarding, over the splash, in Astrid's chat, on the camera, while the keyboard is open
+    /// and where a screen asks (`buttonHidden`).
     private var visible: Bool {
-        allowed && onboardingDone && overlay.launched && overlay.cameraCount == 0 && !companion.isOpen && !companion.buttonHidden
+        allowed && onboardingDone && overlay.launched && overlay.cameraCount == 0 && !overlay.keyboardUp && !companion.isOpen && !companion.buttonHidden
     }
 
     private let size: CGFloat = 56

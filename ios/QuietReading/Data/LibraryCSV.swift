@@ -14,6 +14,8 @@ nonisolated struct ImportedBook: Sendable, Equatable {
     /// The reader's own shelves in the source app (Goodreads "Bookshelves", StoryGraph "Tags"), as written there.
     /// Only made in Quiet Reading if the reader says yes (ImportSession › shelf offer).
     var shelves: [String] = []
+    /// Earlier finishes from the export ("Read Count" 3 → 2 earlier reads; dates unknown unless StoryGraph lists them).
+    var previousReads: [Date] = []
     /// Kindle highlights, saved as quotes.
     var highlights: [Highlight] = []
 
@@ -68,7 +70,8 @@ nonisolated enum LibraryCSV {
             rating: Int(v("My Rating")).flatMap { $0 > 0 ? $0 : nil },
             source: .goodreads,
             format: format(v("Binding")),
-            shelves: ownShelves(v("Bookshelves"), besides: v("Exclusive Shelf"))
+            shelves: ownShelves(v("Bookshelves"), besides: v("Exclusive Shelf")),
+            previousReads: earlierReads(count: Int(v("Read Count")) ?? 0, dates: [], last: date(v("Date Read")))
         )
     }
 
@@ -86,7 +89,10 @@ nonisolated enum LibraryCSV {
             rating: Double(v("Star Rating")).map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil },
             source: .storyGraph,
             format: format(v("Format")),
-            shelves: ownShelves(v("Tags"), besides: v("Read Status"))
+            shelves: ownShelves(v("Tags"), besides: v("Read Status")),
+            previousReads: earlierReads(count: Int(v("Read Count")) ?? 0,
+                                        dates: v("Dates Read").split(separator: ",").compactMap { date(String($0).split(separator: "-").last.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? "") },
+                                        last: date(v("Last Date Read")))
         )
     }
 
@@ -114,6 +120,14 @@ nonisolated enum LibraryCSV {
         case "paused", "on-hold": .reading
         default: .toRead
         }
+    }
+
+    /// A read count of 3 means 2 earlier finishes. Known dates (StoryGraph) are used, oldest first; the rest are unknown.
+    static func earlierReads(count: Int, dates: [Date], last: Date?) -> [Date] {
+        guard count > 1 else { return [] }
+        let earlier = dates.sorted().filter { $0 != last }
+        let known = Array(earlier.suffix(count - 1))
+        return Array(repeating: Date(timeIntervalSince1970: 0), count: max(0, count - 1 - known.count)) + known
     }
 
     /// "to-read, favourites, book-club" → ["favourites", "book-club"]: the status shelves are left out

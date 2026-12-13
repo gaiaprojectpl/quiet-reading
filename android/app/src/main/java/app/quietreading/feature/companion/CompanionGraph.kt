@@ -3,6 +3,7 @@ package app.quietreading.feature.companion
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
@@ -74,8 +75,11 @@ fun HidesAstrid() {
  * Open foldables keep it docked in the rail (CompanionButtonSlot inRail).
  */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun FloatingAstrid(nav: AppNav, modifier: Modifier = Modifier) {
     if (AstridCamera.open > 0) return
+    // The button never sits on the keyboard: it steps aside while typing.
+    if (androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible) return
     val (savedSide, setSide) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.astridSide, "right")
     val (savedHeight, setHeight) = app.quietreading.data.rememberPref(app.quietreading.data.Keys.astridHeight, 1f)
     // Local copies so the button settles at once; the stored values follow.

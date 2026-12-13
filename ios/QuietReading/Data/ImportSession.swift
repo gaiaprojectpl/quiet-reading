@@ -71,6 +71,7 @@ final class ImportSession {
                 status: item.status, source: item.source, rating: item.rating, dateFinished: item.dateFinished
             )
             book.format = item.format
+            book.previousReads = item.previousReads
             if item.format == .audio { book.pageCount = nil; book.currentPage = 0 }   // page counts don't fit audiobooks
             // Kindle highlights become quotes (also for books already on the shelf).
             let target: Book

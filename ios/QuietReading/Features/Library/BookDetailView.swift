@@ -371,7 +371,7 @@ struct BookDetailView: View {
         }
     }
 
-    private var hasActions: Bool { book.status == .reading || book.status == .toRead || book.status == .unsorted }
+    private var hasActions: Bool { book.status == .reading || book.status == .toRead || book.status == .unsorted || book.status == .read }
 
     @ViewBuilder private var actions: some View {
         if book.status == .reading {
@@ -389,6 +389,21 @@ struct BookDetailView: View {
             // From a bookshelf scan: the one thing to do is say where it belongs.
             Button("Move to shelf") { showMove = true }
                 .buttonStyle(QsButtonStyle(priority: .primary))
+        } else if book.status == .read {
+            // Rereads (Kaja, 13 Dec 2026): the finish is kept as an earlier read.
+            Button("Read it again") { readAgain() }
+                .buttonStyle(QsButtonStyle(priority: .secondary))
+        }
+    }
+
+    private func readAgain() {
+        let undo = book.readAgain()
+        try? context.save()
+        notifications.show(String(localized: "Reading again"),
+                           message: String(localized: "Your earlier read of “\(book.title)” is kept."),
+                           kind: .info, actionTitle: String(localized: "Undo")) { [context] in
+            undo()
+            try? context.save()
         }
     }
 
@@ -575,6 +590,9 @@ struct BookDetailView: View {
             if book.status == .read, let finished = book.dateFinished {
                 QsListRow(icon: "qs.check", title: "Finished", subtitle: LocalizedStringKey(finishedLine(finished)))
             }
+            if !book.previousReads.isEmpty {
+                QsListRow(icon: "qs.refresh", title: "Read before", subtitle: LocalizedStringKey(Self.readBeforeLine(book.previousReads)))
+            }
             QsListRow(icon: "qs.tag", title: "Moods",
                       subtitle: LocalizedStringKey(book.moods.isEmpty ? String(localized: "Add how it felt") : book.moods.joined(separator: " · "))) {
                 editingMoods = true
@@ -615,6 +633,13 @@ struct BookDetailView: View {
             BookAdder.add(title: next.title, author: next.author, isbn: match?.isbn, pageCount: match?.pageCount, status: .toRead,
                           photo: nil, coverURL: match?.coverURL, context: context, notifications: notifications)
         }
+    }
+
+    /// "1 time · March 2025" / "2 times · 2023, March 2025" (unknown dates are left out).
+    static func readBeforeLine(_ reads: [Date]) -> String {
+        let known = reads.filter { $0.timeIntervalSince1970 > 0 }.map { $0.formatted(.dateTime.month(.wide).year()) }
+        let count = reads.count == 1 ? String(localized: "1 time") : String(localized: "\(reads.count) times")
+        return known.isEmpty ? count : count + " · " + known.joined(separator: ", ")
     }
 
     private func finishedLine(_ date: Date) -> String {

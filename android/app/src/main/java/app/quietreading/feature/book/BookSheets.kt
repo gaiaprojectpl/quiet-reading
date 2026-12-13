@@ -48,6 +48,27 @@ import app.quietreading.designsystem.medium
 import kotlinx.coroutines.launch
 
 /** Moves a book to a shelf and shows "Moved to …" with Undo (Flow 7 › Step 4). */
+/** "Read it again" (rereads, 13 Dec 2026): the finish so far becomes an earlier read; the new read starts at the beginning. */
+internal fun readAgain(book: Book, library: app.quietreading.data.Library, notifier: Notifier) {
+    val previous: BookEntity = book.entity
+    bookScope.launch {
+        val reads = (book.previousReads + (previous.dateFinished ?: 0L)).joinToString("|")
+        library.save(previous.copy(status = ReadingStatus.Reading.raw, dateFinished = null, currentPage = 0,
+            previousReads = reads, rereadStarted = System.currentTimeMillis()))
+        notifier.show("Reading again", "Your earlier read of “${book.title}” is kept.", NoticeKind.Info, actionTitle = "Undo") {
+            bookScope.launch { library.dao.update(previous) }
+        }
+    }
+}
+
+/** "1 time · March 2025" / "2 times · 2023, March 2025" (unknown dates are left out). */
+internal fun readBeforeLine(reads: List<Long>): String {
+    val fmt = java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault())
+    val known = reads.filter { it > 0 }.map { fmt.format(java.util.Date(it)) }
+    val count = if (reads.size == 1) "1 time" else "${reads.size} times"
+    return if (known.isEmpty()) count else count + " · " + known.joinToString(", ")
+}
+
 internal fun moveBook(book: Book, status: ReadingStatus, library: app.quietreading.data.Library, notifier: Notifier) {
     if (status == book.status) return
     val previous: BookEntity = book.entity

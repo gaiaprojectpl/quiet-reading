@@ -23,6 +23,8 @@ data class ImportedBook(
     /** The reader's own shelves in the source app (Goodreads "Bookshelves", StoryGraph "Tags"), as written there.
      *  Only made in Quiet Reading if the reader says yes (ImportSession › shelf offer). */
     val shelves: List<String> = emptyList(),
+    /** Earlier finishes from the export ("Read Count" 3 → 2 earlier reads), epoch ms, 0 = date unknown. */
+    val previousReads: List<Long> = emptyList(),
 )
 
 class LibraryCsvException(val reason: Reason) : Exception(reason.name) {
@@ -67,6 +69,7 @@ object LibraryCsv {
             rating = v("My Rating").toIntOrNull()?.takeIf { it > 0 },
             source = BookSource.Goodreads,
             shelves = ownShelves(v("Bookshelves"), besides = v("Exclusive Shelf")),
+            previousReads = earlierReads(v("Read Count").toIntOrNull() ?: 0, emptyList(), date(v("Date Read"))),
         )
     }
 
@@ -83,6 +86,8 @@ object LibraryCsv {
             rating = v("Star Rating").toDoubleOrNull()?.roundToInt()?.takeIf { it > 0 },
             source = BookSource.StoryGraph,
             shelves = ownShelves(v("Tags"), besides = v("Read Status")),
+            previousReads = earlierReads(v("Read Count").toIntOrNull() ?: 0,
+                v("Dates Read").split(",").mapNotNull { date(it.split("-").last().trim()) }, date(v("Last Date Read"))),
         )
     }
 
@@ -95,6 +100,13 @@ object LibraryCsv {
         "did-not-finish", "dnf", "abandoned", "gave-up", "stopped", "stopped-reading" -> ReadingStatus.Stopped
         "paused", "on-hold" -> ReadingStatus.Reading
         else -> ReadingStatus.ToRead
+    }
+
+    /** A read count of 3 means 2 earlier finishes. Known dates (StoryGraph) are used, oldest first; the rest are unknown. */
+    fun earlierReads(count: Int, dates: List<Long>, last: Long?): List<Long> {
+        if (count <= 1) return emptyList()
+        val known = dates.sorted().filter { it != last }.takeLast(count - 1)
+        return List(maxOf(0, count - 1 - known.size)) { 0L } + known
     }
 
     /** "to-read, favourites, book-club" → ["favourites", "book-club"]: the status shelves are left out

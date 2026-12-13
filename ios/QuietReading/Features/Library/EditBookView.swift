@@ -49,6 +49,12 @@ struct EditBookView: View {
                     QsMenuField(label: "Format", options: BookFormat.allCases.map { ($0, $0.name) }, selection: $format)
                     QsTextField(label: format == .audio ? "Length in minutes" : "Pages", text: $pages,
                                 prompt: format == .audio ? "For example 630 (10 h 30 min)" : "For example 320", keyboard: .numberPad)
+                        // Pages and minutes don't mix: switching to or from audiobook asks for the new length.
+                        .onChange(of: format) { old, new in if (old == .audio) != (new == .audio) { pages = "" } }
+                    if format != book.format, book.currentPage > 0 {
+                        Text("You keep your place: \(Int(((book.progress ?? 0) * 100).rounded()))% read.")
+                            .font(.footnote).foregroundStyle(theme.palette.ink2)
+                    }
                 }
                 .padding(.horizontal, Space.s20)
                 .padding(.vertical, Space.s16)
@@ -126,10 +132,14 @@ struct EditBookView: View {
         book.title = title.trimmingCharacters(in: .whitespaces)
         book.author = author.trimmingCharacters(in: .whitespaces)
         let n = Int(pages.filter(\.isNumber)) ?? 0
-        book.pageCount = n > 0 ? n : nil
+        if format != book.format {
+            // Paper → audiobook (or back): the reader keeps their place, in pages or minutes.
+            book.switchFormat(to: format, length: n > 0 ? n : nil)
+        } else {
+            book.pageCount = n > 0 ? n : nil
+        }
         if let p = book.pageCount, book.currentPage > p { book.currentPage = p }
         book.language = language
-        book.format = format
         if let newCover { book.coverData = newCover }
         book.lastUpdated = .now
         try? context.save()

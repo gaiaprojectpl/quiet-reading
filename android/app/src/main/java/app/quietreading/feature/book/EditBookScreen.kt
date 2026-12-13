@@ -137,9 +137,13 @@ fun EditBookScreen(book: Book, onClose: () -> Unit) {
                     val file = newCover?.let { env.covers.save(it) }
                     if (file != null) book.coverFile?.let { env.covers.delete(it) }
                     val n = pages.filter { it.isDigit() }.toIntOrNull()?.takeIf { it > 0 }
+                    // Paper → audiobook (or back): the reader keeps their place, in pages or minutes.
+                    val share = book.progress
+                    val kept = if (format != book.format && share != null && n != null) kotlin.math.round(share * n).toInt()
+                        else n?.let { minOf(book.currentPage, it) } ?: book.currentPage
                     env.library.save(book.entity.copy(
                         title = title.trim(), author = author.trim(), pageCount = n,
-                        currentPage = n?.let { minOf(book.currentPage, it) } ?: book.currentPage,
+                        currentPage = kept,
                         language = language, format = if (format == BookFormat.Paper) null else format.raw,
                         coverFile = file ?: book.coverFile,
                     ))
@@ -182,7 +186,14 @@ fun EditBookScreen(book: Book, onClose: () -> Unit) {
         QsLabeled("Title") { QsTextField(title, { title = it }, "Title") }
         QsLabeled("Author") { QsTextField(author, { author = it }, "Author") }
         QsMenuField("Language", BookLanguage.all.map { it to it }, language) { language = it }
-        QsMenuField("Format", BookFormat.entries.map { it to it.label }, format) { format = it }
+        // Pages and minutes don't mix: switching to or from audiobook asks for the new length.
+        QsMenuField("Format", BookFormat.entries.map { it to it.label }, format) { new ->
+            if ((new == BookFormat.Audio) != (format == BookFormat.Audio)) pages = ""
+            format = new
+        }
+        if (format != book.format && book.currentPage > 0) book.progress?.let {
+            Text("You keep your place: ${kotlin.math.round(it * 100).toInt()}% read.", style = app.quietreading.designsystem.QsType.footnote, color = app.quietreading.designsystem.QsTheme.colors.ink2)
+        }
         QsLabeled(if (format == BookFormat.Audio) "Length in minutes" else "Pages") {
             QsTextField(pages, { v -> pages = v.filter { it.isDigit() }.take(5) },
                 if (format == BookFormat.Audio) "For example 630 (10 h 30 min)" else "For example 320", number = true)

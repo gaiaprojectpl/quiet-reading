@@ -79,6 +79,11 @@ final class Book {
     /// The reader's own shelves this book is on ("Favourites", "Book club"), next to its status shelf.
     /// Names only; their order and empty shelves are kept by `OwnShelves`.
     var shelves: [String] = []
+    /// Earlier finishes of this book, oldest first (rereads, Kaja 13 Dec 2026). A date of 1 Jan 1970 means
+    /// "finished before, date unknown" (an imported read count). The current read's finish stays in `dateFinished`.
+    var previousReads: [Date] = []
+    /// When the current reread started (nil = the first read). Start date and pace count only this read.
+    var rereadStarted: Date?
     /// Language of this edition, e.g. "English" (set when adding by hand or editing details).
     var language: String?
     /// Paper (nil), e-book or audiobook. Audiobooks: `pageCount` = total minutes, `currentPage` = minutes listened.
@@ -162,7 +167,36 @@ final class Book {
 
     /// When reading started: the first progress update, otherwise when it was added.
     var startedDate: Date {
-        sessions.map(\.date).min() ?? dateAdded
+        if let r = rereadStarted { return sessions.map(\.date).filter { $0 >= r }.min() ?? r }
+        return sessions.map(\.date).min() ?? dateAdded
+    }
+
+    /// Finished reads, the current one included: "Read 2 times".
+    var timesRead: Int { previousReads.count + (status == .read ? 1 : 0) }
+
+    /// "Read it again": the finish so far becomes an earlier read, and a new read starts at the beginning.
+    /// Returns a closure that puts everything back (for Undo).
+    func readAgain() -> () -> Void {
+        let previous = (status, dateFinished, currentPage, lastUpdated, previousReads, rereadStarted)
+        previousReads.append(dateFinished ?? Date(timeIntervalSince1970: 0))
+        status = .reading
+        dateFinished = nil
+        currentPage = 0
+        rereadStarted = .now
+        lastUpdated = .now
+        return { [weak self] in
+            guard let self else { return }
+            (self.status, self.dateFinished, self.currentPage, self.lastUpdated, self.previousReads, self.rereadStarted) = previous
+        }
+    }
+
+    /// Switching paper / e-book / audiobook keeps the reader's place: same share of the book, in the new unit.
+    func switchFormat(to newFormat: BookFormat, length newLength: Int?) {
+        let share = progress
+        format = newFormat
+        pageCount = newLength
+        if let share, let newLength { currentPage = Int((share * Double(newLength)).rounded()) }
+        else if newFormat == .audio || newLength == nil { currentPage = min(currentPage, newLength ?? currentPage) }
     }
 
     /// The start date only when it makes sense: an imported book is added long after it was finished,

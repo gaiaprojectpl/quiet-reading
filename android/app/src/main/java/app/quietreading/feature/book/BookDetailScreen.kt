@@ -163,6 +163,8 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
             ReadingStatus.ToRead -> QsButton("Start reading", { moveBook(book, ReadingStatus.Reading, library, notifier) })
             // From a bookshelf scan: the one thing to do is say where it belongs.
             ReadingStatus.Unsorted -> QsButton("Move to shelf", { showMove = true })
+            // Rereads (13 Dec 2026): the finish is kept as an earlier read.
+            ReadingStatus.Read -> QsButton("Read it again", { readAgain(book, library, notifier) }, kind = QsButtonKind.Secondary)
             else -> {}
         }
     }
@@ -241,7 +243,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
                                 TimerRow(book)
                                 actions()
                             }
-                        } else if (book.status == ReadingStatus.ToRead || book.status == ReadingStatus.Unsorted) actions()
+                        } else if (book.status == ReadingStatus.ToRead || book.status == ReadingStatus.Unsorted || book.status == ReadingStatus.Read) actions()
                         NotesSummary(quotes, notes) { tab = DetailTab.Quotes }
                         InfoCard(book, rememberAllBooks().orEmpty(), nav, onShelves = { showShelves = true }) { showMoods = true }
                     }
@@ -426,6 +428,7 @@ private fun InfoCard(book: Book, library: List<Book>, nav: AppNav, onShelves: ()
             val stars = book.stars ?: book.entity.rating?.toDouble()
             add { QsListRow(R.drawable.ic_qs_check, "Finished", dayMonth(finished, year = true) + (stars?.let { " · ★ ${starsText(it)}" } ?: "")) }
         }
+        if (book.previousReads.isNotEmpty()) add { QsListRow(R.drawable.ic_qs_refresh, "Read before", readBeforeLine(book.previousReads)) }
         add { QsListRow(R.drawable.ic_qs_tag, "Moods", book.moods.ifEmpty { null }?.joinToString(" · ") ?: "Add how it felt", onClick = onMoods) }
         // The reader's own shelves (Favourites, Book club…), next to the status shelf.
         add { QsListRow(R.drawable.ic_qs_bookmark, "Shelves", book.shelves.ifEmpty { null }?.joinToString(" · ") ?: "Add to a shelf", onClick = onShelves) }

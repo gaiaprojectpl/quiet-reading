@@ -44,7 +44,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, SessionEntity::class, QuoteEntity::class], version = 3, exportSchema = false)
+@Database(entities = [BookEntity::class, SessionEntity::class, QuoteEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 
@@ -52,7 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var instance: AppDatabase? = null
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "quiet-reading.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }
@@ -70,6 +70,14 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
 private val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE books ADD COLUMN shelves TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+/** v4 (13 Dec 2026): rereads, same as iOS `Book.previousReads` / `rereadStarted`. */
+private val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE books ADD COLUMN previousReads TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE books ADD COLUMN rereadStarted INTEGER")
     }
 }
 
