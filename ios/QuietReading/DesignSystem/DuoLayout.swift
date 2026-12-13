@@ -45,9 +45,15 @@ struct DuoLayout: Equatable {
     static func make(from geo: GeometryProxy, hinge: DeviceHinge?) -> DuoLayout {
         let size = geo.size
         let occlusion = geo.reservedRegions(kind: .occlusion).filter(\.isActive)
-        // The system column: a tall occlusion region against the right edge.
+        // Only a foldable reports a fold (even while flat). iPhones report the Dynamic Island as occlusion, so that isn't enough.
+        let isDuo = !geo.reservedRegions(kind: .division, options: .includeInactive).isEmpty
+        // The system column (clock, wifi, battery): an occlusion region in the top-right corner, against the right edge.
+        // Earlier iOS 27 builds reported it as a tall strip down the whole edge; newer ones report only the top box
+        // (84 × 124 open, can be wider than tall closed), so its shape is not checked (Kaja, 13 Dec 2026).
+        // (Not gated on `isDuo`: the closed Duo's outer screen may report no fold. An iPhone's Dynamic Island sits in the middle.)
         let column = occlusion
-            .filter { $0.frame.maxX >= size.width - 1 && $0.frame.minX > size.width / 2 && $0.frame.height > $0.frame.width }
+            .filter { $0.frame.maxX >= size.width - 1 && $0.frame.minX > size.width / 2 && $0.frame.minY <= size.height / 4
+                      && size.width - $0.frame.minX <= size.width / 4 }
             .map { size.width - $0.frame.minX }
             .max() ?? 0
         // A camera/status band across the top (anything at the top edge that isn't inside the column).
@@ -55,9 +61,6 @@ struct DuoLayout: Equatable {
             .filter { $0.frame.minY <= 1 && $0.frame.minX < size.width - column - 1 }
             .map(\.frame.maxY)
             .max() ?? 0
-        // Only a foldable reports a fold (even while flat). iPhones report the Dynamic Island as occlusion, so that isn't enough.
-        let isDuo = !geo.reservedRegions(kind: .division, options: .includeInactive).isEmpty
-
         // The fold only matters while the phone is open. When the app starts already open, the hinge
         // hasn't been reported yet and a flat fold counts as "inactive" – so use it unless the hinge says closed.
         // (Closed, the outer screen reports no fold at all.)
