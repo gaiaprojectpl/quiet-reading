@@ -48,6 +48,10 @@ import java.util.Locale
  * (read, currently-reading, to-read; Goodreads shows the latest 100 per shelf). One-way, no password.
  */
 object GoodreadsLink {
+    /** Hidden for now (Kaja, 13 Dec 2026): Goodreads may have switched off the public shelf feeds in Nov 2026
+     *  and it isn't tested since. CSV import is the way in. Turn back on once a real profile imports again. */
+    const val isOffered = false
+
     enum class Failure { NotALink, PrivateProfile, Offline, Empty }
     class LinkException(val failure: Failure) : Exception(failure.name)
 

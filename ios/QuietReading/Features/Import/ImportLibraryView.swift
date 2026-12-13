@@ -44,7 +44,8 @@ struct ImportLibraryView: View {
             } else {
                 VStack(alignment: .leading, spacing: Space.s12) {
                     Text("Select the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or the My Clippings.txt file from your Kindle.")
-                    Text("You can also paste your Goodreads profile link or sign in to Amazon to import your Kindle highlights.")
+                    Text(GoodreadsLink.isOffered ? "You can also paste your Goodreads profile link or sign in to Amazon to import your Kindle highlights."
+                                                 : "You can also sign in to Amazon to import your Kindle books and highlights.")
                     Text("This is a one-time sync. Later changes in Goodreads, StoryGraph, or Kindle won’t update here automatically.")
                 }
                 .font(.subheadline)
@@ -69,8 +70,10 @@ struct ImportLibraryView: View {
                 } else {
                     Button("Choose file") { showPicker = true }
                         .buttonStyle(QsButtonStyle(priority: .primary))
-                    Button("Sync Goodreads profile") { showLink = true }
-                        .buttonStyle(QsButtonStyle(priority: .secondary))
+                    if GoodreadsLink.isOffered {
+                        Button("Sync Goodreads profile") { showLink = true }
+                            .buttonStyle(QsButtonStyle(priority: .secondary))
+                    }
                     Button("Sync with Kindle") { showKindle = true }
                         .buttonStyle(QsButtonStyle(priority: .secondary))
                 }

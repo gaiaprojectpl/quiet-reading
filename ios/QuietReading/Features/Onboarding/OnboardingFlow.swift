@@ -405,8 +405,10 @@ struct ChooseSourceView: View {
             QsListCard {
                 QsListRow(icon: "qs.file", title: "Import CSV file",
                           subtitle: "From Goodreads or StoryGraph") { showImporter = true }
-                QsListRow(icon: "qs.link", title: "Goodreads profile link",
-                          subtitle: "Reads your public shelves") { showLink = true }
+                if GoodreadsLink.isOffered {
+                    QsListRow(icon: "qs.link", title: "Goodreads profile link",
+                              subtitle: "Reads your public shelves") { showLink = true }
+                }
                 QsListRow(icon: "qs.book", title: "Kindle · one-time sync",
                           subtitle: "Sign in to Amazon to fetch your books and highlights") { showKindle = true }
                 QsListRow(icon: "qs.plus", title: "Start fresh",

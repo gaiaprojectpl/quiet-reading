@@ -63,7 +63,7 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
             if (running) QsButton("Keep using the app", onClose, kind = QsButtonKind.Secondary)
             else {
                 QsButton("Choose file", { picker.launch(CsvTypes) })
-                QsButton("Sync Goodreads profile", { showLink = true }, kind = QsButtonKind.Secondary)
+                if (GoodreadsLink.isOffered) QsButton("Sync Goodreads profile", { showLink = true }, kind = QsButtonKind.Secondary)
                 QsButton("Sync with Kindle", { showKindle = true }, kind = QsButtonKind.Secondary)
             }
         },
@@ -75,7 +75,8 @@ fun ImportLibraryScreen(onClose: () -> Unit) {
             Text("You can leave this screen. We’ll let you know when your library is ready, and books appear as they arrive.", style = QsType.subheadline, color = c.ink2)
         } else {
             Text("Select the CSV file you exported from Goodreads (My Books › Import and export) or StoryGraph (Manage account), or the My Clippings.txt file from your Kindle.", style = QsType.subheadline, color = c.ink2)
-            Text("You can also paste your Goodreads profile link or sign in to Amazon to import your Kindle highlights.", style = QsType.subheadline, color = c.ink2)
+            Text(if (GoodreadsLink.isOffered) "You can also paste your Goodreads profile link or sign in to Amazon to import your Kindle highlights."
+                 else "You can also sign in to Amazon to import your Kindle books and highlights.", style = QsType.subheadline, color = c.ink2)
             Text("This is a one-time sync. Later changes in Goodreads, StoryGraph or Kindle won’t update here automatically.", style = QsType.subheadline, color = c.ink2)
             if (lastImport > 0) {
                 val whenText = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(lastImport))

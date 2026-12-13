@@ -237,9 +237,9 @@ private fun SourcesStep(onBack: () -> Unit, onImportStarted: () -> Unit, onStart
         OnboardingTitle("Bring your books")
         Text("Choose where your reading lives today. You can add more later.", style = QsType.subheadline, color = QsTheme.colors.ink2)
         // Figma › Flow 1 › Bring your books (33:29, 7 Dec): CSV, Goodreads link, Kindle, Start fresh.
-        QsListCard(rows = listOf(
+        QsListCard(rows = listOfNotNull(
             { QsListRow(R.drawable.ic_qs_file, "Import CSV file", "From Goodreads or StoryGraph") { picker.launch(CsvTypes) } },
-            { QsListRow(R.drawable.ic_qs_link, "Goodreads profile link", "Reads your public shelves") { showLink = true } },
+            if (GoodreadsLink.isOffered) { { QsListRow(R.drawable.ic_qs_link, "Goodreads profile link", "Reads your public shelves") { showLink = true } } } else null,
             { QsListRow(R.drawable.ic_qs_book, "Kindle · one-time sync", "Sign in to Amazon to fetch your books and highlights") { showKindle = true } },
             { QsListRow(R.drawable.ic_qs_plus, "Start fresh", "Add books by photo or search", onClick = onStartFresh) },
         ))

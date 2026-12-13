@@ -4,6 +4,10 @@ import Foundation
 /// Reads the public shelf feeds (read, currently-reading, to-read; Goodreads shows the latest 100 per shelf).
 /// One-way, no password, public profiles only.
 nonisolated enum GoodreadsLink {
+    /// Hidden for now (Kaja, 13 Dec 2026): Goodreads may have switched off the public shelf feeds in Nov 2026
+    /// and it isn't tested since. CSV import is the way in. Turn back on once a real profile imports again.
+    static let isOffered = false
+
     enum Failure: Error, Equatable { case notALink, privateProfile, offline, empty }
 
     /// "https://www.goodreads.com/user/show/12345-ola" or ".../review/list/12345?…" → "12345".
