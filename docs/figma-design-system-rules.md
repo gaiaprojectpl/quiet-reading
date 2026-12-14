@@ -2,7 +2,7 @@
 
 How to turn a Figma node into native code in this repo. Read with `CLAUDE.md` (product, UX-writing and accessibility rules live there and are not repeated here).
 
-Figma files: **playground** `Tq6PW3rvfMxncJfpmyjKoz` (default for MCP) and **quiet-reading** `F2BQfzE22CMwMkI4gZXZNe` (private master, MCP rate-limited). They're copies with the same node IDs. Use the one Kaja links, otherwise playground (see CLAUDE.md). Components and variables are on the page 🧱 Components (`46:8`); mockups are on 🎇 Mockups (`1:301`).
+Figma files: **playground** `Tq6PW3rvfMxncJfpmyjKoz` (default for MCP) and **quiet-reading** `txEzTbJGijsDVedCaZQLaS` (private master, read only, MCP rate-limited; node IDs not checked against playground). The node IDs below are playground's. Use the one Kaja links, otherwise playground (see CLAUDE.md). Components and variables are on the page 🧱 Components (`46:8`); mockups are on 🎇 Mockups (`1:301`).
 
 Where things are on 🎇 Mockups (reorganised 7 Dec 2026, Lamplight theme). The page has two "Read me" frames at the top (Overview `26:2`, Button placement rules `110:14182`), then one frame per platform: **iOS `449:14796`** and **Android `449:14838`**. Inside each, flows are grouped into numbered section rows. Open the iOS flow when building iOS:
 

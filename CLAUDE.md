@@ -4,9 +4,9 @@ Calm reading tracker for iPhone (incl. **iPhone Duo**) and Android, built around
 Owner: Kaja (product/design, not a developer – explain steps plainly, no jargon, one question at a time).
 Brand is standalone (not Ibexa). Pastel, delicate, aimed at women readers. **WCAG 2.2 AA is a hard requirement.**
 
-- Figma – two copies of the same design (same pages and node IDs):
+- Figma – two copies of the same design:
   - **playground** (Ibexa drafts, key `Tq6PW3rvfMxncJfpmyjKoz`): https://www.figma.com/design/Tq6PW3rvfMxncJfpmyjKoz/playground – **default for Figma MCP**: the connected account has a Full seat there, so no rate limit.
-  - **quiet-reading** (Kaja's private Pro team, key `F2BQfzE22CMwMkI4gZXZNe`): https://www.figma.com/design/F2BQfzE22CMwMkI4gZXZNe/quiet-reading – the private master copy. MCP access is View seat only (~6 calls/month), so don't read it via MCP unless Kaja asks.
+  - **quiet-reading** (Kaja's private copy, read only, key `txEzTbJGijsDVedCaZQLaS`, swapped in 14 Dec 2026): https://www.figma.com/design/txEzTbJGijsDVedCaZQLaS/quiet-reading?node-id=95-2 – the private master copy. MCP access is View seat only, so don't read it via MCP unless Kaja asks. Its node IDs haven't been checked against playground: when reading it, find nodes by name, not by playground IDs.
   - Rule: use the file Kaja links in her message. If she gives no link, use playground. If the two may differ (she mentions editing one of them), ask which is current.
   - Mockups = page 🎇 Mockups (`1:301`), components = 🧱 Components (`46:8`).
   Pages: 🧱 Components (all components + variables), 🎇 Mockups (Flows 0–10, iOS + Android rows, errors/edge cases), 🖼️ Graphics, 📱 Prototype.
