@@ -47,11 +47,20 @@ struct SettingsView: View {
     @State private var exportFiles: ExportFiles?
     struct ExportFiles: Identifiable { let id = UUID(); let urls: [URL] }
 
-    enum Page: Hashable { case profile, profilePhoto, theme, icon, sources, companion }
+    enum Page: Hashable { case profile, profilePhoto, theme, icon, sources, companion, friends }
+    @AppStorage(SocialKeys.publicProfile) private var publicProfile = false
+    @State private var editingHandle = false
 
     private var finishedThisYear: Int {
         let year = Calendar.current.component(.year, from: .now)
         return books.filter { $0.status == .read && $0.dateFinished.map { Calendar.current.component(.year, from: $0) == year } == true }.count
+    }
+
+    private var friendsLine: String {
+        let s = SocialStore.shared
+        if s.friends.isEmpty { return String(localized: "Read with people you know") }
+        let n = s.friends.count == 1 ? String(localized: "1 friend") : String(localized: "\(s.friends.count) friends")
+        return s.requests.isEmpty ? n : n + " · " + (s.requests.count == 1 ? String(localized: "1 request") : String(localized: "\(s.requests.count) requests"))
     }
 
     private var currentBook: Book? { books.filter { $0.status == .reading }.max { $0.lastUpdated < $1.lastUpdated } }
@@ -62,6 +71,18 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: Space.s16) {
                     ScreenTitle(title: "Profile & Settings")
                     profileCard
+                    // Figma › 5.3 · step 1: Friends, public / private, your @name (14 Dec 2026).
+                    section("Friends") {
+                        QsListRow(icon: "qs.users", title: "Friends", subtitle: LocalizedStringKey(friendsLine)) { path.append(.friends) }
+                        Toggle(isOn: $publicProfile) {
+                            QsListRowLabel(icon: "qs.eye", title: "Public profile",
+                                           subtitle: publicProfile ? "On · people can find you by @\(handle)" : "Off · only your link or QR code adds you")
+                                .padding(-Space.s16)
+                        }
+                        .tint(theme.palette.accent)
+                        .padding(Space.s16)
+                        QsListRow(icon: "qs.user", title: "Your @name", value: "@\(handle)") { editingHandle = true }
+                    }
                     section("Appearance") {
                         QsListRow(icon: "qs.palette", title: "App theme", value: chosenTheme.displayName) { path.append(.theme) }
                         QsListRow(icon: "qs.logo", title: "App icon", value: AppIconChoice(stored: appIcon).name) { path.append(.icon) }
@@ -120,11 +141,13 @@ struct SettingsView: View {
                 case .icon: AppIconView()
                 case .sources: SourcesView(onImport: onImport)
                 case .companion: CompanionSettingsView()
+                case .friends: FriendsView()
                 }
             }
             .sheet(item: $exportFiles) { files in
                 ActivityView(items: files.urls).presentationDetents([.medium, .large]).ignoresSafeArea()
             }
+            .sheet(isPresented: $editingHandle) { HandleEditSheet() }
             .sheet(isPresented: $editingGoal) { GoalSheet(goal: $goal, finishedThisYear: finishedThisYear) }
             .sheet(isPresented: $editingReminder) {
                 ReminderSheet(minutes: $reminderMinutes) {
@@ -145,7 +168,7 @@ struct SettingsView: View {
             } message: {
                 Text("Your books, progress, quotes and notes will be deleted. This can’t be undone.")
             }
-            .onAppear { avatar = Avatar.load() }
+            .onAppear { avatar = Avatar.load(); Handle.ensure() }
             #if DEBUG
             // Test builds only: `-qsSettings profile | icon | theme`.
             .task {
@@ -154,6 +177,7 @@ struct SettingsView: View {
                 case "icon": path = [.icon]
                 case "theme": path = [.theme]
                 case "companion": path = [.companion]
+                case "friends": path = [.friends]
                 default: break
                 }
             }
@@ -314,6 +338,7 @@ struct SettingsView: View {
         for b in books { context.delete(b) }
         try? context.save()
         Avatar.save(nil)
+        SocialStore.shared.eraseAll()
         for key in [ProfileKeys.name, ProfileKeys.handle, ProfileKeys.about, ProfileKeys.goal, ProfileKeys.lastImport, ProfileKeys.lastImportSource] {
             UserDefaults.standard.removeObject(forKey: key)
         }
@@ -400,7 +425,8 @@ struct ThemePickerView: View {
     @AppStorage(ThemeStorage.forceHighContrast) private var forceHighContrast = false
     @Environment(\.theme) private var theme
     @Environment(PlusAccess.self) private var plus
-    private let plusThemes: [ThemeID] = [.morningPages, .seaGlass, .stoneInk]
+    // Lamplight and Morning Pages are free (tokens.json `plus`, website pricing); Sea Glass and Stone & Ink are Plus.
+    private let plusThemes: [ThemeID] = [.seaGlass, .stoneInk]
     private let columns = [GridItem(.flexible(), spacing: Space.s12), GridItem(.flexible(), spacing: Space.s12)]
 
     var body: some View {
@@ -408,7 +434,7 @@ struct ThemePickerView: View {
             VStack(alignment: .leading, spacing: Space.s16) {
                 ScreenTitle(title: "App theme")
                 sectionLabel("Free")
-                LazyVGrid(columns: columns, spacing: Space.s12) { card(.lamplight) }
+                LazyVGrid(columns: columns, spacing: Space.s12) { card(.lamplight); card(.morningPages) }
                 HStack(spacing: Space.s4) {
                     sectionLabel("Plus")
                     Image("qs.crown").resizable().frame(width: Size.iconS - 2, height: Size.iconS - 2)

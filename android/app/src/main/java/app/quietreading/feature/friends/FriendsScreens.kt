@@ -1,0 +1,391 @@
+package app.quietreading.feature.friends
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import app.quietreading.R
+import app.quietreading.app.AppNav
+import app.quietreading.data.Book
+import app.quietreading.data.BookEntity
+import app.quietreading.data.Friend
+import app.quietreading.data.Handle
+import app.quietreading.data.Keys
+import app.quietreading.data.LocalApp
+import app.quietreading.data.ReadingStatus
+import app.quietreading.data.SocialStore
+import app.quietreading.data.Tandem
+import app.quietreading.data.TandemNote
+import app.quietreading.data.rememberPref
+import app.quietreading.data.rememberSocial
+import app.quietreading.designsystem.QsSize
+import app.quietreading.designsystem.QsSpace
+import app.quietreading.designsystem.QsTheme
+import app.quietreading.designsystem.QsType
+import app.quietreading.designsystem.components.BookCover
+import app.quietreading.designsystem.components.ChipFlow
+import app.quietreading.designsystem.components.FlowScreen
+import app.quietreading.designsystem.components.LocalNotifier
+import app.quietreading.designsystem.components.NoticeKind
+import app.quietreading.designsystem.components.QsButton
+import app.quietreading.designsystem.components.QsButtonKind
+import app.quietreading.designsystem.components.QsButtonSize
+import app.quietreading.designsystem.components.QsCard
+import app.quietreading.designsystem.components.QsChip
+import app.quietreading.designsystem.components.QsIcon
+import app.quietreading.designsystem.components.QsListCard
+import app.quietreading.designsystem.components.QsListRow
+import app.quietreading.designsystem.components.QsProgressBar
+import app.quietreading.designsystem.components.pressable
+import app.quietreading.designsystem.medium
+import app.quietreading.designsystem.semibold
+import app.quietreading.feature.book.QsSheet
+import app.quietreading.feature.settings.AvatarView
+import app.quietreading.feature.settings.QsDialog
+import kotlinx.coroutines.launch
+
+/** Figma › Mockups › 5.3 Friends & tandem reading (Android). */
+object FriendsRoutes {
+    const val FRIENDS = "friends"
+    const val FIND = "friends/find"
+    const val PROFILE = "friends/profile/{id}"
+    fun profile(id: String) = "friends/profile/$id"
+    const val TANDEM = "tandem/{bookId}"
+    fun tandem(bookId: Long) = "tandem/$bookId"
+}
+
+fun NavGraphBuilder.friendsGraph(nav: AppNav) {
+    composable(FriendsRoutes.FRIENDS) { FriendsScreen(nav) }
+    composable(FriendsRoutes.FIND) { FindPeopleScreen(nav) }
+    composable(FriendsRoutes.PROFILE, listOf(navArgument("id") { type = NavType.StringType })) {
+        FriendProfileScreen(nav, it.arguments?.getString("id").orEmpty())
+    }
+    composable(FriendsRoutes.TANDEM, listOf(navArgument("bookId") { type = NavType.LongType })) {
+        TandemScreen(nav, it.arguments?.getLong("bookId") ?: 0)
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text.uppercase(), style = QsType.caption.semibold(), color = QsTheme.colors.ink2,
+        modifier = Modifier.padding(top = QsSpace.s8).semantics { heading() })
+}
+
+@Composable
+fun PersonRow(f: Friend, line: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    val c = QsTheme.colors
+    Row(modifier.fillMaxWidth().heightIn(min = QsSize.touchAndroid).padding(vertical = QsSpace.s4),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+        AvatarView(null, f.name, QsSpace.s48)
+        Column(Modifier.weight(1f)) {
+            Text(f.name, style = QsType.body.medium(), color = c.ink)
+            Text(line, style = QsType.footnote, color = c.ink2)
+        }
+        trailing()
+    }
+}
+
+/** Step 2 · Friends: invite link, Find people, tandem invites, requests, friends. */
+@Composable
+fun FriendsScreen(nav: AppNav) {
+    val c = QsTheme.colors
+    val social = rememberSocial()
+    val env = LocalApp.current
+    val notifier = LocalNotifier.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val books by env.library.books.collectAsState(initial = emptyList())
+    val (handle, setHandle) = rememberPref(Keys.handle, "")
+    val (name, _) = rememberPref(Keys.name, "")
+    val current = books.filter { it.status == ReadingStatus.Reading }.maxByOrNull { it.entity.lastUpdated }
+    LaunchedEffect(handle, name) { if (handle.isEmpty()) setHandle(Handle.make(name)) }
+
+    FlowScreen("Friends", onBack = nav::back, backLabel = "Back to Profile") {
+        QsCard {
+            Text("Read with people you know", style = QsType.body.semibold(), color = c.ink)
+            Text("Send your link. Nobody can add you without it, unless your profile is public.", style = QsType.subheadline, color = c.ink2)
+            QsButton("Share my link", {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "Read with me on Quiet Reading. I’m @$handle. ${SocialStore.inviteLink(handle)}")
+                context.startActivity(Intent.createChooser(send, "Share my link"))
+            }, Modifier.fillMaxWidth())
+        }
+        QsListCard(rows = listOf({ QsListRow(R.drawable.ic_qs_search, "Find people", subtitle = "By their exact @name") { nav.controller.navigate(FriendsRoutes.FIND) } }))
+        if (social.incoming.isNotEmpty()) {
+            SectionLabel("Tandem invites")
+            social.incoming.forEach { t ->
+                val f = social.friend(t.friendId) ?: return@forEach
+                QsCard {
+                    Text("${f.name} wants to read ${t.bookTitle} with you", style = QsType.body.medium(), color = c.ink)
+                    Text("${t.bookAuthor} · ${f.name} is on page ${t.friendPage}. The book goes to your Reading now.", style = QsType.footnote, color = c.ink2)
+                    QsButton("Start the tandem", {
+                        scope.launch {
+                            val existing = books.firstOrNull { it.title.equals(t.bookTitle, true) && it.author.equals(t.bookAuthor, true) }
+                            val key = if (existing != null) {
+                                if (existing.status != ReadingStatus.Reading) env.library.save(existing.entity.copy(status = ReadingStatus.Reading.raw))
+                                existing.matchKey
+                            } else {
+                                env.library.add(BookEntity(title = t.bookTitle, author = t.bookAuthor, pageCount = t.pageCount, status = ReadingStatus.Reading.raw))
+                                "t:${t.bookTitle.lowercase()}|${t.bookAuthor.lowercase()}"
+                            }
+                            social.start(t, key)
+                            notifier.show("Reading in tandem with ${f.name}", "${t.bookTitle} is in your Reading now.")
+                        }
+                    }, Modifier.fillMaxWidth())
+                    QsButton("Not now", { social.decline(t) }, Modifier.fillMaxWidth(), kind = QsButtonKind.Secondary)
+                }
+            }
+        }
+        if (social.requests.isNotEmpty()) {
+            SectionLabel("Requests · ${social.requests.size}")
+            social.requests.forEach { f ->
+                PersonRow(f, if (f.inCommon > 0) "@${f.handle} · ${f.inCommon} in common" else "@${f.handle}") {
+                    QsButton("Accept", { social.accept(f); notifier.show("You and ${f.name} are friends", "You can see what each other is reading.") },
+                        Modifier.width(IntrinsicSize.Max), size = QsButtonSize.Small)
+                    QsButton("Ignore", { social.ignore(f) }, Modifier.width(IntrinsicSize.Max), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+                }
+            }
+        }
+        if (social.friends.isEmpty()) {
+            Text("No friends here yet", style = QsTheme.headline(22), color = c.ink, modifier = Modifier.semantics { heading() })
+            Text("Friends need an account, which comes with sync. Until then you can try it all with sample friends. Nothing leaves your phone.",
+                style = QsType.subheadline, color = c.ink2)
+            QsButton("Try with sample friends", { social.useSample(current) }, Modifier.fillMaxWidth(), kind = QsButtonKind.Secondary)
+        } else {
+            SectionLabel("Friends · ${social.friends.size}")
+            social.friends.forEach { f ->
+                val t = social.tandems.firstOrNull { it.friendId == f.id && it.status == "active" }
+                val line = t?.let { "In tandem: ${it.bookTitle}" } ?: f.readingTitle?.let { "Reading $it" } ?: "@${f.handle}"
+                PersonRow(f, line, Modifier.pressable(label = "Open ${f.name}'s profile") { nav.controller.navigate(FriendsRoutes.profile(f.id)) }) {
+                    QsIcon(R.drawable.ic_qs_chevron, tint = c.ink2, size = QsSize.iconS)
+                }
+            }
+        }
+        if (social.isSample) QsButton("Remove sample friends", { social.clearSample() }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+    }
+}
+
+/** Step 3 · Find people: exact @name only. */
+@Composable
+fun FindPeopleScreen(nav: AppNav) {
+    val c = QsTheme.colors
+    val social = rememberSocial()
+    var query by rememberSaveable { mutableStateOf("") }
+    FlowScreen("Find people", onBack = nav::back, backLabel = "Back to Friends") {
+        app.quietreading.feature.book.QsTextField(query, { query = it }, "Their exact @name")
+        val f = social.search(query)
+        if (f != null) {
+            PersonRow(f, if (f.inCommon > 0) "@${f.handle} · ${f.inCommon} in common" else "@${f.handle}",
+                Modifier.pressable(label = "Open ${f.name}'s profile") { nav.controller.navigate(FriendsRoutes.profile(f.id)) }) {
+                when {
+                    social.isFriend(f.id) -> Text("Friends", style = QsType.footnote.semibold(), color = c.accentInk)
+                    social.isRequested(f.id) -> Text("Requested", style = QsType.footnote.semibold(), color = c.ink2)
+                    else -> QsButton("Add friend", { social.sendRequest(f) }, Modifier.width(IntrinsicSize.Max), size = QsButtonSize.Small)
+                }
+            }
+        } else if (Handle.clean(query).length >= Handle.MIN) {
+            Text("No one with that @name can be found. Check the spelling, or send them your link instead.", style = QsType.subheadline, color = c.ink2)
+        }
+        Text("Only an exact @name finds someone, and only if their profile is public. Their shelves stay hidden until you’re friends.",
+            style = QsType.footnote, color = c.ink2)
+    }
+}
+
+/** Step 4 / 5 · A friend's profile, or a private profile. */
+@Composable
+fun FriendProfileScreen(nav: AppNav, id: String) {
+    val c = QsTheme.colors
+    val social = rememberSocial()
+    val notifier = LocalNotifier.current
+    val env = LocalApp.current
+    val books by env.library.books.collectAsState(initial = emptyList())
+    val f = social.friend(id) ?: SocialStore.SAMPLE.firstOrNull { it.id == id } ?: return
+    var picking by remember { mutableStateOf(false) }
+    var inviteBook by remember { mutableStateOf<Book?>(null) }
+    var confirmBlock by remember { mutableStateOf(false) }
+    FlowScreen(null, onBack = nav::back) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+            AvatarView(null, f.name, QsSpace.s80)
+            Text(f.name, style = QsTheme.headline(28), color = c.ink, modifier = Modifier.semantics { heading() })
+            Text("@${f.handle}", style = QsType.subheadline, color = c.ink2, textAlign = TextAlign.Center)
+        }
+        if (social.isFriend(f.id)) {
+            f.readingTitle?.let { title ->
+                SectionLabel("Reading now")
+                Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
+                    BookCover(null, title, width = QsSize.coverS)
+                    Column {
+                        Text(title, style = QsType.body.medium(), color = c.ink)
+                        Text(listOfNotNull(f.readingAuthor, f.readingPercent?.let { "$it%" }).joinToString(" · "), style = QsType.footnote, color = c.ink2)
+                    }
+                }
+            }
+            QsButton("Invite to tandem", { picking = true }, Modifier.fillMaxWidth())
+            if (f.sharedShelves.isNotEmpty()) {
+                SectionLabel("Shelves ${f.name} shares")
+                QsListCard(rows = f.sharedShelves.toSortedMap().map { (n, count) -> @Composable { QsListRow(R.drawable.ic_qs_bookmark, n, subtitle = "$count books") } })
+            }
+            QsButton("Remove friend", { social.remove(f); notifier.show("${f.name} removed", "They aren’t told.", NoticeKind.Info); nav.back() },
+                Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+            QsButton("Block or report", { confirmBlock = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+        } else {
+            QsCard {
+                Text("${f.name} keeps their shelves to themselves", style = QsType.body.medium(), color = c.ink)
+                Text("Once you’re friends, you’ll see what they’re reading and the shelves they share.", style = QsType.footnote, color = c.ink2)
+            }
+            if (social.isRequested(f.id)) Text("Request sent. You’ll be friends when ${f.name} says yes.", style = QsType.subheadline, color = c.ink2)
+            else QsButton("Add friend", { social.sendRequest(f) }, Modifier.fillMaxWidth())
+        }
+    }
+    if (picking) QsSheet(onDismiss = { picking = false }) {
+        Text("Which book with ${f.name}?", style = QsTheme.headline(24), color = c.ink)
+        val choices = books.filter { it.status == ReadingStatus.Reading || it.status == ReadingStatus.ToRead }
+        if (choices.isEmpty()) Text("Add a book to Reading or Want to read first.", style = QsType.subheadline, color = c.ink2)
+        choices.forEach { b ->
+            Row(Modifier.fillMaxWidth().pressable(label = b.title) { picking = false; inviteBook = b }.padding(vertical = QsSpace.s4),
+                horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
+                BookCover(b.entity.coverFile, b.title, width = QsSize.coverS)
+                Column { Text(b.title, style = QsType.body.medium(), color = c.ink); Text(b.author, style = QsType.footnote, color = c.ink2) }
+            }
+        }
+    }
+    inviteBook?.let { b -> TandemInviteSheet(b, preselected = f) { inviteBook = null } }
+    if (confirmBlock) QsDialog("Block ${f.name}?", "You won’t be friends, any tandem ends, and they can’t find or add you. They aren’t told.",
+        "Block", { social.block(f); confirmBlock = false; nav.back() }, "Cancel", { confirmBlock = false }, destructive = true)
+}
+
+/** Tandem step 2 · Choose a friend + optional pace. */
+@Composable
+fun TandemInviteSheet(book: Book, preselected: Friend? = null, onDismiss: () -> Unit) {
+    val c = QsTheme.colors
+    val social = rememberSocial()
+    val notifier = LocalNotifier.current
+    var chosen by remember { mutableStateOf(preselected?.id ?: social.friends.singleOrNull()?.id) }
+    var withDate by remember { mutableStateOf(false) }
+    QsSheet(onDismiss = onDismiss) {
+        Text("Read it in tandem", style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
+        Text("Pick a friend who wants to read ${book.title} now. You’ll both see each other’s progress, notes and quotes.", style = QsType.subheadline, color = c.ink2)
+        if (social.friends.isEmpty()) Text("Add a friend first: Profile › Friends.", style = QsType.subheadline, color = c.ink2)
+        social.friends.forEach { f ->
+            PersonRow(f, f.readingTitle?.let { "Reading $it" } ?: "@${f.handle}", Modifier.pressable(label = f.name) { chosen = f.id }) {
+                RadioButton(chosen == f.id, { chosen = f.id }, colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.lineStrong))
+            }
+        }
+        SectionLabel("Pace (optional)")
+        ChipFlow {
+            QsChip("Your own pace", selected = !withDate) { withDate = false }
+            QsChip("Finish in a month", selected = withDate) { withDate = true }
+        }
+        Text("A note stays hidden until the other person reaches its page, so nothing is spoiled. Missing the date sends nothing.", style = QsType.footnote, color = c.ink2)
+        QsButton("Send invite", {
+            val f = chosen?.let { social.friend(it) } ?: return@QsButton
+            social.invite(f, book, if (withDate) System.currentTimeMillis() + 30L * 86_400_000 else null)
+            onDismiss()
+            notifier.show("Invite sent to ${f.name}", "The tandem starts when they say yes.", NoticeKind.Info)
+        }, Modifier.fillMaxWidth(), enabled = chosen != null)
+    }
+}
+
+/** Book details: "In tandem with Zosia" card. */
+@Composable
+fun TandemCard(book: Book, t: Tandem, onClick: () -> Unit) {
+    val c = QsTheme.colors
+    val f = rememberSocial().friend(t.friendId)
+    Row(Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(QsTheme.shapes.card)).pressable(label = "Open the tandem", onClick = onClick).padding(QsSpace.s16),
+        horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
+        QsIcon(R.drawable.ic_qs_users, tint = c.accentInk)
+        Column(Modifier.weight(1f)) {
+            Text(if (t.status == "invited") "Invite sent to ${f?.name.orEmpty()}" else "In tandem with ${f?.name.orEmpty()}", style = QsType.body.medium(), color = c.ink)
+            Text(if (t.status == "invited") "It starts when they say yes" else "${f?.name.orEmpty()} is on ${book.position(t.friendPage, withTotal = false)}", style = QsType.footnote, color = c.ink2)
+        }
+        QsIcon(R.drawable.ic_qs_chevron, tint = c.ink2, size = QsSize.iconS)
+    }
+}
+
+/** Tandem step 4 · both progress bars, notes and quotes from both; theirs past your page stay hidden. */
+@Composable
+fun TandemScreen(nav: AppNav, bookId: Long) {
+    val c = QsTheme.colors
+    val social = rememberSocial()
+    val env = LocalApp.current
+    val books by env.library.books.collectAsState(initial = emptyList())
+    val book = books.firstOrNull { it.id == bookId } ?: return
+    val t = social.tandemFor(book.matchKey)
+    val f = t?.let { social.friend(it.friendId) }
+    var confirmLeave by remember { mutableStateOf(false) }
+    val df = java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault())
+    FlowScreen("In tandem", onBack = nav::back, backLabel = "Back to the book",
+        actions = if (t != null) ({ QsButton("Update my page", { nav.controller.navigate(app.quietreading.feature.book.BookRoutes.update(book.id)) }, Modifier.fillMaxWidth()) }) else null) {
+        if (t == null || f == null) {
+            Text("This tandem has ended. Your progress stays in your library.", style = QsType.subheadline, color = c.ink2)
+            return@FlowScreen
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
+            BookCover(book.entity.coverFile, book.title, width = QsSize.coverS)
+            Column {
+                Text(book.title, style = QsType.body.medium(), color = c.ink)
+                Text(listOf("You and ${f.name}", "since ${df.format(java.util.Date(t.started))}", t.finishBy?.let { "finish by ${df.format(java.util.Date(it))}" } ?: "your own pace").joinToString(" · "),
+                    style = QsType.footnote, color = c.ink2)
+            }
+        }
+        QsCard {
+            SectionLabel("Progress")
+            listOf("You" to book.currentPage, f.name to t.friendPage).forEach { (who, page) ->
+                val share = book.pageCount?.takeIf { it > 0 }?.let { minOf(1f, page.toFloat() / it) } ?: 0f
+                Row(Modifier.fillMaxWidth()) {
+                    Text(who, style = QsType.body.medium(), color = c.ink, modifier = Modifier.weight(1f))
+                    Text(if (book.pageCount == null) book.position(page, withTotal = false) else "${book.position(page)} · ${(share * 100).toInt()}%", style = QsType.footnote, color = c.ink2)
+                }
+                QsProgressBar(share)
+            }
+        }
+        val mine = book.quotes.map { TandemNote(true, true, it.page ?: 0, it.text) } +
+            book.sessions.mapNotNull { s -> s.note?.takeIf { it.isNotBlank() }?.let { TandemNote(true, false, s.toPage, it) } }
+        val items = (mine + t.friendNotes).sortedBy { it.page }
+        SectionLabel("Notes & quotes · ${items.size}")
+        if (items.isEmpty()) Text("Notes and quotes you both save on this book show up here.", style = QsType.subheadline, color = c.ink2)
+        items.forEach { n ->
+            val hidden = !n.mine && n.page > book.currentPage
+            Column(Modifier.fillMaxWidth().background(if (hidden) c.disabledBg else c.surface, RoundedCornerShape(QsTheme.shapes.card)).padding(QsSpace.s16),
+                verticalArrangement = Arrangement.spacedBy(QsSpace.s4)) {
+                Text("${if (n.mine) "You" else f.name} · ${if (n.quote) "quote" else "note"} · ${book.position(n.page, withTotal = false)}", style = QsType.footnote, color = c.ink2)
+                if (hidden) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                    QsIcon(R.drawable.ic_qs_lock, tint = c.ink2, size = QsSize.iconS)
+                    Text("Hidden until you reach ${book.position(n.page, withTotal = false)}", style = QsType.body, color = c.ink2)
+                } else Text(if (n.quote) "“${n.text}”" else n.text, style = if (n.quote) QsTheme.headline(17) else QsType.body, color = c.ink)
+            }
+        }
+        QsButton("Leave tandem", { confirmLeave = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+    }
+    if (confirmLeave && t != null) QsDialog("Leave this tandem?", "Your progress, notes and quotes stay in your library.",
+        "Leave tandem", { social.leave(t); confirmLeave = false; nav.back() }, "Cancel", { confirmLeave = false }, destructive = true)
+}

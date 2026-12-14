@@ -49,6 +49,9 @@ object Keys {
     val ownShelves = stringPreferencesKey("ownShelves")
     /** Where the reader dragged Astrid's button: "right" (default) or "left", and 0–1 from top to the default bottom spot. */
     val astridSide = stringPreferencesKey("astridSide")
+    /** Friends (Figma 5.3): on = people can find you by your exact @name; off (default) = only your link adds you. */
+    val publicProfile = booleanPreferencesKey("socialPublicProfile")
+    val handleChanged = longPreferencesKey("socialHandleChanged")
     val astridHeight = androidx.datastore.preferences.core.floatPreferencesKey("astridHeight")
 }
 

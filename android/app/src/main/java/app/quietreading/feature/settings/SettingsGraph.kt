@@ -110,6 +110,7 @@ fun SettingsScreen(nav: AppNav) {
     val (lastImportSource, _) = rememberPref(Keys.lastImportSource, "")
 
     var editingGoal by rememberSaveable { mutableStateOf(false) }
+    var editingHandle by rememberSaveable { mutableStateOf(false) }
     var editingReminder by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var notificationsOff by rememberSaveable { mutableStateOf(false) }
@@ -175,6 +176,22 @@ fun SettingsScreen(nav: AppNav) {
                 kind = QsButtonKind.Outline, size = QsButtonSize.Small)
         }
 
+        // Figma › 5.3 · step 1: Friends, public / private, your @name (14 Dec 2026).
+        val social = app.quietreading.data.rememberSocial()
+        val (publicProfile, setPublic) = rememberPref(Keys.publicProfile, false)
+        androidx.compose.runtime.LaunchedEffect(handle, name) { if (handle.isEmpty()) env.prefs.set(Keys.handle, app.quietreading.data.Handle.make(name)) }
+        SettingsSection("Friends", listOf(
+            {
+                val line = if (social.friends.isEmpty()) "Read with people you know" else buildString {
+                    append(if (social.friends.size == 1) "1 friend" else "${social.friends.size} friends")
+                    if (social.requests.isNotEmpty()) append(" · " + if (social.requests.size == 1) "1 request" else "${social.requests.size} requests")
+                }
+                QsListRow(R.drawable.ic_qs_users, "Friends", subtitle = line) { nav.controller.navigate(app.quietreading.feature.friends.FriendsRoutes.FRIENDS) }
+            },
+            { ToggleRow(R.drawable.ic_qs_eye, "Public profile", if (publicProfile) "On · people can find you by @$handle" else "Off · only your link adds you", publicProfile) { setPublic(it) } },
+            { QsListRow(R.drawable.ic_qs_user, "Your @name", value = "@$handle") { editingHandle = true } },
+        ))
+
         SettingsSection("Appearance", listOf(
             { QsListRow(R.drawable.ic_qs_palette, "App theme", value = themeName) { nav.controller.navigate(SettingsRoutes.THEME) } },
             { QsListRow(R.drawable.ic_qs_target, "Reading goal", value = if (goal > 0) "$goal books" else "Not set") { editingGoal = true } },
@@ -238,6 +255,7 @@ fun SettingsScreen(nav: AppNav) {
         )
     }
 
+    if (editingHandle) HandleSheet(handle) { editingHandle = false }
     if (editingGoal) GoalSheet(goal, finishedThisYear, onDismiss = { editingGoal = false }) { new ->
         val changed = new != goal
         setGoal(new)
@@ -270,6 +288,7 @@ fun SettingsScreen(nav: AppNav) {
                 env.library.dao.deleteAllBooks()
                 env.covers.dir.listFiles()?.forEach { it.delete() }
                 Avatar.save(context, null)
+                app.quietreading.data.SocialStore.get(context).eraseAll()
                 listOf(Keys.name, Keys.handle, Keys.about, Keys.lastImportSource).forEach { env.prefs.set(it, null) }
                 env.prefs.set(Keys.goal, null)
                 env.prefs.set(Keys.lastImport, null)
@@ -312,5 +331,29 @@ private fun ReminderRow(on: Boolean, time: String, onEditTime: () -> Unit, onTog
         Row(Modifier.toggleable(on, role = Role.Switch, onValueChange = onToggle).semantics { contentDescription = "Daily reminder" }) {
             QsSwitch(on, null)
         }
+    }
+}
+
+
+/** Profile › Your @name: change it once every 30 days (Figma 5.3). */
+@Composable
+private fun HandleSheet(current: String, onDismiss: () -> Unit) {
+    val c = QsTheme.colors
+    val env = LocalApp.current
+    val scope = rememberCoroutineScope()
+    val (changedAt, _) = rememberPref(Keys.handleChanged, 0L)
+    var draft by rememberSaveable { mutableStateOf(current) }
+    val wait = app.quietreading.data.Handle.daysUntilChange(changedAt)
+    val cleaned = app.quietreading.data.Handle.clean(draft)
+    val problem = app.quietreading.data.Handle.problem(cleaned)
+    app.quietreading.feature.book.QsSheet(onDismiss = onDismiss) {
+        Text("Your @name", style = QsTheme.headline(24), color = c.ink)
+        QsTextField("@name", draft, { if (wait == 0) draft = it }, error = problem != null && wait == 0)
+        Text(when { wait > 0 -> "You can change it again in $wait days."; problem != null -> problem; else -> "Friends find you by it. You can change it once a month." },
+            style = QsType.footnote, color = if (problem != null && wait == 0) c.error else c.ink2)
+        QsButton("Save", {
+            scope.launch { env.prefs.set(Keys.handle, cleaned); env.prefs.set(Keys.handleChanged, System.currentTimeMillis()) }
+            onDismiss()
+        }, Modifier.fillMaxWidth(), enabled = wait == 0 && problem == null && cleaned != current)
     }
 }

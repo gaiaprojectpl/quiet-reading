@@ -373,7 +373,25 @@ struct BookDetailView: View {
 
     private var hasActions: Bool { book.status == .reading || book.status == .toRead || book.status == .unsorted || book.status == .read }
 
+    /// Tandem (Figma › 5.3): invite a friend to read this book at the same time, or open the tandem.
+    @State private var invitingTandem = false
+    @State private var showTandem = false
+
     @ViewBuilder private var actions: some View {
+        VStack(spacing: Space.s12) {
+            statusActions
+            if let t = SocialStore.shared.tandem(for: book) {
+                Button { showTandem = true } label: { TandemCard(book: book, tandem: t) }.buttonStyle(.plain)
+            } else if book.status == .reading || book.status == .toRead {
+                Button("Invite to tandem") { invitingTandem = true }
+                    .buttonStyle(QsButtonStyle(priority: .text, size: .small))
+            }
+        }
+        .sheet(isPresented: $invitingTandem) { TandemInviteSheet(book: book) }
+        .navigationDestination(isPresented: $showTandem) { TandemView(book: book) }
+    }
+
+    @ViewBuilder private var statusActions: some View {
         if book.status == .reading {
             // Primary on top, secondary below (Kaja, 12 Dec 2026).
             VStack(spacing: Space.s12) {

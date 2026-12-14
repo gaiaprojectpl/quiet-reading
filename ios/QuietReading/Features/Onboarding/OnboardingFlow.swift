@@ -2,9 +2,9 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Flow 1 · First launch & import: Landing → Bring your books → Importing → Add your widget → Home.
+/// Flow 1 · First launch & import: Landing → Make it yours → Bring your books → Importing → Add your widget → Home.
 enum OnboardingStep: Hashable {
-    case sources, importing, widget, notReady
+    case makeItYours, sources, importing, widget, notReady
 }
 
 struct OnboardingFlow: View {
@@ -15,11 +15,13 @@ struct OnboardingFlow: View {
     var body: some View {
         NavigationStack(path: $path) {
             LandingView(
-                onGetStarted: { path.append(.sources) },
+                onGetStarted: { path.append(.makeItYours) },
                 onHaveAccount: { path.append(.notReady) }
             )
             .navigationDestination(for: OnboardingStep.self) { step in
                 switch step {
+                case .makeItYours:
+                    MakeItYoursView(onContinue: { path.append(.sources) })
                 case .sources:
                     ChooseSourceView(
                         onImportStarted: { path.append(.importing) },
@@ -57,6 +59,7 @@ struct OnboardingFlow: View {
         } else if let step = defaults.string(forKey: "qsStep") {
             switch step {
             case "sources": path = [.sources]
+            case "makeItYours": path = [.makeItYours]
             case "widget": path = [.sources, .widget]
             case "notReady": path = [.notReady]
             default: break

@@ -72,9 +72,9 @@ import app.quietreading.designsystem.semibold
 /** File types the system picker offers for a Goodreads / StoryGraph export. */
 val CsvTypes = arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/vnd.ms-excel", "text/*")
 
-private enum class Step { Sources, Importing, Widget, NotReady }
+private enum class Step { MakeItYours, Sources, Importing, Widget, NotReady }
 
-/** Flow 1 · First launch & import: Landing → Bring your books → Importing → Add your widget → Home. */
+/** Flow 1 · First launch & import: Landing → Make it yours → Bring your books → Importing → Add your widget → Home. */
 @Composable
 fun OnboardingFlow(onFinish: () -> Unit) {
     val path = remember { mutableStateListOf<Step>() }
@@ -82,7 +82,8 @@ fun OnboardingFlow(onFinish: () -> Unit) {
     val back = { path.removeAt(path.lastIndex); Unit }
 
     when (path.lastOrNull()) {
-        null -> LandingStep(onGetStarted = { path.add(Step.Sources) }, onHaveAccount = { path.add(Step.NotReady) })
+        null -> LandingStep(onGetStarted = { path.add(Step.MakeItYours) }, onHaveAccount = { path.add(Step.NotReady) })
+        Step.MakeItYours -> MakeItYoursStep(onBack = back, onContinue = { path.add(Step.Sources) })
         Step.Sources -> SourcesStep(
             onBack = back,
             onImportStarted = { path.add(Step.Importing) },

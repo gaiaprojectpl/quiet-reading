@@ -1,5 +1,10 @@
 package app.quietreading.feature.book
 
+import app.quietreading.data.rememberSocial
+import app.quietreading.feature.friends.TandemCard
+import app.quietreading.feature.friends.FriendsRoutes
+import app.quietreading.feature.friends.TandemInviteSheet
+import app.quietreading.designsystem.components.QsButtonSize
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -153,6 +158,7 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
         else cameraPermission.launch(Manifest.permission.CAMERA)
     }
 
+    var invitingTandem by remember { mutableStateOf(false) }
     val actions: @Composable () -> Unit = {
         when (book.status) {
             // Primary on top, secondary below.
@@ -167,7 +173,14 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
             ReadingStatus.Read -> QsButton("Read it again", { readAgain(book, library, notifier) }, kind = QsButtonKind.Secondary)
             else -> {}
         }
+        // Tandem (Figma 5.3): invite a friend to read this book at the same time, or open the tandem.
+        val social = rememberSocial()
+        val tandem = social.tandemFor(book.matchKey)
+        if (tandem != null) TandemCard(book, tandem) { nav.controller.navigate(FriendsRoutes.tandem(book.id)) }
+        else if (book.status == ReadingStatus.Reading || book.status == ReadingStatus.ToRead)
+            QsButton("Invite to tandem", { invitingTandem = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
     }
+    if (invitingTandem) TandemInviteSheet(book) { invitingTandem = false }
 
     Column(
         Modifier.fillMaxSize().background(c.bg).statusBarsPadding().verticalScroll(rememberScrollState())
@@ -483,7 +496,7 @@ private fun TimerRow(book: Book) {
                 Text(clock, style = QsType.footnote, color = c.ink2)
             }
             QsButton("Stop", { ReadingTimer.stop(context) }, Modifier.widthIn(max = 120.dp), kind = QsButtonKind.Secondary,
-                size = app.quietreading.designsystem.components.QsButtonSize.Small)
+                size = QsButtonSize.Small)
         }
     } else {
         Row(

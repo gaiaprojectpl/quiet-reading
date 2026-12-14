@@ -21,6 +21,7 @@ Where things are on 🎇 Mockups (reorganised 7 Dec 2026, Lamplight theme). The 
 | 4.2 Charts & stamps | `109:14204` | `109:14205` |
 | 5.1 Profile & settings | `109:14186` | `109:14187` |
 | 5.2 Plus themes & payment (incl. v2 7-day trial) | `109:14216` | `109:14217` |
+| 5.3 Friends & tandem reading (14 Dec) | `605:16175` | `606:18082` |
 | 6.1 Widgets | `109:14235` | `109:14236` |
 | 7.1 iPhone Duo & foldables | `109:14222` | `109:14223` |
 | 7.2 Every screen adapts to posture | `109:14228` | `109:14229` |

@@ -1,5 +1,6 @@
 package app.quietreading.app
 
+import app.quietreading.feature.friends.friendsGraph
 import android.content.res.Configuration
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -160,6 +161,7 @@ private fun MainTabs(link: String?, onLinkHandled: () -> Unit) {
             addGraph(nav)
             statsGraph(nav)
             settingsGraph(nav)
+            friendsGraph(nav)
             onboardingGraph(nav)
             bookGraph(nav)
             quotesGraph(nav)

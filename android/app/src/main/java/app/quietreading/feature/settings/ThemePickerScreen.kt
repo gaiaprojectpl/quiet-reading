@@ -80,14 +80,15 @@ fun ThemePickerScreen(onBack: () -> Unit) {
     FlowScreen("App theme", onBack = onBack, backLabel = "Settings") {
         SectionLabel("Free")
         Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+            // Lamplight and Morning Pages are free (tokens.json, website pricing).
             card(ThemeId.Lamplight)(Modifier.weight(1f))
-            Spacer(Modifier.weight(1f))
+            card(ThemeId.MorningPages)(Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s4), modifier = Modifier.padding(top = QsSpace.s8)) {
             SectionLabel("Plus")
             QsIcon(R.drawable.ic_qs_crown, tint = c.ink2, size = QsSize.iconS - 2.dp)
         }
-        val plusThemes = listOf(ThemeId.MorningPages, ThemeId.SeaGlass, ThemeId.StoneInk)
+        val plusThemes = listOf(ThemeId.SeaGlass, ThemeId.StoneInk)
         plusThemes.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
                 pair.forEach { card(it)(Modifier.weight(1f)) }
