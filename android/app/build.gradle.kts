@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.androidx.splashscreen)
     implementation(libs.androidx.window)
+    implementation(libs.zxing.core)   // QR code for the friend invite link (Apache 2.0)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

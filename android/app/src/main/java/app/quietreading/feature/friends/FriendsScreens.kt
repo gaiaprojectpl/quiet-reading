@@ -2,6 +2,8 @@ package app.quietreading.feature.friends
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.size
 import app.quietreading.designsystem.components.QsSegmented
 import app.quietreading.designsystem.components.QsIconButton
 import androidx.compose.ui.unit.dp
@@ -140,6 +142,7 @@ fun FriendsScreen(nav: AppNav) {
     val current = books.filter { it.status == ReadingStatus.Reading }.maxByOrNull { it.entity.lastUpdated }
     LaunchedEffect(handle, name) { if (handle.isEmpty()) setHandle(Handle.make(name)) }
 
+    var showQr by remember { mutableStateOf(false) }
     FlowScreen("Friends", onBack = nav::back, backLabel = "Back to Profile") {
         QsCard {
             Text("Read with people you know", style = QsType.body.semibold(), color = c.ink)
@@ -149,7 +152,9 @@ fun FriendsScreen(nav: AppNav) {
                     .putExtra(Intent.EXTRA_TEXT, "Read with me on Quiet Reading. I’m @$handle. ${SocialStore.inviteLink(handle)}")
                 context.startActivity(Intent.createChooser(send, "Share my link"))
             }, Modifier.fillMaxWidth())
+            QsButton("Show my QR code", { showQr = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Secondary)
         }
+        if (showQr) QrSheet(handle) { showQr = false }
         QsListCard(rows = listOf({ QsListRow(R.drawable.ic_qs_search, "Find people", subtitle = "By their exact @name") { nav.controller.navigate(FriendsRoutes.FIND) } }))
         if (social.incoming.isNotEmpty()) {
             SectionLabel("Tandem invites")
@@ -267,7 +272,9 @@ fun FriendProfileScreen(nav: AppNav, id: String) {
             }
             QsButton("Remove friend", { social.remove(f); notifier.show("${f.name} removed", "They aren’t told.", NoticeKind.Info); nav.back() },
                 Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
-            QsButton("Block or report", { confirmBlock = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+            QsButton("Block", { confirmBlock = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+            QsButton("Report", { notifier.show("Thanks for telling us", "We’ll look at it. ${f.name} isn’t told.", NoticeKind.Info) },
+                Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
         } else {
             QsCard {
                 Text("${f.name} keeps their shelves to themselves", style = QsType.body.medium(), color = c.ink)
@@ -302,6 +309,10 @@ fun TandemInviteSheet(book: Book, preselected: Friend? = null, onDismiss: () -> 
     val notifier = LocalNotifier.current
     var chosen by remember { mutableStateOf(preselected?.id ?: social.friends.singleOrNull()?.id) }
     var withDate by remember { mutableStateOf(false) }
+    var finishBy by remember { mutableStateOf(System.currentTimeMillis() + 30L * 86_400_000) }
+    var pickingDate by remember { mutableStateOf(false) }
+    val df = java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale.getDefault())
+    if (pickingDate) FinishByPicker(finishBy, onPick = { finishBy = it; withDate = true; pickingDate = false }, onDismiss = { pickingDate = false })
     QsSheet(onDismiss = onDismiss) {
         Text("Read it in tandem", style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
         Text("Pick a friend who wants to read ${book.title} now. You’ll both see each other’s progress, notes and quotes.", style = QsType.subheadline, color = c.ink2)
@@ -314,12 +325,13 @@ fun TandemInviteSheet(book: Book, preselected: Friend? = null, onDismiss: () -> 
         SectionLabel("Pace (optional)")
         ChipFlow {
             QsChip("Your own pace", selected = !withDate) { withDate = false }
-            QsChip("Finish in a month", selected = withDate) { withDate = true }
+            QsChip("Finish by a date", selected = withDate) { pickingDate = true }
         }
+        if (withDate) QsListRow(R.drawable.ic_qs_calendar, "Finish by", df.format(java.util.Date(finishBy))) { pickingDate = true }
         Text("A note stays hidden until the other person reaches its page, so nothing is spoiled. Missing the date sends nothing.", style = QsType.footnote, color = c.ink2)
         QsButton("Send invite", {
             val f = chosen?.let { social.friend(it) } ?: return@QsButton
-            social.invite(f, book, if (withDate) System.currentTimeMillis() + 30L * 86_400_000 else null)
+            social.invite(f, book, if (withDate) finishBy else null)
             onDismiss()
             notifier.show("Invite sent to ${f.name}", "The tandem starts when they say yes.", NoticeKind.Info)
         }, Modifier.fillMaxWidth(), enabled = chosen != null)
@@ -500,4 +512,47 @@ fun TandemHomeSection(books: List<Book>, nav: AppNav) {
             QsIcon(R.drawable.ic_qs_chevron, tint = c.ink2, size = QsSize.iconS)
         }
     } })
+}
+
+/** "Finish by a date": Material date picker, today or later (same as the iOS DatePicker). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun FinishByPicker(initial: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    val c = QsTheme.colors
+    val today = java.time.LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = androidx.compose.material3.rememberDatePickerState(
+        initialSelectedDateMillis = initial,
+        selectableDates = object : androidx.compose.material3.SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= today
+        },
+    )
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { androidx.compose.material3.TextButton({ state.selectedDateMillis?.let(onPick) ?: onDismiss() }) { Text("Done", color = c.accentInk) } },
+        dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text("Cancel", color = c.accentInk) } },
+    ) { androidx.compose.material3.DatePicker(state) }
+}
+
+/** "Scan to add me": the invite link as a QR code (same as iOS QRCodeSheet). Dark modules on white for any theme. */
+@Composable
+private fun QrSheet(handle: String, onDismiss: () -> Unit) {
+    val c = QsTheme.colors
+    val link = SocialStore.inviteLink(handle)
+    val bitmap = remember(link) {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, 512, 512,
+            mapOf(com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M, com.google.zxing.EncodeHintType.MARGIN to 1))
+        val px = IntArray(m.width * m.height) { i -> if (m[i % m.width, i / m.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+        android.graphics.Bitmap.createBitmap(px, m.width, m.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    QsSheet(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
+            Text("Scan to add me", style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
+            androidx.compose.foundation.Image(bitmap, "QR code that adds @$handle as a friend",
+                Modifier.size(220.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(QsTheme.shapes.card)).padding(QsSpace.s16),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+            Text("@$handle", style = QsType.body.semibold(), color = c.ink)
+            Text("Your friend points their phone camera at it.", style = QsType.footnote, color = c.ink2)
+            QsButton("Done", onDismiss, Modifier.fillMaxWidth())
+        }
+    }
 }
