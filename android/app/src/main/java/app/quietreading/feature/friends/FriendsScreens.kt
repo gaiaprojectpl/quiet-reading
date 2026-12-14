@@ -2,6 +2,17 @@ package app.quietreading.feature.friends
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import app.quietreading.designsystem.components.QsSegmented
+import app.quietreading.designsystem.components.QsIconButton
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -331,7 +342,10 @@ fun TandemCard(book: Book, t: Tandem, onClick: () -> Unit) {
     }
 }
 
-/** Tandem step 4 · both progress bars, notes and quotes from both; theirs past your page stay hidden. */
+/**
+ * Tandem step 4 · laid out like Book details (cover header, tabs, progress card, notes card, info rows),
+ * with both readers' progress and both readers' notes and quotes. Theirs past your page stay hidden.
+ */
 @Composable
 fun TandemScreen(nav: AppNav, bookId: Long) {
     val c = QsTheme.colors
@@ -342,50 +356,148 @@ fun TandemScreen(nav: AppNav, bookId: Long) {
     val t = social.tandemFor(book.matchKey)
     val f = t?.let { social.friend(it.friendId) }
     var confirmLeave by remember { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
+    var notesTab by rememberSaveable { mutableStateOf(false) }
     val df = java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault())
-    FlowScreen("In tandem", onBack = nav::back, backLabel = "Back to the book",
-        actions = if (t != null) ({ QsButton("Update my page", { nav.controller.navigate(app.quietreading.feature.book.BookRoutes.update(book.id)) }, Modifier.fillMaxWidth()) }) else null) {
+    Column(
+        Modifier.fillMaxSize().background(c.bg).statusBarsPadding().verticalScroll(rememberScrollState())
+            .navigationBarsPadding().padding(horizontal = QsSpace.s20).padding(top = QsSpace.s4, bottom = QsSpace.s40),
+        verticalArrangement = Arrangement.spacedBy(QsSpace.s16),
+    ) {
+        // Top bar: back, more (Leave tandem).
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            QsIconButton(R.drawable.ic_qs_arrow_left, "Back", onClick = nav::back)
+            Box(Modifier.weight(1f))
+            if (t != null) Box {
+                QsIconButton(R.drawable.ic_qs_more, "More") { showMore = true }
+                DropdownMenu(showMore, { showMore = false }, containerColor = c.surface) {
+                    DropdownMenuItem({ Text("Leave tandem", color = c.error) }, { showMore = false; confirmLeave = true })
+                }
+            }
+        }
         if (t == null || f == null) {
             Text("This tandem has ended. Your progress stays in your library.", style = QsType.subheadline, color = c.ink2)
-            return@FlowScreen
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
-            BookCover(book.entity.coverFile, book.title, width = QsSize.coverS)
-            Column {
-                Text(book.title, style = QsType.body.medium(), color = c.ink)
-                Text(listOf("You and ${f.name}", "since ${df.format(java.util.Date(t.started))}", t.finishBy?.let { "finish by ${df.format(java.util.Date(it))}" } ?: "your own pace").joinToString(" · "),
-                    style = QsType.footnote, color = c.ink2)
-            }
-        }
-        QsCard {
-            SectionLabel("Progress")
-            listOf("You" to book.currentPage, f.name to t.friendPage).forEach { (who, page) ->
-                val share = book.pageCount?.takeIf { it > 0 }?.let { minOf(1f, page.toFloat() / it) } ?: 0f
-                Row(Modifier.fillMaxWidth()) {
-                    Text(who, style = QsType.body.medium(), color = c.ink, modifier = Modifier.weight(1f))
-                    Text(if (book.pageCount == null) book.position(page, withTotal = false) else "${book.position(page)} · ${(share * 100).toInt()}%", style = QsType.footnote, color = c.ink2)
-                }
-                QsProgressBar(share)
-            }
+            return@Column
         }
         val mine = book.quotes.map { TandemNote(true, true, it.page ?: 0, it.text) } +
             book.sessions.mapNotNull { s -> s.note?.takeIf { it.isNotBlank() }?.let { TandemNote(true, false, s.toPage, it) } }
         val items = (mine + t.friendNotes).sortedBy { it.page }
-        SectionLabel("Notes & quotes · ${items.size}")
-        if (items.isEmpty()) Text("Notes and quotes you both save on this book show up here.", style = QsType.subheadline, color = c.ink2)
-        items.forEach { n ->
-            val hidden = !n.mine && n.page > book.currentPage
-            Column(Modifier.fillMaxWidth().background(if (hidden) c.disabledBg else c.surface, RoundedCornerShape(QsTheme.shapes.card)).padding(QsSpace.s16),
-                verticalArrangement = Arrangement.spacedBy(QsSpace.s4)) {
-                Text("${if (n.mine) "You" else f.name} · ${if (n.quote) "quote" else "note"} · ${book.position(n.page, withTotal = false)}", style = QsType.footnote, color = c.ink2)
-                if (hidden) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
-                    QsIcon(R.drawable.ic_qs_lock, tint = c.ink2, size = QsSize.iconS)
-                    Text("Hidden until you reach ${book.position(n.page, withTotal = false)}", style = QsType.body, color = c.ink2)
-                } else Text(if (n.quote) "“${n.text}”" else n.text, style = if (n.quote) QsTheme.headline(17) else QsType.body, color = c.ink)
+        fun meta(n: TandemNote) = "${if (n.mine) "You" else f.name} · ${if (n.quote) "quote" else "note"} · ${book.position(n.page, withTotal = false)}"
+
+        // Header: cover, title, author, pages, "In tandem with Zosia" chip (opens her profile).
+        Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
+            BookCover(book.entity.coverFile, book.title, width = 112.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                Text(book.title, style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
+                if (book.author.isNotBlank()) Text(book.author, style = QsType.subheadline, color = c.ink2)
+                book.pageCount?.let { Text("$it pages", style = QsType.footnote, color = c.ink2) }
+                QsChip("In tandem with ${f.name}", selected = true, icon = R.drawable.ic_qs_users) { nav.controller.navigate(FriendsRoutes.profile(f.id)) }
             }
         }
-        QsButton("Leave tandem", { confirmLeave = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
+        QsSegmented(listOf(false to "Progress", true to "Notes & quotes · ${items.size}"), notesTab) { notesTab = it }
+
+        if (!notesTab) {
+            QsCard {
+                listOf("You" to book.currentPage, f.name to t.friendPage).forEach { (who, page) ->
+                    val share = book.pageCount?.takeIf { it > 0 }?.let { minOf(1f, page.toFloat() / it) } ?: 0f
+                    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(who, style = QsType.body.medium(), color = c.ink, modifier = Modifier.weight(1f))
+                            Text(when { page == 0 -> "Not started"; book.pageCount == null -> book.position(page, withTotal = false)
+                                else -> "${book.position(page)} · ${(share * 100).toInt()}%" }, style = QsType.footnote, color = c.ink2)
+                        }
+                        QsProgressBar(share)
+                    }
+                }
+                val gap = t.friendPage - book.currentPage
+                val n = kotlin.math.abs(gap)
+                val unit = if (n == 1) "page" else "pages"
+                Text(when { gap == 0 -> "You’re on the same page."; gap > 0 -> "${f.name} is $n $unit ahead."; else -> "You’re $n $unit ahead." },
+                    style = QsType.footnote, color = c.ink2)
+                QsButton("Update my page", { nav.controller.navigate(app.quietreading.feature.book.BookRoutes.update(book.id)) }, Modifier.fillMaxWidth())
+            }
+            // Newest note or quote you can see, like the notes card on Book details. Tap for all.
+            if (items.isNotEmpty()) {
+                val visible = items.filter { it.mine || it.page <= book.currentPage }
+                val hidden = items.size - visible.size
+                QsCard(Modifier.pressable(label = "See all notes and quotes") { notesTab = true }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                        QsIcon(R.drawable.ic_qs_quote, tint = c.accentInk)
+                        Text("Notes & quotes · ${items.size}", style = QsType.subheadline.semibold(), color = c.ink)
+                    }
+                    visible.lastOrNull()?.let { n ->
+                        Text(if (n.quote) "“${n.text}”" else n.text, style = QsTheme.headline(17), color = c.ink, maxLines = 4)
+                        Text(meta(n), style = QsType.footnote, color = c.ink2)
+                    }
+                    if (hidden > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                        QsIcon(R.drawable.ic_qs_lock, tint = c.ink2, size = QsSize.iconS)
+                        Text(when {
+                            visible.isEmpty() && hidden == 1 -> "1 note from ${f.name} is waiting further on"
+                            visible.isEmpty() -> "$hidden notes from ${f.name} are waiting further on"
+                            hidden == 1 -> "1 more is hidden until you read further"
+                            else -> "$hidden more are hidden until you read further"
+                        }, style = QsType.footnote, color = c.ink2)
+                    }
+                }
+            }
+            QsListCard(rows = listOf(
+                { QsListRow(R.drawable.ic_qs_users, "Reading with", "${f.name} · @${f.handle}") { nav.controller.navigate(FriendsRoutes.profile(f.id)) } },
+                { QsListRow(R.drawable.ic_qs_calendar, "Started together", df.format(java.util.Date(t.started))) },
+                { QsListRow(R.drawable.ic_qs_target, "Pace", t.finishBy?.let { "Finish by ${df.format(java.util.Date(it))}" } ?: "Your own pace") },
+                { QsListRow(R.drawable.ic_qs_lock, "Spoilers", "Notes stay hidden until you reach their page") },
+            ))
+        } else {
+            if (items.isEmpty()) Text("Notes and quotes you both save on this book show up here.", style = QsType.subheadline, color = c.ink2)
+            items.forEach { n ->
+                val hidden = !n.mine && n.page > book.currentPage
+                Column(Modifier.fillMaxWidth().background(if (hidden) c.disabledBg else c.surface, RoundedCornerShape(QsTheme.shapes.card)).padding(QsSpace.s16)
+                    .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(QsSpace.s4)) {
+                    Text(meta(n), style = QsType.footnote, color = c.ink2)
+                    if (hidden) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                        QsIcon(R.drawable.ic_qs_lock, tint = c.ink2, size = QsSize.iconS)
+                        Text("Hidden until you reach ${book.position(n.page, withTotal = false)}", style = QsType.body, color = c.ink2)
+                    } else Text(if (n.quote) "“${n.text}”" else n.text, style = if (n.quote) QsTheme.headline(17) else QsType.body, color = c.ink)
+                }
+            }
+            QsButton("Add a note", { nav.controller.navigate(app.quietreading.feature.book.BookRoutes.note(book.id)) }, Modifier.fillMaxWidth(), kind = QsButtonKind.Secondary)
+        }
     }
     if (confirmLeave && t != null) QsDialog("Leave this tandem?", "Your progress, notes and quotes stay in your library.",
         "Leave tandem", { social.leave(t); confirmLeave = false; nav.back() }, "Cancel", { confirmLeave = false }, destructive = true)
+}
+
+/** Home › "Reading in tandem": one row per tandem under Reading now. Cover, title, both progress bars, with who. */
+@Composable
+fun TandemHomeSection(books: List<Book>, nav: AppNav) {
+    val c = QsTheme.colors
+    val social = rememberSocial()
+    val pairs = social.tandems.filter { it.status != "incoming" }.mapNotNull { t -> books.firstOrNull { it.matchKey == t.bookKey }?.let { it to t } }
+    if (pairs.isEmpty()) return
+    Text("Reading in tandem", style = QsTheme.headline(20), color = c.ink, modifier = Modifier.semantics { heading() })
+    QsListCard(rows = pairs.map { (book, t) -> @Composable {
+        val name = social.friend(t.friendId)?.name.orEmpty()
+        val total = (book.pageCount ?: 0).coerceAtLeast(1).toFloat()
+        Row(Modifier.fillMaxWidth().pressable(label = "Open the tandem") { nav.controller.navigate(FriendsRoutes.tandem(book.id)) }
+            .semantics(mergeDescendants = true) {}.padding(QsSpace.s12),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+            BookCover(book.entity.coverFile, book.title, width = QsSpace.s40)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s4)) {
+                Text(book.title, style = QsTheme.headline(17), color = c.ink, maxLines = 2)
+                if (t.status == "invited") {
+                    Text("Invite sent to $name · it starts when they say yes", style = QsType.footnote, color = c.ink2)
+                } else {
+                    listOf("You" to book.currentPage, name to t.friendPage).forEach { (who, page) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
+                            Text(who, style = QsType.caption.medium(), color = c.ink2, modifier = Modifier.width(QsSpace.s48))
+                            Box(Modifier.weight(1f)) { QsProgressBar(if (book.pageCount == null) 0f else minOf(1f, page / total), small = true) }
+                        }
+                    }
+                    Text(if (book.currentPage == 0) "With $name · $name is on ${book.position(t.friendPage, withTotal = false)}"
+                         else "With $name · you’re on ${book.position(book.currentPage, withTotal = false)}, $name on ${book.position(t.friendPage, withTotal = false)}",
+                        style = QsType.footnote, color = c.ink2)
+                }
+            }
+            QsIcon(R.drawable.ic_qs_chevron, tint = c.ink2, size = QsSize.iconS)
+        }
+    } })
 }

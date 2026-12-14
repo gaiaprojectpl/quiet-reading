@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var choosingNext = false
     #if DEBUG
     @State private var debugWhatNext = false
+    @State private var debugTandem: Book?
     @Environment(NotificationCenterModel.self) private var debugNotifications
     #endif
     @Environment(\.duoLayout) private var duo
@@ -118,14 +119,20 @@ struct HomeView: View {
             // Test builds only: `-qsOpen update | finish | saved | whatnext`.
             .task {
                 guard let current else { return }
+                // `-qsSocialDemo YES`: sample friends and a tandem on the current book (Home › Reading in tandem).
+                if UserDefaults.standard.bool(forKey: "qsSocialDemo"), SocialStore.shared.friends.isEmpty {
+                    SocialStore.shared.useSample(currentBook: current)
+                }
                 switch UserDefaults.standard.string(forKey: "qsOpen") {
                 case "update": updating = current
                 case "finish": finishing = current
                 case "saved": debugNotifications.show("Page \(current.currentPage) saved", message: "About 2 h 50 min left.", actionTitle: "Undo") {}
                 case "whatnext": debugWhatNext = true
+                case "tandem": debugTandem = current
                 default: break
                 }
             }
+            .sheet(item: $debugTandem) { b in NavigationStack { TandemView(book: b, backTitle: "Home") } }
             .fullScreenCover(isPresented: $debugWhatNext) {
                 NavigationStack { WhatNextView(onDone: { debugWhatNext = false }) }
             }
@@ -141,6 +148,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Space.s20) {
                 header
                 currentSection
+                TandemHomeSection(books: books)
                 if !alsoReading.isEmpty { alsoReadingSection }
                 if !upNext.isEmpty { upNextSection }
             }
@@ -157,6 +165,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: Space.s20) {
                     header
                     currentSection
+                    TandemHomeSection(books: books)
                     if !alsoReading.isEmpty { alsoReadingSection }
                 }
                 .padding(Space.s20)
@@ -184,6 +193,7 @@ struct HomeView: View {
                         QsProfileButton()
                     }
                     currentSection
+                    TandemHomeSection(books: books)
                     if !alsoReading.isEmpty { alsoReadingSection }
                 }
                 .padding(.horizontal, Space.s20)

@@ -115,6 +115,7 @@ fun HomeScreen(nav: AppNav) {
                 nav.controller.navigate(BookRoutes.WHAT_NEXT)
             }
         }
+        app.quietreading.feature.friends.TandemHomeSection(books, nav)
         if (alsoReading.isNotEmpty()) {
             Text("Also reading", style = QsTheme.headline(20), color = c.ink, modifier = Modifier.semantics { heading() })
             QsListCard(rows = alsoReading.map { b -> @Composable { AlsoReadingRow(b) { nav.openBook(b.id) } } })
