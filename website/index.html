@@ -29,6 +29,18 @@
         <li><a href="#pricing">Plus</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
+      <details class="menu">
+        <summary><span class="icon i-menu" aria-hidden="true"></span>Menu</summary>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#widgets">Widgets</a></li>
+          <li><a href="#quotes">Quotes</a></li>
+          <li><a href="#astrid">Astrid</a></li>
+          <li><a href="#duo">iPhone Duo</a></li>
+          <li><a href="#pricing">Plus</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </details>
     </nav>
 
   </header>
@@ -55,7 +67,8 @@
           <h2 class="h-section">Your book, right on your Home Screen</h2>
           <p class="lead">Update your page without opening the app. Reading now, goal, Lock Screen and StandBy widgets are free. Big widgets come with Plus.</p>
         </div>
-        <div class="widgets-art">
+        <p class="swipe-hint">Swipe to see all the widgets</p>
+        <div class="widgets-art" tabindex="0" role="region" aria-label="Widget examples">
           <img src="assets/widgets-1.png" width="1244" height="158" loading="lazy" alt="Four widgets: Reading now with page and time left, a small lilac widget with The Last Wish, a quote from The Nightingale, and a colourful widget with From the Library of Jurgen Leitner.">
           <img src="assets/widgets-2.png" width="1064" height="354" loading="lazy" alt="More widgets: a small sage book widget, a large Up next widget, a Lock Screen widget on a soft gradient wallpaper and a yearly goal ring.">
         </div>
@@ -224,7 +237,14 @@
       <li><a href="terms.html">Terms</a></li>
       <li><a href="support.html">Support</a></li>
       <li><a href="mailto:hello@quietreading.app">hello@quietreading.app</a></li>
+      <li><a class="social" href="https://www.instagram.com/quietreading.app/" rel="me noopener"><span class="icon i-instagram" aria-hidden="true"></span>Instagram</a></li>
     </ul>
   </footer>
+  <script>
+    // Phone menu: close it after choosing a section, or with Escape.
+    const menu = document.querySelector('.menu');
+    menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { menu.open = false; }));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  </script>
 </body>
 </html>
