@@ -1,6 +1,7 @@
 package app.quietreading.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -130,7 +131,25 @@ object BookSearch {
     suspend fun get(url: String): String? = fetch(url)?.toString(Charsets.UTF_8)
 
     /** A cover or other image; tiny responses (placeholders) count as missing. */
-    suspend fun download(url: String): ByteArray? = fetch(url)?.takeIf { it.size > 1_000 }
+    /** Two tries: Open Library covers redirect to archive.org and sometimes time out once. */
+    suspend fun download(url: String): ByteArray? =
+        fetch(url)?.takeIf { it.size > 1_000 } ?: run { delay(800); fetch(url)?.takeIf { it.size > 1_000 } }
+
+    private val coverUrls = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** A cover for a book that isn't on this phone (a friend's profile): the best search match, remembered. */
+    suspend fun coverUrl(title: String, author: String): String? {
+        val key = "$title|$author".lowercase()
+        coverUrls[key]?.let { return it.ifEmpty { null } }
+        // Same title first: "Fourth Wing" must not show the next book in the series.
+        // Open Library first: its title + author search has the right edition's cover more often than Google Books.
+        val q = "title=" + java.net.URLEncoder.encode(title, "UTF-8") + "&author=" + java.net.URLEncoder.encode(author, "UTF-8")
+        val found = (openLibrary(q) + search("$title $author")).filter { it.coverUrl != null }
+        val url = (found.firstOrNull { it.title.equals(title, ignoreCase = true) }
+            ?: found.firstOrNull { it.title.startsWith(title, ignoreCase = true) })?.coverUrl
+        coverUrls[key] = url ?: ""
+        return url
+    }
 
     private suspend fun fetch(url: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {

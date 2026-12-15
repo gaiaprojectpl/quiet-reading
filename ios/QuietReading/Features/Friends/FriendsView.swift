@@ -236,7 +236,9 @@ struct FindPeopleView: View {
     }
 }
 
-/// Step 4 / 5 · A friend's profile, or a private profile you aren't friends with yet.
+/// Step 4 / 5 · Someone's public profile (Kaja, 15 Dec 2026): who they are, what they read, what you share.
+/// Friends see everything they share. A public profile you aren't friends with shows the basics (about, books
+/// this year, favourite genres); a private one only their name until you're friends.
 struct FriendProfileView: View {
     let friendID: String
     @Environment(\.theme) private var theme
@@ -246,23 +248,31 @@ struct FriendProfileView: View {
     @State private var pickingBook = false
     @State private var confirmBlock = false
     @State private var tandemBook: Book?
+    @State private var openTandem: Book?
     private var social: SocialStore { .shared }
 
-    private var person: Friend? { social.friend(friendID) ?? SocialStore.sampleDirectory.first { $0.id == friendID } }
+    /// The saved friend, with public details from the sample directory filled in for sample friends
+    /// saved before profiles had them.
+    private var person: Friend? {
+        let sample = SocialStore.sampleDirectory.first { $0.id == friendID }
+        guard var f = social.friend(friendID) ?? sample else { return nil }
+        if let sample {
+            f.about = f.about ?? sample.about
+            f.booksThisYear = f.booksThisYear ?? sample.booksThisYear
+            f.recentlyFinished = f.recentlyFinished ?? sample.recentlyFinished
+            f.favouriteGenres = f.favouriteGenres ?? sample.favouriteGenres
+        }
+        return f
+    }
 
     var body: some View {
         SocialPage(backTitle: "Back") {
             if let f = person {
-                VStack(alignment: .leading, spacing: Space.s16) {
-                    VStack(spacing: Space.s8) {
-                        AvatarView(image: nil, name: f.name, size: Space.s80)
-                        Text(f.name).font(theme.headline(28, relativeTo: .title)).foregroundStyle(theme.palette.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(social.isFriend(f.id) ? String(localized: "@\(f.handle) · friends since \(f.since.formatted(.dateTime.month(.wide)))") : "@\(f.handle)")
-                            .font(.subheadline).foregroundStyle(theme.palette.ink2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    if social.isFriend(f.id) { friendContent(f) } else { strangerContent(f) }
+                let friends = social.isFriend(f.id)
+                VStack(alignment: .leading, spacing: Space.s24) {
+                    header(f, friends: friends)
+                    if friends || f.isPublic { statsRow(f, friends: friends) }
+                    if friends { friendContent(f) } else { strangerContent(f) }
                 }
             }
         }
@@ -270,6 +280,7 @@ struct FriendProfileView: View {
             if let f = person { BookPickerSheet(friend: f) { tandemBook = $0 } }
         }
         .sheet(item: $tandemBook) { b in if let f = person { TandemInviteSheet(book: b, preselected: f) } }
+        .navigationDestination(item: $openTandem) { TandemView(book: $0, backTitle: "Back") }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block", role: .destructive) { if let f = person { social.block(f); dismiss() } }
         } message: {
@@ -277,26 +288,129 @@ struct FriendProfileView: View {
         }
     }
 
+    // MARK: Parts
+
+    private func header(_ f: Friend, friends: Bool) -> some View {
+        VStack(spacing: Space.s8) {
+            AvatarView(image: nil, name: f.name, size: Space.s80)
+            Text(f.name).font(theme.headline(28, relativeTo: .title)).foregroundStyle(theme.palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(friends ? String(localized: "@\(f.handle) · friends since \(f.since.formatted(.dateTime.month(.wide).year()))") : "@\(f.handle)")
+                .font(.subheadline).foregroundStyle(theme.palette.ink2)
+            if (friends || f.isPublic), let about = f.about, !about.isEmpty {
+                Text(about).font(.body).foregroundStyle(theme.palette.ink)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Space.s4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Three numbers: books this year, books you both have, tandems together (friends) or favourite genre count.
+    private func statsRow(_ f: Friend, friends: Bool) -> some View {
+        let together = social.tandems.filter { $0.friendID == f.id && $0.status != .incoming }.count
+        return HStack(spacing: Space.s12) {
+            stat(f.booksThisYear.map(String.init) ?? "–", String(localized: "books this year"))
+            stat("\(f.inCommon)", String(localized: "books in common"))
+            if friends { stat("\(together)", together == 1 ? String(localized: "tandem together") : String(localized: "tandems together")) }
+        }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: Space.s2) {
+            Text(value).font(theme.headline(24, relativeTo: .title2)).foregroundStyle(theme.palette.ink)
+            Text(label).font(.caption).foregroundStyle(theme.palette.ink2).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: Size.touchIos)
+        .padding(.vertical, Space.s12)
+        .padding(.horizontal, Space.s4)
+        .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.radii.card, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Your own copy of a book (same title), for its cover.
+    private func localCover(_ title: String) -> Data? {
+        let key = title.lowercased()
+        return books.first { $0.title.lowercased() == key && $0.coverData != nil }?.coverData
+    }
+
+    private func bookRow(title: String, line: String, coverTitle: String, author: String = "") -> some View {
+        HStack(spacing: Space.s12) {
+            if let data = localCover(coverTitle) {
+                BookCover(source: .data(data), title: coverTitle, width: Size.coverS)
+            } else {
+                WebCover(title: coverTitle, author: author, width: Size.coverS)
+            }
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(title).font(.body.weight(.medium)).foregroundStyle(theme.palette.ink)
+                Text(line).font(.footnote).foregroundStyle(theme.palette.ink2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func genres(_ list: [String]) -> some View {
+        FlowLayout {
+            ForEach(list, id: \.self) { g in
+                Text(g).font(.subheadline.weight(.medium)).foregroundStyle(theme.palette.ink)
+                    .padding(.horizontal, Space.s12).padding(.vertical, Space.s8)
+                    .background(theme.palette.soft2, in: Capsule())
+            }
+        }
+    }
+
+    private func starsLine(_ b: SharedBook) -> String {
+        guard let s = b.stars else { return b.author }
+        return String(localized: "\(b.author) · \(s.formatted(.number.precision(.fractionLength(0...1)))) stars")
+    }
+
     @ViewBuilder private func friendContent(_ f: Friend) -> some View {
         if let title = f.readingTitle {
-            SocialSectionLabel(text: String(localized: "Reading now"))
-            HStack(spacing: Space.s12) {
-                BookCover(source: .data(nil), title: title, width: Size.coverS)
-                VStack(alignment: .leading, spacing: Space.s2) {
-                    Text(title).font(.body.weight(.medium)).foregroundStyle(theme.palette.ink)
-                    Text([f.readingAuthor, f.readingPercent.map { "\($0)%" }].compactMap { $0 }.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(theme.palette.ink2)
-                }
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SocialSectionLabel(text: String(localized: "Reading now"))
+                bookRow(title: title,
+                        line: [f.readingAuthor, f.readingPercent.map { "\($0)%" }].compactMap { $0 }.joined(separator: " · "),
+                        coverTitle: title, author: f.readingAuthor ?? "")
             }
-            .accessibilityElement(children: .combine)
         }
         Button("Invite to tandem") { pickingBook = true }
             .buttonStyle(QsButtonStyle(priority: .primary))
+        let together = social.tandems.filter { $0.friendID == f.id && $0.status != .incoming }
+        if !together.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SocialSectionLabel(text: String(localized: "Reading together"))
+                ForEach(together) { t in
+                    let mine = books.first { $0.matchKey == t.bookKey }
+                    Button { openTandem = mine } label: {
+                        bookRow(title: t.bookTitle, line: String(localized: "\(f.name) is on page \(t.friendPage)"), coverTitle: t.bookTitle, author: t.bookAuthor)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(QsPressStyle())
+                    .disabled(mine == nil)
+                    .accessibilityHint("Opens the tandem")
+                }
+            }
+        }
+        if let finished = f.recentlyFinished, !finished.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SocialSectionLabel(text: String(localized: "Recently finished"))
+                ForEach(finished, id: \.self) { b in bookRow(title: b.title, line: starsLine(b), coverTitle: b.title, author: b.author) }
+            }
+        }
+        if let g = f.favouriteGenres, !g.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SocialSectionLabel(text: String(localized: "Likes to read"))
+                genres(g)
+            }
+        }
         if !f.sharedShelves.isEmpty {
-            SocialSectionLabel(text: String(localized: "Shelves \(f.name) shares"))
-            QsListCard {
-                ForEach(f.sharedShelves.sorted { $0.key < $1.key }, id: \.key) { name, count in
-                    QsListRow(icon: "qs.bookmark", title: LocalizedStringKey(name), subtitle: LocalizedStringKey(String(localized: "\(count) books")))
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SocialSectionLabel(text: String(localized: "Shelves \(f.name) shares"))
+                QsListCard {
+                    ForEach(f.sharedShelves.sorted { $0.key < $1.key }, id: \.key) { name, count in
+                        QsListRow(icon: "qs.bookmark", title: LocalizedStringKey(name), subtitle: LocalizedStringKey(String(localized: "\(count) books")))
+                    }
                 }
             }
         }
@@ -311,8 +425,15 @@ struct FriendProfileView: View {
     }
 
     @ViewBuilder private func strangerContent(_ f: Friend) -> some View {
+        if f.isPublic, let g = f.favouriteGenres, !g.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SocialSectionLabel(text: String(localized: "Likes to read"))
+                genres(g)
+            }
+        }
         VStack(alignment: .leading, spacing: Space.s4) {
-            Text("\(f.name) keeps their shelves to themselves").font(.body.weight(.medium)).foregroundStyle(theme.palette.ink)
+            Text(f.isPublic ? String(localized: "Become friends to see more") : String(localized: "\(f.name) keeps their shelves to themselves"))
+                .font(.body.weight(.medium)).foregroundStyle(theme.palette.ink)
             Text("Once you’re friends, you’ll see what they’re reading and the shelves they share.")
                 .font(.footnote).foregroundStyle(theme.palette.ink2)
         }
@@ -324,6 +445,30 @@ struct FriendProfileView: View {
         } else {
             Button("Add friend") { social.sendRequest(to: f) }.buttonStyle(QsButtonStyle(priority: .primary))
         }
+    }
+}
+
+/// A cover found online by title and author (books on someone else's profile), with the title placeholder until then.
+struct WebCover: View {
+    let title: String
+    let author: String
+    var width: CGFloat = Size.coverS
+    @Environment(\.theme) private var theme
+    @State private var url: URL?
+
+    var body: some View {
+        RemoteImage(url: url) {
+            ZStack {
+                theme.palette.disabledBg
+                Text(title).font(.caption2).foregroundStyle(theme.palette.ink2)
+                    .multilineTextAlignment(.center).padding(Space.s4)
+            }
+        }
+        .frame(width: width, height: width * 1.5)
+        .clipShape(RoundedRectangle(cornerRadius: theme.radii.cover, style: .continuous))
+        .shadow(color: .black.opacity(0.16), radius: 4, x: 0, y: 3)
+        .accessibilityHidden(true)
+        .task(id: title) { url = await BookSearch.coverURL(title: title, author: author) }
     }
 }
 

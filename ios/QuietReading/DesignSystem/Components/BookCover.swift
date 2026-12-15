@@ -39,18 +39,44 @@ struct BookCover: View {
         case .asset(let name):
             Image(name).resizable().scaledToFill()
         case .data(let data):
-            if let data, let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
+            if let data {
+                // Grid tiles (no fixed width) are at most about 260 pt tall.
+                DecodedCover(data: data, px: CoverImageCache.pixels(forPointHeight: (width ?? 174) * 1.5)) { placeholder }
             } else {
-                ZStack {
-                    theme.palette.disabledBg
-                    Text(title)
-                        .font(.caption2)
-                        .foregroundStyle(theme.palette.ink2)
-                        .multilineTextAlignment(.center)
-                        .padding(Space.s4)
-                }
+                placeholder
             }
         }
+    }
+
+    private var placeholder: some View {
+        ZStack {
+            theme.palette.disabledBg
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(theme.palette.ink2)
+                .multilineTextAlignment(.center)
+                .padding(Space.s4)
+        }
+    }
+}
+
+/// A saved cover, decoded in the background at the size it's shown and kept for the next redraw.
+private struct DecodedCover<Placeholder: View>: View {
+    let data: Data
+    let px: Int
+    @ViewBuilder var placeholder: Placeholder
+    @State private var image: UIImage?
+
+    var body: some View {
+        // A cover decoded before shows straight away, with no placeholder flash in lists.
+        let shown = image ?? CoverImageCache.shared.cached(data, px: px)
+        ZStack {
+            if let shown {
+                Image(uiImage: shown).resizable().scaledToFill()
+            } else {
+                placeholder
+            }
+        }
+        .task(id: data) { image = await CoverImageCache.shared.image(data, px: px) }
     }
 }

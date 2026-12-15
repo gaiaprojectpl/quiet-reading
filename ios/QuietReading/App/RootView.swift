@@ -268,6 +268,7 @@ private struct MainTabs: View {
             AddBookView(onChoose: { pendingAdd = $0 })
         }
         .fullScreenCover(isPresented: $showImport) { ImportLibraryView().duoCover() }
+        .fullScreenCover(item: Bindable(router).finishBook) { FinishFlow(book: $0).duoCover() }
         .fullScreenCover(item: $addFlow) { item in
             Group {
                 if item.mode == .shelf { ShelfScanFlow() } else { AddFlow(mode: item.mode) }

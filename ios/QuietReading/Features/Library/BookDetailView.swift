@@ -15,6 +15,7 @@ struct BookDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(NotificationCenterModel.self) private var notifications
+    @Environment(WidgetRouter.self) private var router
 
     @State private var updating: Book?
     @State private var finishing: Book?
@@ -118,7 +119,10 @@ struct BookDetailView: View {
         }) { b in
             UpdatePageSheet(book: b, timerMinutes: timerMinutes, onFinish: { finishAfterSheet = b })
         }
-        .fullScreenCover(item: $finishing) { FinishFlow(book: $0).duoCover() }
+        .onChange(of: finishing) { _, b in
+                // The Finished moment opens from the root (RootView), so it stays even if this screen goes away.
+                if let b { finishing = nil; router.finishBook = b }
+            }
         .sheet(isPresented: $showMove, onDismiss: {
             if removeAfterSheet { removeAfterSheet = false; confirmRemove = true }
             // Moving to Finished opens the Finished moment (rating, feelings), same as the Finished button.
@@ -382,7 +386,8 @@ struct BookDetailView: View {
             statusActions
             if let t = SocialStore.shared.tandem(for: book) {
                 Button { showTandem = true } label: { TandemCard(book: book, tandem: t) }.buttonStyle(.plain)
-            } else if book.status == .reading || book.status == .toRead {
+            } else if book.status == .toRead {
+                // While reading, Invite to tandem is the second button under Update (statusActions).
                 Button("Invite to tandem") { invitingTandem = true }
                     .buttonStyle(QsButtonStyle(priority: .text, size: .small))
             }
@@ -393,12 +398,15 @@ struct BookDetailView: View {
 
     @ViewBuilder private var statusActions: some View {
         if book.status == .reading {
-            // Primary on top, secondary below (Kaja, 12 Dec 2026).
+            // Primary on top, secondary below (Kaja, 12 Dec 2026). Finished and Did not finish live in the
+            // Update sheet; the second button invites a friend (Kaja, 15 Dec 2026).
             VStack(spacing: Space.s12) {
                 Button("Update") { updating = book }
                     .buttonStyle(QsButtonStyle(priority: .primary))
-                Button("Finished") { finishing = book }
-                    .buttonStyle(QsButtonStyle(priority: .secondary))
+                if SocialStore.shared.tandem(for: book) == nil {
+                    Button("Invite to tandem") { invitingTandem = true }
+                        .buttonStyle(QsButtonStyle(priority: .secondary))
+                }
             }
         } else if book.status == .toRead {
             Button("Start reading") { move(to: .reading) }

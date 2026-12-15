@@ -69,7 +69,8 @@ internal fun readBeforeLine(reads: List<Long>): String {
     return if (known.isEmpty()) count else count + " · " + known.joinToString(", ")
 }
 
-internal fun moveBook(book: Book, status: ReadingStatus, library: app.quietreading.data.Library, notifier: Notifier) {
+internal fun moveBook(book: Book, status: ReadingStatus, library: app.quietreading.data.Library, notifier: Notifier,
+                       message: String = "You can move it back any time.") {
     if (status == book.status) return
     val previous: BookEntity = book.entity
     bookScope.launch {
@@ -79,7 +80,7 @@ internal fun moveBook(book: Book, status: ReadingStatus, library: app.quietreadi
             dateFinished = if (status == ReadingStatus.Read && book.status != ReadingStatus.Unsorted) (previous.dateFinished ?: System.currentTimeMillis()) else previous.dateFinished,
             currentPage = if (status == ReadingStatus.Read) (previous.pageCount ?: previous.currentPage) else previous.currentPage,
         ))
-        notifier.show("Moved to ${status.shelfName}", "You can move it back any time.", NoticeKind.Info, actionTitle = "Undo") {
+        notifier.show("Moved to ${status.shelfName}", message, NoticeKind.Info, actionTitle = "Undo") {
             bookScope.launch { library.dao.update(previous) }
         }
     }
@@ -154,7 +155,13 @@ fun MoodsSheet(book: Book, onDismiss: () -> Unit) {
  * Remove always asks first (same words as the book page).
  */
 @Composable
-fun BookLongPressMenu(book: Book, onOpen: () -> Unit, onDismiss: () -> Unit) {
+fun BookLongPressMenu(
+    book: Book, onOpen: () -> Unit, onDismiss: () -> Unit,
+    /** Books in progress on Home: "Update page" comes first (Kaja, 15 Dec 2026). */
+    onUpdate: (() -> Unit)? = null,
+    /** When set, Finished opens the Finished moment (rating, feelings) instead of moving silently. */
+    onFinish: (() -> Unit)? = null,
+) {
     val c = QsTheme.colors
     val library = LocalApp.current.library
     val notifier = app.quietreading.designsystem.components.LocalNotifier.current
@@ -166,6 +173,10 @@ fun BookLongPressMenu(book: Book, onOpen: () -> Unit, onDismiss: () -> Unit) {
         QsSheet(onDismiss) {
             Text(book.title, style = QsTheme.headline(22), color = c.ink, maxLines = 2, modifier = Modifier.semantics { heading() })
             SheetGroup {
+                if (onUpdate != null) {
+                    SheetRow(R.drawable.ic_qs_pencil, "Update page", c.ink, c.soft2, c.accentInk, selected = false) { onDismiss(); onUpdate() }
+                    HorizontalDivider(thickness = 0.75.dp, color = c.line)
+                }
                 SheetRow(R.drawable.ic_qs_book, "Open book", c.ink, c.soft2, c.accentInk, selected = false) { onDismiss(); onOpen() }
                 HorizontalDivider(thickness = 0.75.dp, color = c.line)
                 // The reader's own shelves (Favourites, Book club…).
@@ -177,7 +188,7 @@ fun BookLongPressMenu(book: Book, onOpen: () -> Unit, onDismiss: () -> Unit) {
                     if (i > 0) HorizontalDivider(thickness = 0.75.dp, color = c.line)
                     SheetRow(status.icon, status.bookLabel, c.ink, c.soft2, c.accentInk, selected = false) {
                         onDismiss()
-                        moveBook(book, status, library, notifier)
+                        if (status == ReadingStatus.Read && onFinish != null) onFinish() else moveBook(book, status, library, notifier)
                     }
                 }
             }

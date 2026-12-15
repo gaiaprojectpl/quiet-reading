@@ -159,12 +159,15 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
     }
 
     var invitingTandem by remember { mutableStateOf(false) }
+    val social = rememberSocial()
+    val tandem = social.tandemFor(book.matchKey)
     val actions: @Composable () -> Unit = {
         when (book.status) {
-            // Primary on top, secondary below.
+            // Primary on top, secondary below. Finished and Did not finish live in the Update screen;
+            // the second button invites a friend (Kaja, 15 Dec 2026).
             ReadingStatus.Reading -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
                 QsButton("Update", { nav.controller.navigate(BookRoutes.update(book.id)) })
-                QsButton("Finished", { nav.controller.navigate(BookRoutes.finish(book.id)) }, kind = QsButtonKind.Secondary)
+                if (tandem == null) QsButton("Invite to tandem", { invitingTandem = true }, kind = QsButtonKind.Secondary)
             }
             ReadingStatus.ToRead -> QsButton("Start reading", { moveBook(book, ReadingStatus.Reading, library, notifier) })
             // From a bookshelf scan: the one thing to do is say where it belongs.
@@ -174,10 +177,9 @@ fun BookDetailScreen(book: Book, nav: AppNav) {
             else -> {}
         }
         // Tandem (Figma 5.3): invite a friend to read this book at the same time, or open the tandem.
-        val social = rememberSocial()
-        val tandem = social.tandemFor(book.matchKey)
+        // While reading, Invite to tandem is the second button under Update (above).
         if (tandem != null) TandemCard(book, tandem) { nav.controller.navigate(FriendsRoutes.tandem(book.id)) }
-        else if (book.status == ReadingStatus.Reading || book.status == ReadingStatus.ToRead)
+        else if (book.status == ReadingStatus.ToRead)
             QsButton("Invite to tandem", { invitingTandem = true }, Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
     }
     if (invitingTandem) TandemInviteSheet(book) { invitingTandem = false }

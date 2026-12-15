@@ -93,7 +93,10 @@ fun HomeScreen(nav: AppNav) {
     // Press and hold an Up next book: Open, Move to shelf, Remove (same as iOS).
     var menuBook by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
     books.firstOrNull { it.id == menuBook }?.let { b ->
-        app.quietreading.feature.book.BookLongPressMenu(b, onOpen = { nav.openBook(b.id) }, onDismiss = { menuBook = null })
+        app.quietreading.feature.book.BookLongPressMenu(b, onOpen = { nav.openBook(b.id) }, onDismiss = { menuBook = null },
+            // Books in progress: Update page first, and Finished opens the Finished moment (Kaja, 15 Dec 2026).
+            onUpdate = if (b.status == ReadingStatus.Reading) ({ nav.controller.navigate(BookRoutes.update(b.id)) }) else null,
+            onFinish = { nav.controller.navigate(BookRoutes.finish(b.id)) })
     }
 
     TabScreen("Home", header = {
@@ -109,16 +112,16 @@ fun HomeScreen(nav: AppNav) {
         }
     }) {
         if (current != null) {
-            CurrentBookCard(current) { nav.openBook(current.id) }
+            CurrentBookCard(current, onMenu = { menuBook = current.id }) { nav.openBook(current.id) }
         } else {
             NothingInProgress(hasWantToRead = upNext.isNotEmpty(), onAdd = nav.showAddSheet) {
                 nav.controller.navigate(BookRoutes.WHAT_NEXT)
             }
         }
-        app.quietreading.feature.friends.TandemHomeSection(books, nav)
+        app.quietreading.feature.friends.TandemHomeSection(books, nav, onMenu = { menuBook = it.id })
         if (alsoReading.isNotEmpty()) {
             Text("Also reading", style = QsTheme.headline(20), color = c.ink, modifier = Modifier.semantics { heading() })
-            QsListCard(rows = alsoReading.map { b -> @Composable { AlsoReadingRow(b) { nav.openBook(b.id) } } })
+            QsListCard(rows = alsoReading.map { b -> @Composable { AlsoReadingRow(b, onMenu = { menuBook = b.id }) { nav.openBook(b.id) } } })
         }
         if (upNext.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -172,9 +175,9 @@ private fun UpNextTile(book: Book, onMenu: () -> Unit, onClick: () -> Unit) {
 
 /** Figma: Home › Current book card. The whole card opens the book. */
 @Composable
-private fun CurrentBookCard(book: Book, onOpen: () -> Unit) {
+private fun CurrentBookCard(book: Book, onMenu: () -> Unit, onOpen: () -> Unit) {
     val c = QsTheme.colors
-    QsCard(Modifier.pressable(label = "Open the book", onClick = onOpen).semantics(mergeDescendants = true) {}) {
+    QsCard(Modifier.pressable(label = "Open the book", onLongClick = onMenu, longClickLabel = "More options", onClick = onOpen).semantics(mergeDescendants = true) {}) {
         Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s16)) {
             BookCover(book.coverFile, book.title, width = 96.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
@@ -201,7 +204,7 @@ private fun CurrentBookCard(book: Book, onOpen: () -> Unit) {
 
 /** One more book in progress: cover, title, progress. Tap for details (Update / Finished live there). */
 @Composable
-private fun AlsoReadingRow(book: Book, onOpen: () -> Unit) {
+private fun AlsoReadingRow(book: Book, onMenu: () -> Unit, onOpen: () -> Unit) {
     val c = QsTheme.colors
     val line = when {
         book.pageCount != null && book.currentPage > 0 -> "p. ${book.currentPage} of ${book.pageCount}"
@@ -209,7 +212,7 @@ private fun AlsoReadingRow(book: Book, onOpen: () -> Unit) {
         else -> "Not started"
     }
     Row(
-        Modifier.fillMaxWidth().pressable(label = "Open the book", onClick = onOpen).semantics(mergeDescendants = true) {}.padding(QsSpace.s12),
+        Modifier.fillMaxWidth().pressable(label = "Open the book", onLongClick = onMenu, longClickLabel = "More options", onClick = onOpen).semantics(mergeDescendants = true) {}.padding(QsSpace.s12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QsSpace.s12),
     ) {

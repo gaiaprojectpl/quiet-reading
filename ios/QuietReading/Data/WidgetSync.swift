@@ -126,6 +126,9 @@ final class WidgetRouter {
     var openBookInPlace: Book?
     /// After a bookshelf scan: open Library › All, where the new books wait to be sorted.
     var openLibraryAll = false
+    /// The Finished moment (rating, feelings, What's next). Shown from the root, so it never loses the screen
+    /// that opened it (a book leaving the Reading shelf used to close Book details under it and strand Skip / Save).
+    var finishBook: Book?
 
     func handle(_ url: URL) {
         guard url.scheme == "quietreading" else { return }

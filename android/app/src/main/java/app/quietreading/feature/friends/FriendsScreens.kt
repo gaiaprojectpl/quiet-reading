@@ -236,7 +236,11 @@ fun FindPeopleScreen(nav: AppNav) {
     }
 }
 
-/** Step 4 / 5 · A friend's profile, or a private profile. */
+/**
+ * Step 4 / 5 · Someone's public profile (Kaja, 15 Dec 2026), same as iOS: who they are, what they read, what you share.
+ * Friends see everything they share. A public profile you aren't friends with shows the basics (about, books this year,
+ * favourite genres); a private one only their name until you're friends.
+ */
 @Composable
 fun FriendProfileScreen(nav: AppNav, id: String) {
     val c = QsTheme.colors
@@ -244,28 +248,103 @@ fun FriendProfileScreen(nav: AppNav, id: String) {
     val notifier = LocalNotifier.current
     val env = LocalApp.current
     val books by env.library.books.collectAsState(initial = emptyList())
-    val f = social.friend(id) ?: SocialStore.SAMPLE.firstOrNull { it.id == id } ?: return
+    val sample = SocialStore.SAMPLE.firstOrNull { it.id == id }
+    // Sample friends saved before profiles had details get them from the sample directory.
+    val saved = social.friend(id)
+    val f = (saved ?: sample)?.let { p ->
+        if (sample == null) p else p.copy(
+            about = p.about ?: sample.about, booksThisYear = p.booksThisYear ?: sample.booksThisYear,
+            recentlyFinished = p.recentlyFinished.ifEmpty { sample.recentlyFinished },
+            favouriteGenres = p.favouriteGenres.ifEmpty { sample.favouriteGenres },
+        )
+    } ?: return
+    val friends = social.isFriend(f.id)
     var picking by remember { mutableStateOf(false) }
     var inviteBook by remember { mutableStateOf<Book?>(null) }
     var confirmBlock by remember { mutableStateOf(false) }
+    val together = social.tandems.filter { it.friendId == f.id && it.status != "incoming" }
+
+    @Composable
+    fun bookRow(title: String, author: String, line: String, onClick: (() -> Unit)? = null) {
+        val local = books.firstOrNull { it.title.equals(title, ignoreCase = true) && it.entity.coverFile != null }
+        val url by androidx.compose.runtime.produceState<String?>(null, title, local) {
+            if (local == null) value = app.quietreading.data.BookSearch.coverUrl(title, author)
+        }
+        Row(
+            Modifier.fillMaxWidth().let { m -> if (onClick != null) m.pressable(label = "Open the tandem", onClick = onClick) else m }
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BookCover(local?.entity?.coverFile, title, width = QsSize.coverS, url = url)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = QsType.body.medium(), color = c.ink)
+                Text(line, style = QsType.footnote, color = c.ink2)
+            }
+        }
+    }
+
+    @Composable
+    fun genres(list: List<String>) {
+        ChipFlow {
+            list.forEach { g ->
+                Text(g, style = QsType.subheadline.medium(), color = c.ink,
+                    modifier = Modifier.padding(vertical = QsSpace.s4).background(c.soft2, RoundedCornerShape(50))
+                        .padding(horizontal = QsSpace.s12, vertical = QsSpace.s8))
+            }
+        }
+    }
+
+    @Composable
+    fun stat(value: String, label: String, modifier: Modifier) {
+        Column(
+            modifier.heightIn(min = QsSize.touchAndroid).background(c.surface, RoundedCornerShape(QsTheme.shapes.card))
+                .padding(vertical = QsSpace.s12, horizontal = QsSpace.s4).semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s2),
+        ) {
+            Text(value, style = QsTheme.headline(24), color = c.ink)
+            Text(label, style = QsType.caption, color = c.ink2, textAlign = TextAlign.Center)
+        }
+    }
+
     FlowScreen(null, onBack = nav::back) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QsSpace.s8)) {
             AvatarView(null, f.name, QsSpace.s80)
             Text(f.name, style = QsTheme.headline(28), color = c.ink, modifier = Modifier.semantics { heading() })
-            Text("@${f.handle}", style = QsType.subheadline, color = c.ink2, textAlign = TextAlign.Center)
+            val since = java.time.Instant.ofEpochMilli(f.since).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()))
+            Text(if (friends) "@${f.handle} · friends since $since" else "@${f.handle}", style = QsType.subheadline, color = c.ink2, textAlign = TextAlign.Center)
+            if ((friends || f.isPublic) && !f.about.isNullOrBlank())
+                Text(f.about, style = QsType.body, color = c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = QsSpace.s4))
         }
-        if (social.isFriend(f.id)) {
+        if (friends || f.isPublic) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
+                stat(f.booksThisYear?.toString() ?: "–", "books this year", Modifier.weight(1f))
+                stat("${f.inCommon}", "books in common", Modifier.weight(1f))
+                if (friends) stat("${together.size}", if (together.size == 1) "tandem together" else "tandems together", Modifier.weight(1f))
+            }
+        }
+        if (friends) {
             f.readingTitle?.let { title ->
                 SectionLabel("Reading now")
-                Row(horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
-                    BookCover(null, title, width = QsSize.coverS)
-                    Column {
-                        Text(title, style = QsType.body.medium(), color = c.ink)
-                        Text(listOfNotNull(f.readingAuthor, f.readingPercent?.let { "$it%" }).joinToString(" · "), style = QsType.footnote, color = c.ink2)
-                    }
-                }
+                bookRow(title, f.readingAuthor.orEmpty(), listOfNotNull(f.readingAuthor, f.readingPercent?.let { "$it%" }).joinToString(" · "))
             }
             QsButton("Invite to tandem", { picking = true }, Modifier.fillMaxWidth())
+            if (together.isNotEmpty()) {
+                SectionLabel("Reading together")
+                together.forEach { t ->
+                    val mine = books.firstOrNull { it.matchKey == t.bookKey }
+                    bookRow(t.bookTitle, t.bookAuthor, "${f.name} is on page ${t.friendPage}",
+                        onClick = mine?.let { b -> { nav.controller.navigate(FriendsRoutes.tandem(b.id)) } })
+                }
+            }
+            if (f.recentlyFinished.isNotEmpty()) {
+                SectionLabel("Recently finished")
+                f.recentlyFinished.forEach { b ->
+                    val stars = b.stars?.let { s -> " · ${if (s % 1.0 == 0.0) s.toInt().toString() else s.toString()} stars" }.orEmpty()
+                    bookRow(b.title, b.author, b.author + stars)
+                }
+            }
+            if (f.favouriteGenres.isNotEmpty()) { SectionLabel("Likes to read"); genres(f.favouriteGenres) }
             if (f.sharedShelves.isNotEmpty()) {
                 SectionLabel("Shelves ${f.name} shares")
                 QsListCard(rows = f.sharedShelves.toSortedMap().map { (n, count) -> @Composable { QsListRow(R.drawable.ic_qs_bookmark, n, subtitle = "$count books") } })
@@ -276,8 +355,9 @@ fun FriendProfileScreen(nav: AppNav, id: String) {
             QsButton("Report", { notifier.show("Thanks for telling us", "We’ll look at it. ${f.name} isn’t told.", NoticeKind.Info) },
                 Modifier.fillMaxWidth(), kind = QsButtonKind.Text, size = QsButtonSize.Small)
         } else {
+            if (f.isPublic && f.favouriteGenres.isNotEmpty()) { SectionLabel("Likes to read"); genres(f.favouriteGenres) }
             QsCard {
-                Text("${f.name} keeps their shelves to themselves", style = QsType.body.medium(), color = c.ink)
+                Text(if (f.isPublic) "Become friends to see more" else "${f.name} keeps their shelves to themselves", style = QsType.body.medium(), color = c.ink)
                 Text("Once you’re friends, you’ll see what they’re reading and the shelves they share.", style = QsType.footnote, color = c.ink2)
             }
             if (social.isRequested(f.id)) Text("Request sent. You’ll be friends when ${f.name} says yes.", style = QsType.subheadline, color = c.ink2)
@@ -480,7 +560,7 @@ fun TandemScreen(nav: AppNav, bookId: Long) {
 
 /** Home › "Reading in tandem": one row per tandem under Reading now. Cover, title, both progress bars, with who. */
 @Composable
-fun TandemHomeSection(books: List<Book>, nav: AppNav) {
+fun TandemHomeSection(books: List<Book>, nav: AppNav, onMenu: (Book) -> Unit = {}) {
     val c = QsTheme.colors
     val social = rememberSocial()
     val pairs = social.tandems.filter { it.status != "incoming" }.mapNotNull { t -> books.firstOrNull { it.matchKey == t.bookKey }?.let { it to t } }
@@ -489,7 +569,7 @@ fun TandemHomeSection(books: List<Book>, nav: AppNav) {
     QsListCard(rows = pairs.map { (book, t) -> @Composable {
         val name = social.friend(t.friendId)?.name.orEmpty()
         val total = (book.pageCount ?: 0).coerceAtLeast(1).toFloat()
-        Row(Modifier.fillMaxWidth().pressable(label = "Open the tandem") { nav.controller.navigate(FriendsRoutes.tandem(book.id)) }
+        Row(Modifier.fillMaxWidth().pressable(label = "Open the tandem", onLongClick = { onMenu(book) }, longClickLabel = "More options") { nav.controller.navigate(FriendsRoutes.tandem(book.id)) }
             .semantics(mergeDescendants = true) {}.padding(QsSpace.s12),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QsSpace.s12)) {
             BookCover(book.entity.coverFile, book.title, width = QsSpace.s40)

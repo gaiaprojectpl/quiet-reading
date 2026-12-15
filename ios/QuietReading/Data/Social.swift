@@ -74,6 +74,20 @@ nonisolated struct Friend: Codable, Identifiable, Hashable, Sendable {
     var sharedShelves: [String: Int] = [:]
     var isPublic: Bool = false
     var since: Date = .now
+    // Public profile (Kaja, 15 Dec 2026). Optional, so profiles saved before still load.
+    /// "About me" from their profile.
+    var about: String?
+    var booksThisYear: Int?
+    /// Their last finished books, newest first.
+    var recentlyFinished: [SharedBook]?
+    var favouriteGenres: [String]?
+}
+
+/// A book on someone else's profile (title, author, their rating).
+nonisolated struct SharedBook: Codable, Hashable, Sendable {
+    var title: String
+    var author: String
+    var stars: Double?
 }
 
 nonisolated struct TandemNote: Codable, Identifiable, Hashable, Sendable {
@@ -229,15 +243,35 @@ final class SocialStore {
     /// Public profiles that sample search can find (only exact @names).
     static let sampleDirectory: [Friend] = [
         Friend(id: "s-zosia", name: "Zosia", handle: "zosia.reads", readingTitle: "Burn of the Everflame", readingAuthor: "Penn Cole", readingPercent: 52,
-               inCommon: 1, sharedShelves: ["Favourites": 14, "Book club": 6], isPublic: true),
+               inCommon: 1, sharedShelves: ["Favourites": 14, "Book club": 6], isPublic: true,
+               about: String(localized: "Fantasy and slow-burn romance. Book club on Thursdays."), booksThisYear: 31,
+               recentlyFinished: [SharedBook(title: "Fourth Wing", author: "Rebecca Yarros", stars: 5),
+                                  SharedBook(title: "The Last Wish", author: "Andrzej Sapkowski", stars: 4.5),
+                                  SharedBook(title: "Heat of the Everflame", author: "Penn Cole", stars: 4)],
+               favouriteGenres: [String(localized: "Romantasy"), String(localized: "Fantasy")]),
         Friend(id: "s-ania", name: "Ania", handle: "ania2207", readingTitle: "Threshing Day", readingAuthor: "Rebecca Yarros", readingPercent: 4,
-               inCommon: 2, sharedShelves: ["Romantasy": 22], isPublic: false),
+               inCommon: 2, sharedShelves: ["Romantasy": 22], isPublic: false,
+               about: String(localized: "Mostly romantasy, sometimes a thriller."), booksThisYear: 18,
+               recentlyFinished: [SharedBook(title: "Onyx Storm", author: "Rebecca Yarros", stars: 4.5),
+                                  SharedBook(title: "A Court of Thorns and Roses", author: "Sarah J. Maas", stars: 4)],
+               favouriteGenres: [String(localized: "Romantasy"), String(localized: "Thriller")]),
         Friend(id: "s-kasia", name: "Kasia", handle: "kasia.k", readingTitle: "Whistler", readingAuthor: "Ann Patchett", readingPercent: 61,
-               inCommon: 0, sharedShelves: [:], isPublic: false),
+               inCommon: 0, sharedShelves: [:], isPublic: false, booksThisYear: 12,
+               recentlyFinished: [SharedBook(title: "Tom Lake", author: "Ann Patchett", stars: 5),
+                                  SharedBook(title: "Lessons in Chemistry", author: "Bonnie Garmus", stars: 4)],
+               favouriteGenres: [String(localized: "Literary fiction")]),
         Friend(id: "s-maja", name: "Maja", handle: "maja.reads", readingTitle: "Godsgrave", readingAuthor: "Jay Kristoff", readingPercent: 38,
-               inCommon: 1, sharedShelves: ["Favourites": 9], isPublic: true),
+               inCommon: 1, sharedShelves: ["Favourites": 9], isPublic: true,
+               about: String(localized: "Dark fantasy, long series, big maps."), booksThisYear: 24,
+               recentlyFinished: [SharedBook(title: "Nevernight", author: "Jay Kristoff", stars: 5),
+                                  SharedBook(title: "The Name of the Wind", author: "Patrick Rothfuss", stars: 4.5)],
+               favouriteGenres: [String(localized: "Dark fantasy"), String(localized: "Fantasy")]),
         Friend(id: "s-ewa", name: "Ewa", handle: "ewa.reads", readingTitle: "The Nightingale", readingAuthor: "Kristin Hannah", readingPercent: 20,
-               inCommon: 1, sharedShelves: ["Book club": 6], isPublic: true),
+               inCommon: 1, sharedShelves: ["Book club": 6], isPublic: true,
+               about: String(localized: "Historical fiction, with tissues nearby."), booksThisYear: 20,
+               recentlyFinished: [SharedBook(title: "The Four Winds", author: "Kristin Hannah", stars: 4.5),
+                                  SharedBook(title: "All the Light We Cannot See", author: "Anthony Doerr", stars: 5)],
+               favouriteGenres: [String(localized: "Historical fiction")]),
     ]
 
     // MARK: Storage

@@ -1,12 +1,16 @@
 import SwiftUI
 import SwiftData
 
-/// Long press on a book you own (Library, Home › Up next): move it to a shelf, open it, or delete it.
-/// Delete sits at the bottom and always asks first (same words as the book page's Remove).
+/// Long press on a book you own (Library, Home › Up next, Reading now, Also reading, Reading in tandem):
+/// update the page, move it to a shelf, open it, or delete it. Delete sits at the bottom and always asks first
+/// (same words as the book page's Remove). Finished opens the Finished moment, like Book details.
 struct BookContextMenu: ViewModifier {
     let book: Book
     var onOpen: (() -> Void)? = nil
+    /// Books in progress on Home: "Update page" comes first (Kaja, 15 Dec 2026).
+    var onUpdate: (() -> Void)? = nil
     @Environment(\.modelContext) private var context
+    @Environment(WidgetRouter.self) private var router
     @Environment(NotificationCenterModel.self) private var notifications
     @State private var confirmDelete = false
     @State private var pickingShelves = false
@@ -15,6 +19,7 @@ struct BookContextMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
+                if let onUpdate { Button(action: onUpdate) { Label("Update page", image: "qs.pencil") } }
                 Section("Move to shelf") {
                     ForEach(ReadingStatus.shelves.filter { $0 != book.status }, id: \.self) { s in
                         Button { move(to: s) } label: { Label(s.shelfName, image: s.icon) }
@@ -47,6 +52,7 @@ struct BookContextMenu: ViewModifier {
     }
 
     private func move(to s: ReadingStatus) {
+        if s == .read { router.finishBook = book; return }   // rating and feelings first; it moves on Save / Skip
         let undo = book.move(to: s)
         try? context.save()
         notifications.show(String(localized: "Moved to \(s.shelfName)"), message: String(localized: "“\(book.title)” is on its new shelf."),
@@ -58,5 +64,7 @@ struct BookContextMenu: ViewModifier {
 }
 
 extension View {
-    func bookMenu(_ book: Book, onOpen: (() -> Void)? = nil) -> some View { modifier(BookContextMenu(book: book, onOpen: onOpen)) }
+    func bookMenu(_ book: Book, onOpen: (() -> Void)? = nil, onUpdate: (() -> Void)? = nil) -> some View {
+        modifier(BookContextMenu(book: book, onOpen: onOpen, onUpdate: onUpdate))
+    }
 }

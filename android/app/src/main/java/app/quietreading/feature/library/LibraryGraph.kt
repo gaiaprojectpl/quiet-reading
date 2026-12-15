@@ -119,7 +119,8 @@ fun LibraryScreen(nav: AppNav) {
     // Press and hold a book: Open, Move to shelf, Remove.
     var menuBook by rememberSaveable { mutableStateOf<Long?>(null) }
     books.firstOrNull { it.id == menuBook }?.let { b ->
-        app.quietreading.feature.book.BookLongPressMenu(b, onOpen = { nav.openBook(b.id) }, onDismiss = { menuBook = null })
+        app.quietreading.feature.book.BookLongPressMenu(b, onOpen = { nav.openBook(b.id) }, onDismiss = { menuBook = null },
+            onFinish = { nav.controller.navigate(app.quietreading.feature.book.BookRoutes.finish(b.id)) })
     }
     // `Unsorted` stands for the All chip: every book you own, including ones not sorted onto a shelf yet (Kaja, 30 Nov).
     fun count(s: ReadingStatus) = if (s == ReadingStatus.Unsorted) books.size else books.count { it.status == s }

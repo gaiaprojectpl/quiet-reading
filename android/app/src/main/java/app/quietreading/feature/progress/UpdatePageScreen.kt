@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import app.quietreading.R
 import app.quietreading.data.Book
+import app.quietreading.feature.book.moveBook
 import app.quietreading.data.LocalApp
 import app.quietreading.data.ReadingStatus
 import app.quietreading.data.ReadingTime
@@ -117,6 +118,12 @@ fun UpdatePageScreen(book: Book, onClose: () -> Unit, onFinish: () -> Unit, time
                 } else {
                     QsButton("Update", ::save, enabled = newPage != null)
                     QsButton("Finished", onFinish, kind = QsButtonKind.Secondary)
+                    // Tertiary (Kaja, 15 Dec 2026): stopping a book is a normal choice, not a failure.
+                    QsButton("Did not finish", {
+                        moveBook(book, ReadingStatus.Stopped, library, notifier,
+                            message = "Your page and notes are kept. You can pick it up again any time.")
+                        onClose()
+                    }, kind = QsButtonKind.Text)
                 }
             }
         },

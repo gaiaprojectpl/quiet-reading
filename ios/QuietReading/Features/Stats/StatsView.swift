@@ -78,7 +78,10 @@ struct StatsView: View {
             }) { book in
                 UpdatePageSheet(book: book, onFinish: { finishAfterSheet = book })
             }
-            .fullScreenCover(item: $finishing) { FinishFlow(book: $0).duoCover() }
+            .onChange(of: finishing) { _, b in
+                // The Finished moment opens from the root (RootView), so it stays even if this screen goes away.
+                if let b { finishing = nil; router.finishBook = b }
+            }
             .task(id: stamps.filter(\.earned).map(\.id)) { announceNewStamps() }
             // Monthly recap notification → Year in books.
             .onChange(of: router.openYear, initial: true) { _, on in

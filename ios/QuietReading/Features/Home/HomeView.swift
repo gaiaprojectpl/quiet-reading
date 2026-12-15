@@ -15,6 +15,7 @@ struct HomeView: View {
     #if DEBUG
     @State private var debugWhatNext = false
     @State private var debugTandem: Book?
+    @State private var debugFriend = false
     @Environment(NotificationCenterModel.self) private var debugNotifications
     #endif
     @Environment(\.duoLayout) private var duo
@@ -70,8 +71,9 @@ struct HomeView: View {
             }) { book in
                 UpdatePageSheet(book: book, timerMinutes: timerMinutes, onFinish: { finishAfterSheet = book })
             }
-            .fullScreenCover(item: $finishing) { book in
-                FinishFlow(book: book).duoCover()
+            .onChange(of: finishing) { _, b in
+                // The Finished moment opens from the root (RootView), so it stays even if this screen goes away.
+                if let b { finishing = nil; router.finishBook = b }
             }
             // From a widget: "+" / "Update" opens the page update; a tap on the book opens its details.
             .onChange(of: router.updateBookID, initial: true) { _, id in
@@ -129,10 +131,12 @@ struct HomeView: View {
                 case "saved": debugNotifications.show("Page \(current.currentPage) saved", message: "About 2 h 50 min left.", actionTitle: "Undo") {}
                 case "whatnext": debugWhatNext = true
                 case "tandem": debugTandem = current
+                case "friend": debugFriend = true   // a sample friend's public profile
                 default: break
                 }
             }
             .sheet(item: $debugTandem) { b in NavigationStack { TandemView(book: b, backTitle: "Home") } }
+            .sheet(isPresented: $debugFriend) { NavigationStack { FriendProfileView(friendID: "s-zosia") } }
             .fullScreenCover(isPresented: $debugWhatNext) {
                 NavigationStack { WhatNextView(onDone: { debugWhatNext = false }) }
             }
@@ -148,7 +152,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Space.s20) {
                 header
                 currentSection
-                TandemHomeSection(books: books)
+                TandemHomeSection(books: books, onUpdate: { updating = $0 })
                 if !alsoReading.isEmpty { alsoReadingSection }
                 if !upNext.isEmpty { upNextSection }
             }
@@ -165,7 +169,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: Space.s20) {
                     header
                     currentSection
-                    TandemHomeSection(books: books)
+                    TandemHomeSection(books: books, onUpdate: { updating = $0 })
                     if !alsoReading.isEmpty { alsoReadingSection }
                 }
                 .padding(Space.s20)
@@ -193,7 +197,7 @@ struct HomeView: View {
                         QsProfileButton()
                     }
                     currentSection
-                    TandemHomeSection(books: books)
+                    TandemHomeSection(books: books, onUpdate: { updating = $0 })
                     if !alsoReading.isEmpty { alsoReadingSection }
                 }
                 .padding(.horizontal, Space.s20)
@@ -231,6 +235,7 @@ struct HomeView: View {
         if let current {
             // Kaja, 27 Nov: no Update / Finished on Home (unclear what they belong to). Tap the book → its details.
             CurrentBookCard(book: current, onUpdate: { updating = current }, onFinish: { finishing = current }, showsActions: false)
+                .bookMenu(current, onUpdate: { updating = current })
             // Flow 12 › Gentle nudge: one companion card, only near the end of a book, never above the current book.
             if CompanionNudgeCard.shouldShow(current) { CompanionNudgeCard(book: current).transition(.opacity) }
         } else {
@@ -248,6 +253,7 @@ struct HomeView: View {
             QsListCard {
                 ForEach(alsoReading) { book in
                     AlsoReadingRow(book: book, onUpdate: nil)
+                        .bookMenu(book, onUpdate: { updating = book })
                 }
             }
         }

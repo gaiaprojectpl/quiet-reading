@@ -230,6 +230,8 @@ struct ExploreView: View {
             .contentMargins(.horizontal, Space.s20, for: .scrollContent)
             .padding(.horizontal, -Space.s20)
             .clipShape(Rectangle())   // stay out of the Duo's system column (the rail)
+            // The whole shelf starts loading at once, so covers just past the edge are ready when swiped to.
+            .onAppear { RemoteImageCache.shared.prefetch(shelf.books.prefix(12).compactMap(\.coverURL)) }
         } else {
             // Same frame as the loaded row: a plain HStack of four tiles is wider than the phone and pushed
             // the whole page sideways for the first moments (Kaja, 30 Nov).

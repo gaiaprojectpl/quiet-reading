@@ -36,6 +36,21 @@ nonisolated enum BookSearch {
         return rank(results, for: q)
     }
 
+    /// A cover for a book that isn't on this phone (a friend's profile): the best search match, remembered on
+    /// this phone so the profile shows it straight away next time.
+    static func coverURL(title: String, author: String) async -> URL? {
+        let key = "coverURL3." + (title + "|" + author).lowercased()
+        if let saved = UserDefaults.standard.string(forKey: key) { return saved.isEmpty ? nil : URL(string: saved) }
+        // Same title first: "Fourth Wing" must not show the next book in the series.
+        // Open Library first: its title + author search has the right edition's cover more often than Google Books.
+        let fromOpenLibrary = await openLibrary("title=\(encode(title))&author=\(encode(author))")
+        let found = (fromOpenLibrary + (await search("\(title) \(author)"))).filter { $0.coverURL != nil }
+        let want = title.lowercased()
+        let url = (found.first { $0.title.lowercased() == want } ?? found.first { $0.title.lowercased().hasPrefix(want) })?.coverURL
+        UserDefaults.standard.set(url?.absoluteString ?? "", forKey: key)
+        return url
+    }
+
     /// Books whose title and author share the most words with the query come first (stable otherwise).
     private static func rank(_ results: [BookCandidate], for query: String) -> [BookCandidate] {
         let words = Set(query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init).filter { $0.count > 1 })

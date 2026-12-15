@@ -251,6 +251,9 @@ struct UpdatePageSheet: View {
                     .buttonStyle(QsButtonStyle(priority: .primary))
                 Button("Finished", action: finish)
                     .buttonStyle(QsButtonStyle(priority: .secondary))
+                // Tertiary (Kaja, 15 Dec 2026): stopping a book is a normal choice, not a failure.
+                Button("Did not finish", action: stop)
+                    .buttonStyle(QsButtonStyle(priority: .text))
             }
         }
         .padding(.horizontal, Space.s20)
@@ -264,6 +267,19 @@ struct UpdatePageSheet: View {
     private func finish() {
         dismiss()
         onFinish()
+    }
+
+    /// Moves the book to Didn't finish (the page stays where it is), with Undo.
+    private func stop() {
+        let undo = book.move(to: .stopped)
+        try? context.save()
+        dismiss()
+        notifications.show(String(localized: "Moved to Didn’t finish"),
+                           message: String(localized: "Your page and notes are kept. You can pick it up again any time."),
+                           kind: .info, actionTitle: String(localized: "Undo")) { [context] in
+            undo()
+            try? context.save()
+        }
     }
 
     private func save() {

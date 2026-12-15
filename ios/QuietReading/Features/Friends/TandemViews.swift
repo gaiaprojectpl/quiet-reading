@@ -114,7 +114,9 @@ struct TandemView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.duoLayout) private var duo
+    @Environment(WidgetRouter.self) private var router
     @State private var updating: Book?
+    @State private var finishAfterSheet: Book?
     @State private var addingNote = false
     @State private var confirmLeave = false
     @State private var openFriend = false
@@ -176,7 +178,9 @@ struct TandemView: View {
         }
         .background(theme.backdrop.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $updating) { UpdatePageSheet(book: $0, onFinish: {}) }
+        .sheet(item: $updating, onDismiss: {
+            if let b = finishAfterSheet { finishAfterSheet = nil; router.finishBook = b }
+        }) { b in UpdatePageSheet(book: b, onFinish: { finishAfterSheet = b }) }
         .sheet(isPresented: $addingNote) { NoteComposer(book: book) }
         .navigationDestination(isPresented: $openFriend) {
             if let id = tandem?.friendID { FriendProfileView(friendID: id) }
@@ -366,6 +370,8 @@ struct TandemView: View {
 /// Home › "Reading in tandem": one row per tandem under Reading now. Cover, title, both progress bars, with who.
 struct TandemHomeSection: View {
     let books: [Book]
+    /// Touch and hold › Update page: Home opens its page update sheet.
+    var onUpdate: (Book) -> Void = { _ in }
     @Environment(\.theme) private var theme
     private var social: SocialStore { .shared }
 
@@ -384,6 +390,7 @@ struct TandemHomeSection: View {
                     ForEach(pairs, id: \.1.id) { book, t in
                         NavigationLink { TandemView(book: book, backTitle: "Home") } label: { row(book, t) }
                             .buttonStyle(QsPressStyle())
+                            .bookMenu(book, onUpdate: { onUpdate(book) })
                     }
                 }
             }

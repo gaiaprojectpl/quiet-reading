@@ -60,7 +60,16 @@ data class Friend(
     val readingTitle: String? = null, val readingAuthor: String? = null, val readingPercent: Int? = null,
     val inCommon: Int = 0, val sharedShelves: Map<String, Int> = emptyMap(), val isPublic: Boolean = false,
     val since: Long = System.currentTimeMillis(),
+    // Public profile (Kaja, 15 Dec 2026), same as iOS.
+    val about: String? = null,
+    val booksThisYear: Int? = null,
+    /** Their last finished books, newest first. */
+    val recentlyFinished: List<SharedBook> = emptyList(),
+    val favouriteGenres: List<String> = emptyList(),
 )
+
+/** A book on someone else's profile (title, author, their rating). */
+data class SharedBook(val title: String, val author: String, val stars: Double? = null)
 
 data class TandemNote(val mine: Boolean, val quote: Boolean, val page: Int, val text: String)
 
@@ -142,9 +151,14 @@ class SocialStore private constructor(private val context: Context) {
     private fun Friend.json() = JSONObject().put("id", id).put("name", name).put("handle", handle).put("readingTitle", readingTitle)
         .put("readingAuthor", readingAuthor).put("readingPercent", readingPercent).put("inCommon", inCommon)
         .put("shelves", JSONObject(sharedShelves as Map<*, *>)).put("isPublic", isPublic).put("since", since)
+        .put("about", about).put("booksThisYear", booksThisYear).put("genres", JSONArray(favouriteGenres))
+        .put("finished", JSONArray(recentlyFinished.map { JSONObject().put("title", it.title).put("author", it.author).put("stars", it.stars) }))
     private fun JSONObject.friend() = Friend(getString("id"), getString("name"), getString("handle"), optString("readingTitle").ifEmpty { null },
         optString("readingAuthor").ifEmpty { null }, if (has("readingPercent")) optInt("readingPercent") else null, optInt("inCommon"),
-        optJSONObject("shelves")?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } ?: emptyMap(), optBoolean("isPublic"), optLong("since"))
+        optJSONObject("shelves")?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } ?: emptyMap(), optBoolean("isPublic"), optLong("since"),
+        optString("about").ifEmpty { null }, if (has("booksThisYear")) optInt("booksThisYear") else null,
+        optJSONArray("finished")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { b -> SharedBook(b.getString("title"), b.optString("author"), if (b.has("stars")) b.optDouble("stars") else null) } } } ?: emptyList(),
+        optJSONArray("genres")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
     private fun Tandem.json() = JSONObject().put("id", id).put("friendId", friendId).put("bookTitle", bookTitle).put("bookAuthor", bookAuthor)
         .put("bookKey", bookKey).put("pageCount", pageCount).put("finishBy", finishBy).put("status", status).put("started", started).put("friendPage", friendPage)
         .put("notes", JSONArray(friendNotes.map { JSONObject().put("mine", it.mine).put("quote", it.quote).put("page", it.page).put("text", it.text) }))
@@ -176,11 +190,26 @@ class SocialStore private constructor(private val context: Context) {
         fun inviteLink(handle: String) = "https://quietreading.app/add/$handle"
 
         val SAMPLE = listOf(
-            Friend("s-zosia", "Zosia", "zosia.reads", "Burn of the Everflame", "Penn Cole", 52, 1, mapOf("Favourites" to 14, "Book club" to 6), true),
-            Friend("s-ania", "Ania", "ania2207", "Threshing Day", "Rebecca Yarros", 4, 2, mapOf("Romantasy" to 22), false),
-            Friend("s-kasia", "Kasia", "kasia.k", "Whistler", "Ann Patchett", 61, 0, emptyMap(), false),
-            Friend("s-maja", "Maja", "maja.reads", "Godsgrave", "Jay Kristoff", 38, 1, mapOf("Favourites" to 9), true),
-            Friend("s-ewa", "Ewa", "ewa.reads", "The Nightingale", "Kristin Hannah", 20, 1, mapOf("Book club" to 6), true),
+            Friend("s-zosia", "Zosia", "zosia.reads", "Burn of the Everflame", "Penn Cole", 52, 1, mapOf("Favourites" to 14, "Book club" to 6), true,
+                about = "Fantasy and slow-burn romance. Book club on Thursdays.", booksThisYear = 31,
+                recentlyFinished = listOf(SharedBook("Fourth Wing", "Rebecca Yarros", 5.0), SharedBook("The Last Wish", "Andrzej Sapkowski", 4.5),
+                    SharedBook("Heat of the Everflame", "Penn Cole", 4.0)),
+                favouriteGenres = listOf("Romantasy", "Fantasy")),
+            Friend("s-ania", "Ania", "ania2207", "Threshing Day", "Rebecca Yarros", 4, 2, mapOf("Romantasy" to 22), false,
+                about = "Mostly romantasy, sometimes a thriller.", booksThisYear = 18,
+                recentlyFinished = listOf(SharedBook("Onyx Storm", "Rebecca Yarros", 4.5), SharedBook("A Court of Thorns and Roses", "Sarah J. Maas", 4.0)),
+                favouriteGenres = listOf("Romantasy", "Thriller")),
+            Friend("s-kasia", "Kasia", "kasia.k", "Whistler", "Ann Patchett", 61, 0, emptyMap(), false, booksThisYear = 12,
+                recentlyFinished = listOf(SharedBook("Tom Lake", "Ann Patchett", 5.0), SharedBook("Lessons in Chemistry", "Bonnie Garmus", 4.0)),
+                favouriteGenres = listOf("Literary fiction")),
+            Friend("s-maja", "Maja", "maja.reads", "Godsgrave", "Jay Kristoff", 38, 1, mapOf("Favourites" to 9), true,
+                about = "Dark fantasy, long series, big maps.", booksThisYear = 24,
+                recentlyFinished = listOf(SharedBook("Nevernight", "Jay Kristoff", 5.0), SharedBook("The Name of the Wind", "Patrick Rothfuss", 4.5)),
+                favouriteGenres = listOf("Dark fantasy", "Fantasy")),
+            Friend("s-ewa", "Ewa", "ewa.reads", "The Nightingale", "Kristin Hannah", 20, 1, mapOf("Book club" to 6), true,
+                about = "Historical fiction, with tissues nearby.", booksThisYear = 20,
+                recentlyFinished = listOf(SharedBook("The Four Winds", "Kristin Hannah", 4.5), SharedBook("All the Light We Cannot See", "Anthony Doerr", 5.0)),
+                favouriteGenres = listOf("Historical fiction")),
         )
     }
 }
