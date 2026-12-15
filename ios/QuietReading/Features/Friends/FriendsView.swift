@@ -480,7 +480,14 @@ struct BookPickerSheet: View {
     @Environment(\.theme) private var theme
     @Query(sort: \Book.lastUpdated, order: .reverse) private var books: [Book]
 
+    @State private var query = ""
     private var choices: [Book] { books.filter { $0.status == .reading || $0.status == .toRead } }
+    private var shown: [Book] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return choices }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return choices.filter { $0.title.range(of: q, options: opts) != nil || $0.author.range(of: q, options: opts) != nil }
+    }
 
     var body: some View {
         NavigationStack {
@@ -490,7 +497,13 @@ struct BookPickerSheet: View {
                     if choices.isEmpty {
                         Text("Add a book to Reading or Want to read first.").font(.subheadline).foregroundStyle(theme.palette.ink2)
                     }
-                    ForEach(choices) { b in
+                    if choices.count > 1 {
+                        QsSearchField(prompt: "Search your books", text: $query)
+                    }
+                    if !choices.isEmpty && shown.isEmpty {
+                        Text("Nothing on Reading or Want to read matches “\(query)”.").font(.subheadline).foregroundStyle(theme.palette.ink2)
+                    }
+                    ForEach(shown) { b in
                         Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + Motion.base) { onPick(b) } } label: {
                             HStack(spacing: Space.s12) {
                                 BookCover(source: .data(b.coverData), title: b.title, width: Size.coverS)

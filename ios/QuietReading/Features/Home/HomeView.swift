@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var debugWhatNext = false
     @State private var debugTandem: Book?
     @State private var debugFriend = false
+    @State private var debugInvite: Book?
     @Environment(NotificationCenterModel.self) private var debugNotifications
     #endif
     @Environment(\.duoLayout) private var duo
@@ -132,11 +133,13 @@ struct HomeView: View {
                 case "whatnext": debugWhatNext = true
                 case "tandem": debugTandem = current
                 case "friend": debugFriend = true   // a sample friend's public profile
+                case "invite": debugInvite = current   // Invite to tandem, with friend search
                 default: break
                 }
             }
             .sheet(item: $debugTandem) { b in NavigationStack { TandemView(book: b, backTitle: "Home") } }
             .sheet(isPresented: $debugFriend) { NavigationStack { FriendProfileView(friendID: "s-zosia") } }
+            .sheet(item: $debugInvite) { TandemInviteSheet(book: $0) }
             .fullScreenCover(isPresented: $debugWhatNext) {
                 NavigationStack { WhatNextView(onDone: { debugWhatNext = false }) }
             }

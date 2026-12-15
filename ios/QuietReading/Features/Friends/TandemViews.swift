@@ -9,6 +9,7 @@ struct TandemInviteSheet: View {
     @Environment(\.theme) private var theme
     @Environment(NotificationCenterModel.self) private var notifications
     @State private var chosen: String?
+    @State private var query = ""
     @State private var withDate = false
     @State private var finishBy = Calendar.current.date(byAdding: .month, value: 1, to: .now) ?? .now
     private var social: SocialStore { .shared }
@@ -24,7 +25,16 @@ struct TandemInviteSheet: View {
                     if social.friends.isEmpty {
                         Text("Add a friend first: Profile › Friends.").font(.subheadline).foregroundStyle(theme.palette.ink2)
                     }
-                    ForEach(social.friends) { f in
+                    // Search (Kaja, 15 Dec 2026): by name or @name, once there's more than one friend to choose from.
+                    if social.friends.count > 1 {
+                        QsSearchField(prompt: "Search friends", text: $query)
+                    }
+                    let shown = social.friends.filter { $0.matches(query) }
+                    if !social.friends.isEmpty && shown.isEmpty {
+                        Text("No friend called “\(query)”. To read with someone new, add them first in Profile › Friends.")
+                            .font(.subheadline).foregroundStyle(theme.palette.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(shown) { f in
                         Button { chosen = f.id } label: {
                             PersonRow(friend: f, line: f.readingTitle.map { String(localized: "Reading \($0)") } ?? "@\(f.handle)") {
                                 Image(systemName: chosen == f.id ? "largecircle.fill.circle" : "circle")

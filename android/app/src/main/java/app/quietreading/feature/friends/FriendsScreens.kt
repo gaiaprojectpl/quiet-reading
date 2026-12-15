@@ -51,6 +51,7 @@ import app.quietreading.app.AppNav
 import app.quietreading.data.Book
 import app.quietreading.data.BookEntity
 import app.quietreading.data.Friend
+import app.quietreading.data.matches
 import app.quietreading.data.Handle
 import app.quietreading.data.Keys
 import app.quietreading.data.LocalApp
@@ -260,6 +261,7 @@ fun FriendProfileScreen(nav: AppNav, id: String) {
     } ?: return
     val friends = social.isFriend(f.id)
     var picking by remember { mutableStateOf(false) }
+    var bookQuery by remember { mutableStateOf("") }
     var inviteBook by remember { mutableStateOf<Book?>(null) }
     var confirmBlock by remember { mutableStateOf(false) }
     val together = social.tandems.filter { it.friendId == f.id && it.status != "incoming" }
@@ -368,7 +370,13 @@ fun FriendProfileScreen(nav: AppNav, id: String) {
         Text("Which book with ${f.name}?", style = QsTheme.headline(24), color = c.ink)
         val choices = books.filter { it.status == ReadingStatus.Reading || it.status == ReadingStatus.ToRead }
         if (choices.isEmpty()) Text("Add a book to Reading or Want to read first.", style = QsType.subheadline, color = c.ink2)
-        choices.forEach { b ->
+        if (choices.size > 1) app.quietreading.feature.add.QsTextField(bookQuery, { bookQuery = it }, "Search your books",
+            leadingIcon = R.drawable.ic_qs_search, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None)
+        val q = bookQuery.trim()
+        val shownBooks = choices.filter { q.isEmpty() || it.title.contains(q, ignoreCase = true) || it.author.contains(q, ignoreCase = true) }
+        if (choices.isNotEmpty() && shownBooks.isEmpty())
+            Text("Nothing on Reading or Want to read matches “$q”.", style = QsType.subheadline, color = c.ink2)
+        shownBooks.forEach { b ->
             Row(Modifier.fillMaxWidth().pressable(label = b.title) { picking = false; inviteBook = b }.padding(vertical = QsSpace.s4),
                 horizontalArrangement = Arrangement.spacedBy(QsSpace.s12), verticalAlignment = Alignment.CenterVertically) {
                 BookCover(b.entity.coverFile, b.title, width = QsSize.coverS)
@@ -388,6 +396,7 @@ fun TandemInviteSheet(book: Book, preselected: Friend? = null, onDismiss: () -> 
     val social = rememberSocial()
     val notifier = LocalNotifier.current
     var chosen by remember { mutableStateOf(preselected?.id ?: social.friends.singleOrNull()?.id) }
+    var query by remember { mutableStateOf("") }
     var withDate by remember { mutableStateOf(false) }
     var finishBy by remember { mutableStateOf(System.currentTimeMillis() + 30L * 86_400_000) }
     var pickingDate by remember { mutableStateOf(false) }
@@ -397,7 +406,13 @@ fun TandemInviteSheet(book: Book, preselected: Friend? = null, onDismiss: () -> 
         Text("Read it in tandem", style = QsTheme.headline(24), color = c.ink, modifier = Modifier.semantics { heading() })
         Text("Pick a friend who wants to read ${book.title} now. You’ll both see each other’s progress, notes and quotes.", style = QsType.subheadline, color = c.ink2)
         if (social.friends.isEmpty()) Text("Add a friend first: Profile › Friends.", style = QsType.subheadline, color = c.ink2)
-        social.friends.forEach { f ->
+        // Search (Kaja, 15 Dec 2026): by name or @name, once there's more than one friend to choose from.
+        if (social.friends.size > 1) app.quietreading.feature.add.QsTextField(query, { query = it }, "Search friends",
+            leadingIcon = R.drawable.ic_qs_search, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None)
+        val shown = social.friends.filter { it.matches(query) }
+        if (social.friends.isNotEmpty() && shown.isEmpty())
+            Text("No friend called “$query”. To read with someone new, add them first in Profile › Friends.", style = QsType.subheadline, color = c.ink2)
+        shown.forEach { f ->
             PersonRow(f, f.readingTitle?.let { "Reading $it" } ?: "@${f.handle}", Modifier.pressable(label = f.name) { chosen = f.id }) {
                 RadioButton(chosen == f.id, { chosen = f.id }, colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.lineStrong))
             }

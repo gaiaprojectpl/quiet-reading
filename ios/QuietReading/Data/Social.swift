@@ -83,6 +83,16 @@ nonisolated struct Friend: Codable, Identifiable, Hashable, Sendable {
     var favouriteGenres: [String]?
 }
 
+nonisolated extension Friend {
+    /// Search by name or @name, ignoring case and accents ("zosia", "@zos", "Zośka" all find Zosia's friends).
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "@", with: "")
+        guard !q.isEmpty else { return true }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return name.range(of: q, options: opts) != nil || handle.range(of: q, options: opts) != nil
+    }
+}
+
 /// A book on someone else's profile (title, author, their rating).
 nonisolated struct SharedBook: Codable, Hashable, Sendable {
     var title: String

@@ -68,6 +68,13 @@ data class Friend(
     val favouriteGenres: List<String> = emptyList(),
 )
 
+/** Search by name or @name, ignoring case and accents ("zosia", "@zos", "Zośka" all find Zosia). */
+fun Friend.matches(query: String): Boolean {
+    fun fold(t: String) = Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+    val q = fold(query.trim().removePrefix("@"))
+    return q.isEmpty() || q in fold(name) || q in fold(handle)
+}
+
 /** A book on someone else's profile (title, author, their rating). */
 data class SharedBook(val title: String, val author: String, val stars: Double? = null)
 

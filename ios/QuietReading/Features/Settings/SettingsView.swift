@@ -26,7 +26,9 @@ struct SettingsView: View {
     @AppStorage(ProfileKeys.lastImportSource) private var lastImportSource = ""
     @AppStorage(OnboardingStorage.key) private var onboardingDone = true
 
-    @State private var path: [Page] = []
+    /// Any page type: Settings pages plus pages pushed from inside them (Friends › a profile, Find people).
+    /// A [Page] path silently ignored those taps (Kaja, 15 Dec 2026).
+    @State private var path = NavigationPath()
 
     /// Plus v2: bought, inside the free week, after it, or not tried yet.
     private var plusSubtitle: LocalizedStringKey {
@@ -73,7 +75,7 @@ struct SettingsView: View {
                     profileCard
                     // Figma › 5.3 · step 1: Friends, public / private, your @name (14 Dec 2026).
                     section("Friends") {
-                        QsListRow(icon: "qs.users", title: "Friends", subtitle: LocalizedStringKey(friendsLine)) { path.append(.friends) }
+                        QsListRow(icon: "qs.users", title: "Friends", subtitle: LocalizedStringKey(friendsLine)) { path.append(Page.friends) }
                         Toggle(isOn: $publicProfile) {
                             QsListRowLabel(icon: "qs.eye", title: "Public profile",
                                            subtitle: publicProfile ? "On · people can find you by @\(handle)" : "Off · only your link or QR code adds you")
@@ -84,8 +86,8 @@ struct SettingsView: View {
                         QsListRow(icon: "qs.user", title: "Your @name", value: "@\(handle)") { editingHandle = true }
                     }
                     section("Appearance") {
-                        QsListRow(icon: "qs.palette", title: "App theme", value: chosenTheme.displayName) { path.append(.theme) }
-                        QsListRow(icon: "qs.logo", title: "App icon", value: AppIconChoice(stored: appIcon).name) { path.append(.icon) }
+                        QsListRow(icon: "qs.palette", title: "App theme", value: chosenTheme.displayName) { path.append(Page.theme) }
+                        QsListRow(icon: "qs.logo", title: "App icon", value: AppIconChoice(stored: appIcon).name) { path.append(Page.icon) }
                         QsListRow(icon: "qs.target", title: "Reading goal",
                                   value: goal > 0 ? String(localized: "\(goal) books") : String(localized: "Not set")) { editingGoal = true }
                     }
@@ -94,7 +96,7 @@ struct SettingsView: View {
                         recapRow
                         readingHandRow
                         QsListRow(icon: "qs.sparkles", title: "Astrid · reading companion",
-                                  subtitle: UserDefaults.standard.bool(forKey: CompanionKeys.enabled) ? "On · stays on your iPhone" : "Off") { path.append(.companion) }
+                                  subtitle: UserDefaults.standard.bool(forKey: CompanionKeys.enabled) ? "On · stays on your iPhone" : "Off") { path.append(Page.companion) }
                     }
                     section("Quiet Reading Plus") {
                         QsListRow(icon: "qs.crown", title: "Quiet Reading Plus",
@@ -173,11 +175,11 @@ struct SettingsView: View {
             // Test builds only: `-qsSettings profile | icon | theme`.
             .task {
                 switch UserDefaults.standard.string(forKey: "qsSettings") {
-                case "profile": path = [.profile]
-                case "icon": path = [.icon]
-                case "theme": path = [.theme]
-                case "companion": path = [.companion]
-                case "friends": path = [.friends]
+                case "profile": path = NavigationPath([Page.profile])
+                case "icon": path = NavigationPath([Page.icon])
+                case "theme": path = NavigationPath([Page.theme])
+                case "companion": path = NavigationPath([Page.companion])
+                case "friends": path = NavigationPath([Page.friends])
                 default: break
                 }
             }
@@ -190,7 +192,7 @@ struct SettingsView: View {
     /// Figma 273:1394 · Profile summary: photo, name, handle, one line of reading facts, Edit profile.
     private var profileCard: some View {
         VStack(spacing: Space.s4) {
-            Button { path.append(.profilePhoto) } label: {
+            Button { path.append(Page.profilePhoto) } label: {
                 ZStack(alignment: .bottomTrailing) {
                     AvatarView(image: avatar, name: name, size: 88, initials: true)
                     Image("qs.camera").resizable().frame(width: Size.iconS, height: Size.iconS)
@@ -212,7 +214,7 @@ struct SettingsView: View {
                 Text("@\(handle)").font(.subheadline).foregroundStyle(theme.palette.ink2)
             }
             Text(factsLine).font(.footnote).foregroundStyle(theme.palette.ink2).multilineTextAlignment(.center)
-            Button("Edit profile") { path.append(.profile) }
+            Button("Edit profile") { path.append(Page.profile) }
                 .buttonStyle(QsButtonStyle(priority: .outline, size: .small))
                 .fixedSize()
                 .padding(.top, Space.s8)
